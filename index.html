@@ -60,7 +60,7 @@ const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,200);camer
 
 const mats={},mat=c=>mats[c]||(mats[c]=new THREE.LineBasicMaterial({color:c}));
 const fillM=new THREE.MeshBasicMaterial({color:PAPER,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
-let plats=[],objs=[],hz=[],pads=[],arenaPieces=[],arenaBuilding=false;
+let plats=[],objs=[],hz=[],pads=[],arenaPieces=[],arenaDecor=[],arenaZipRefs=[],arenaLadderRefs=[],arenaPadRefs=[],arenaMoverRefs=[],arenaBuilding=false;
 // ---- doodle background (line-boil sketches around the player) ----
 const bg=new THREE.Group();scene.add(bg);let bgF=0;const TAU=6.283;
 const bgMs=[0x555a63,0x555a63,0x2f5f9f,0xc0392b].map(c=>new THREE.LineBasicMaterial({color:c,fog:false}));
@@ -388,15 +388,40 @@ function animate(dt,mv){
 }
 
 // ---- game modes ----
-let gameMode="parkour",pvpWaiting=false,pvpMatch=null,pvpTags=0,pvpOpponentTags=0,pvpTagCooldown=0,arenaBuilt=false,currentRoom=null,roomOwner=false,arenaMap="sketch-yard";
+let gameMode="parkour",pvpWaiting=false,pvpMatch=null,pvpTags=0,pvpOpponentTags=0,pvpDeaths=0,pvpHp=100,pvpKillFeed="",pvpTagCooldown=0,arenaBuilt=false,currentRoom=null,roomOwner=false,arenaMap="sketch-yard";
 const runModeBtn=document.getElementById("runMode"),pvpModeBtn=document.getElementById("pvpMode");
 function menuOpen(){if(document.pointerLockElement)document.exitPointerLock();ov.style.display="flex";playing=false;}
-function startParkour(){if(currentRoom&&netReady)netSocket.send(JSON.stringify({type:"leave_room"}));currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
-function buildArena(map="sketch-yard"){for(const p of arenaPieces){scene.remove(p.g);plats=plats.filter(x=>x!==p);objs=objs.filter(o=>o.g!==p.g);}arenaPieces=[];arenaBuilding=true;arenaMap=map;arenaBuilt=true;fillM.color.set(map==="neon-plaza"?0x26334a:map==="rooftop-grid"?0x9ba8b5:0xd8d2bd);scene.fog.color.set(map==="neon-plaza"?0x26334a:map==="rooftop-grid"?0x9ba8b5:0xd8d2bd);box(80,0,0,60,1,60,map==="neon-plaza"?0x5ce1e6:map==="rooftop-grid"?0x35465a:0x34495e);box(80,8,-30,60,16,1,INK);box(80,8,30,60,16,1,INK);box(50,8,0,1,16,60,INK);box(110,8,0,1,16,60,INK);
-  // Shared map geometry is selected by the room owner and sent to every player.
-  if(map==="neon-plaza"){box(67,2,-10,9,4,5,0x00a6a6);box(93,2,10,9,4,5,0x00a6a6);box(80,4,0,5,8,5,0x7c4dff);box(60,1,12,5,2,7,0xffca3a);box(100,1,-12,5,2,7,0xffca3a);}
-  else if(map==="rooftop-grid"){box(66,2,-9,10,4,5,0x34495e);box(94,2,9,10,4,5,0x34495e);box(80,1,0,7,2,7,0x536d8a);box(72,5,16,8,10,2,0x536d8a);box(88,5,-16,8,10,2,0x536d8a);}
-  else{box(70,2,-8,8,4,4,0x477c9b);box(90,2,8,8,4,4,0x477c9b);box(80,1,0,5,2,5,0xd39b47);box(63,1,13,6,2,6,0x477c9b);box(97,1,-13,6,2,6,0x477c9b);}arenaBuilding=false;}
+function startParkour(){if(currentRoom&&netReady)netSocket.send(JSON.stringify({type:"leave_room"}));clearArena();currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
+function clearArena(){for(const p of arenaPieces){scene.remove(p.g);plats=plats.filter(x=>x!==p);objs=objs.filter(o=>o.g!==p.g);}for(const g of arenaDecor){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.map)o.material.map.dispose();});objs=objs.filter(o=>o.g!==g);}zips=zips.filter(z=>!arenaZipRefs.includes(z));ladders=ladders.filter(l=>!arenaLadderRefs.includes(l));pads=pads.filter(d=>!arenaPadRefs.includes(d));movers=movers.filter(m=>!arenaMoverRefs.includes(m));arenaPieces=[];arenaDecor=[];arenaZipRefs=[];arenaLadderRefs=[];arenaPadRefs=[];arenaMoverRefs=[];}
+function arenaLine(points,color=INK){const g=new THREE.Group();g.add(lineG(points,color));reg(g,0);arenaDecor.push(g);return g;}
+function arenaSign(x,y,z,label,color=INK){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.clearRect(0,0,512,128);ctx.strokeStyle='#1d1d1f';ctx.lineWidth=7;ctx.strokeRect(8,8,496,112);ctx.font='bold 48px Segoe Print, Comic Sans MS, cursive';ctx.textAlign='center';ctx.fillStyle='#1d1d1f';ctx.fillText(label,256,82);const tex=new THREE.CanvasTexture(c),m=new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false});const q=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),m);q.position.set(x,y,z);q.rotation.y=0;scene.add(q);arenaDecor.push(q);}
+function arenaZip(x,y,z,len=24){const px=x,az=z+len/2,bz=z-len/2,dx=0,dz=-1;box(px,y+3.6,az,.35,3.6,.35);box(px,y+3.6,bz,.35,3.6,.35);arenaLine([[px,y+3.6,az],[px,y+3.6,bz]],INK);const zr={ax:px,ay:y+3.6,az,bx:px,by:y+3.6,bz,len,dx,dz};zips.push(zr);arenaZipRefs.push(zr);}
+function arenaLadder(x,y,z,h=7){const e=z-.4,g=new THREE.Group(),pts=[[x-.55,y,e],[x-.55,y+h,e],[x+.55,y,e],[x+.55,y+h,e]];for(let i=1;i<Math.floor(h*2);i++)pts.push([x-.55,y+i*.5,e],[x+.55,y+i*.5,e]);g.add(lineG(pts,INK));reg(g,z);arenaDecor.push(g);const lr={x0:x-.8,x1:x+.8,z0:e-.1,z1:e+.9,y0:y,y1:y+h};ladders.push(lr);arenaLadderRefs.push(lr);}
+function arenaPad(x,y,z){const g=new THREE.Group(),geo=new THREE.BoxGeometry(2.2,.18,2.2);g.position.set(x,y+.1,z);g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xc9f0d3})));sketch(geo,g,GRN,3);g.add(lineG([[-.7,.16,.35],[0,.16,-.45],[0,.16,-.45],[.7,.16,.35]],GRN));reg(g,z);arenaDecor.push(g);const pr={x0:x-1.1,x1:x+1.1,z0:z-1.1,z1:z+1.1,y};pads.push(pr);arenaPadRefs.push(pr);}
+function buildArena(map="sketch-yard"){clearArena();arenaBuilding=true;arenaMap=map;arenaBuilt=true;
+ const palettes={"sketch-yard":{paper:0xf3ead7,floor:0xd8c7a7,accent:0x477c9b,accent2:0xc0392b},"neon-plaza":{paper:0xdce8e8,floor:0xb8d5d4,accent:0x2f8c91,accent2:0x8b65b9},"rooftop-grid":{paper:0xe8e4dc,floor:0xb8b5ae,accent:0x536d8a,accent2:0xc17c42}};const pal=palettes[map]||palettes["sketch-yard"];fillM.color.set(pal.paper);scene.fog.color.set(pal.paper);
+ box(80,0,0,60,1,60,pal.floor);box(80,8,-30,60,16,1,INK);box(80,8,30,60,16,1,INK);box(50,8,0,1,16,60,INK);box(110,8,0,1,16,60,INK);
+ // Perimeter dashed floor markings and hand-inked architectural details.
+ for(let i=0;i<12;i++){const z=-25+i*4.5;arenaLine([[54,.04,z],[106,.04,z]],0x77736a);}
+ for(let x of [56,104]){box(x,1.8,0,.18,3,54,INK);for(let z=-22;z<=22;z+=11){box(x,3,z,.5,1.1,.5,pal.accent2);}}
+ // Elevated parkour route: climb walls, ledges, moving platforms, zipline and launch pads.
+ const left=box(63,5,-9,2,10,12,pal.accent);left.cl=true;box(63,10,-9,8,1,7,pal.paper);
+ const right=box(97,5,9,2,10,12,pal.accent2);right.cl=true;box(97,10,9,8,1,7,pal.paper);
+ box(72,2,-17,8,4,5,pal.accent);box(88,2,17,8,4,5,pal.accent2);box(80,3,0,7,6,7,pal.paper);
+ const moving=box(80,4,-11,5,1,5,pal.accent);const mm1={p:moving,ax:'x',amp:5,sp:1.1,ph:0,off:0};movers.push(mm1);arenaMoverRefs.push(mm1);
+ const moving2=box(80,5,12,5,1,5,pal.accent2);const mm2={p:moving2,ax:'z',amp:4,sp:.85,ph:2,off:0};movers.push(mm2);arenaMoverRefs.push(mm2);
+ arenaLadder(63,0,-15,8);arenaLadder(97,0,15,8);arenaZip(80,4,0,24);arenaPad(72,0,8);arenaPad(88,0,-8);
+ // Map-specific landmarks and richer inked silhouettes.
+ if(map==="neon-plaza"){box(80,2,-23,12,4,3,pal.accent);box(80,2,23,12,4,3,pal.accent2);for(let x of [59,101]){box(x,4,0,3,8,3,pal.paper);box(x,8,0,3,.18,3,pal.accent2);}arenaSign(80,7,-29,"NEON PLAZA",pal.accent);}
+ else if(map==="rooftop-grid"){for(let x of [60,100])for(let z of [-20,20]){box(x,3,z,5,6,5,pal.accent);box(x,6,z,6,.2,6,pal.paper);}box(80,1,-22,14,2,5,pal.accent2);box(80,1,22,14,2,5,pal.accent2);arenaSign(80,7,-29,"ROOFTOP GRID",pal.accent);}
+ else{for(let i=0;i<5;i++){const x=58+i*11;box(x,1,-24,1.5,2,1.5,pal.accent2);box(x,1,24,1.5,2,1.5,pal.accent);}box(80,2,0,8,4,8,pal.accent);arenaSign(80,7,-29,"SKETCH YARD",pal.accent);}
+ // Fine inset outlines, hatch marks, rail details and hand-drawn directional arrows.
+ for(const x of [63,97]){for(let i=0;i<5;i++){const yy=1.2+i*1.35;arenaLine([[x-1.03,yy,-13],[x+1.03,yy,-13]],0x77736a);}}
+ for(const z of [-20,20]){arenaLine([[58,1.1,z],[102,1.1,z]],INK);for(let i=0;i<9;i++){const x=59+i*5.2;arenaLine([[x,1.1,z-.6],[x+1.5,1.1,z+.6]],0x77736a);}}
+ arenaLine([[76,6,-4],[80,7,-7],[80,7,-7],[84,6,-4]],pal.accent2);arenaLine([[76,6,4],[80,7,7],[80,7,7],[84,6,4]],pal.accent);
+ // Repeated outline hatching on the arena walls gives the whole map a drawn-in finish.
+ for(let side of [-1,1])for(let i=0;i<18;i++){const x=52+i*3.2,z=side*29.35;arenaLine([[x,1,z],[x+1.2,2.4,z]],0x77736a);}
+ arenaBuilding=false;}
 function openRooms(){document.getElementById("roomPanel").style.display="block";if(netReady)netSocket.send(JSON.stringify({type:"get_rooms"}));}
 function queuePvp(){if(!netReady){setNetStatus("Connect to the server before joining PVP.","#c0392b");return;}openRooms();setNetStatus("Choose a room or create one.","#1a8f4d");}
 function leavePvp(){if(netReady)netSocket.send(JSON.stringify({type:"leave_room"}));pvpWaiting=false;pvpMatch=null;currentRoom=null;roomOwner=false;gameMode="parkour";menuOpen();document.getElementById("roomPanel").style.display="none";setNetStatus("Returned to menu · choose a mode.","#1a8f4d");}
@@ -459,8 +484,8 @@ function connectMultiplayer(){
     else if(m.type==='room_list'){renderRooms(m.rooms||[]);}
     else if(m.type==='room_joined'){currentRoom=m.room;updateRoomPanel(m.room,m.you);setNetStatus('Room joined · waiting for players.','#1a8f4d');}
     else if(m.type==='room_update'){if(currentRoom&&m.room.id===currentRoom.id)updateRoomPanel(m.room,netId);}
-    else if(m.type==='match_start'){currentRoom=m.room;buildArena(m.room.map);gameMode='pvp';pvpWaiting=false;pvpMatch=m.room.id;pvpTags=0;pvpOpponentTags=0;P.x=m.spawn.x;P.y=0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;setNetStatus('MATCH STARTED · 1/2 switch tool · click to attack · M menu','#1a8f4d');ov.style.display='flex';}
-    else if(m.type==='score_update'){pvpTags=m.scores?.[netId]||0;const others=Object.entries(m.scores||{}).filter(([id])=>id!==netId);pvpOpponentTags=others.reduce((a,[,v])=>a+v,0);if(m.respawn?.[netId]){const q=m.respawn[netId];P.x=q.x;P.y=q.y;P.z=q.z;P.vx=P.vy=P.vz=0;P.inv=.8;}setNetStatus('ARENA · You '+pvpTags+' : '+pvpOpponentTags+' opponents','#1a8f4d');}
+    else if(m.type==='match_start'){currentRoom=m.room;buildArena(m.room.map);gameMode='pvp';pvpWaiting=false;pvpMatch=m.room.id;pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;setNetStatus('MATCH STARTED · parkour: Space / Shift / C / E / W · 1/2 tools · M menu','#1a8f4d');ov.style.display='flex';}
+    else if(m.type==='score_update'){pvpTags=m.scores?.[netId]||0;pvpDeaths=m.deaths?.[netId]||0;const others=Object.entries(m.scores||{}).filter(([id])=>id!==netId);pvpOpponentTags=others.reduce((a,[,v])=>a+v,0);pvpHp=m.hp?.[netId]??100;if(m.target===netId&&!m.eliminated){pop.textContent='-'+(m.damage||0);popA=.8;shk=Math.min(1,shk+.12);}if(m.eliminated){pvpKillFeed=m.scorer===netId?'ELIMINATION!':(m.target===netId?'YOU WERE ELIMINATED':(m.killerName+' eliminated '+m.targetName));if(m.respawn?.[netId]){const q=m.respawn[netId];P.x=q.x;P.y=q.y;P.z=q.z;P.vx=P.vy=P.vz=0;P.inv=1.2;flash=.25;}if(m.scorer===netId){pop.textContent='ELIMINATION +1';popA=1;}}setNetStatus('ARENA · KILLS '+pvpTags+' · DEATHS '+pvpDeaths+' · HP '+pvpHp+' · '+pvpKillFeed,'#1a8f4d');}
     else if(m.type==='room_end'){pvpMatch=null;pvpWaiting=false;gameMode='parkour';setNetStatus(m.reason||'Match ended.','#8a5a00');menuOpen();}
     else if(m.type==='match_end'){pvpMatch=null;pvpWaiting=false;setNetStatus(m.reason||'PVP match ended · press M for menu','#8a5a00');}
     else if(m.type==='error'){setNetStatus(m.message||'Multiplayer server error.','#c0392b');}
@@ -488,9 +513,9 @@ function updateRemotePlayers(dt){
     let da=((t.yaw+Math.PI-r.g.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
     r.g.rotation.y+=da*a;
     const moving=Math.hypot(t.x-r.g.position.x,t.z-r.g.position.z)>.03;
-    const targetScale=t.slide?.72:1;r.g.scale.y+=(targetScale-r.g.scale.y)*a;
-    const limbs=r.g.userData.limbs,phase=now*.014+(id.length%7);
-    if(limbs){const swing=moving?Math.sin(phase)*.65:0;limbs.legs[0].rotation.x=swing;limbs.legs[1].rotation.x=-swing;limbs.arms[0].rotation.x=-swing*.65;limbs.arms[1].rotation.x=swing*.65;}
+    const targetScale=t.slide?.62:1;r.g.scale.y+=(targetScale-r.g.scale.y)*a;
+    const limbs=r.g.userData.limbs,phase=now*.014+(id.length%7),zip=!!t.zip,climb=!!t.climb,air=Math.abs((t.y||0)-(r.g.position.y||0))>.08;
+    if(limbs){let swing=moving?Math.sin(phase)*.72:0;if(zip){limbs.legs[0].rotation.x=-.65;limbs.legs[1].rotation.x=-.55;}else if(climb){limbs.legs[0].rotation.x=Math.sin(phase)*.45;limbs.legs[1].rotation.x=-Math.sin(phase)*.45;}else if(t.slide){limbs.legs[0].rotation.x=-1.2;limbs.legs[1].rotation.x=-1.2;}else if(air){limbs.legs[0].rotation.x=-.45;limbs.legs[1].rotation.x=.35;}else{limbs.legs[0].rotation.x=swing;limbs.legs[1].rotation.x=-swing;}limbs.arms[0].rotation.x=zip?-1.8:climb?Math.sin(phase)*.9:t.slide?-.25:-swing*.72;limbs.arms[1].rotation.x=zip?-1.8:climb?-Math.sin(phase)*.9:t.slide?-.25:swing*.72;}
   }
 }
 connectMultiplayer();
@@ -570,7 +595,7 @@ function step(dt){
   for(const h of hz)if(P.inv<=0&&P.x+R>h.x0&&P.x-R<h.x1&&P.z+R>h.z0&&P.z-R<h.z1&&P.y<h.y+.6){hurt(35);P.vy=9;P.inv=1;P.ground=false;}
   if(P.ground)for(const d of pads)if(P.x>d.x0&&P.x<d.x1&&P.z>d.z0&&P.z<d.z1&&P.y<=d.y+.3){P.vy=16;P.ground=false;P.slide=false;}
   if(P.y<cp.y-45)respawn();
-  while(cur.z>P.z-150)cur=next(cur);
+  if(gameMode!=="pvp")while(cur.z>P.z-150)cur=next(cur);
   dist=Math.max(dist,Math.round(-P.z));
 }
 let last=performance.now();
@@ -589,7 +614,7 @@ function loop(now){
   const bf=Math.floor(now/170)%3;if(bf!==bgF){bgF=bf;bg.children.forEach(g=>g.children.forEach((q,i)=>q.visible=i===bf));}
   const mv=Math.hypot(P.vx,P.vz);animate(dt,mv);bodyUpd(mv);
   fl.style.opacity=flash;popA=Math.max(0,popA-dt*1.5);pop.style.opacity=popA;hitT=Math.max(0,hitT-dt);cr.style.borderColor=hitT>0?'#c0392b':'';cr.style.transform=hitT>0?'scale(1.8)':'';
-  hud.textContent=gameMode==="pvp"?("PVP ARENA   ·   SCORE "+pvpTags+" : "+pvpOpponentTags+"   ·   TOOL "+(wep+1)+"   ·   M = MENU"):("♥ "+Math.ceil(P.hp)+"   ·   "+dist+" m  Lv"+(1+(seg/6|0))+"   ⚔ "+kills+(combo>1?" x"+combo:"")+"   "+(wep?(reloadT>0?'reload...':'● '+ammo+'/12'):'sword')+"   ✋"+"▮".repeat(Math.ceil(stam)));
+  hud.textContent=gameMode==="pvp"?("PVP   ·   KILLS "+pvpTags+"   ·   DEATHS "+pvpDeaths+"   ·   HP "+pvpHp+"   ·   TOOL "+(wep+1)+(pvpKillFeed?"   ·   "+pvpKillFeed:"")+"   ·   M = MENU"):("♥ "+Math.ceil(P.hp)+"   ·   "+dist+" m  Lv"+(1+(seg/6|0))+"   ⚔ "+kills+(combo>1?" x"+combo:"")+"   "+(wep?(reloadT>0?'reload...':'● '+ammo+'/12'):'sword')+"   ✋"+"▮".repeat(Math.ceil(stam)));
   renderer.autoClear=false;renderer.clear();camera.layers.set(0);renderer.render(scene,camera);renderer.clearDepth();camera.layers.set(1);renderer.render(scene,camera);
 }
 requestAnimationFrame(loop);
