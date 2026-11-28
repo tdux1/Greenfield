@@ -1,4 +1,4 @@
-Pen Parkour v1.11
+Pen Parkour v1.13
 
 Files:
 - index.html: complete browser game client
@@ -12,13 +12,11 @@ Run locally:
 4. Run: npm start
 5. Open the local URL printed by the server.
 
-v1.11 player rebuild:
-- Replaced the old duplicated local/remote stick figures with one shared articulated rig.
-- Separate pelvis, abdomen, chest, shoulders, upper arms, elbows, forearms, wrists, hips, thighs, knees, shins, ankles and shoes.
-- Cleaner tapered pen-style joints and limbs, with the red-ring head identity retained.
-- First-person camera hands remain separate and retain their small fingers; the real avatar head and arms hide in first-person.
-- Dynamic state poses: idle breathing, walk/run/sprint gait, arm counter-swing, elbow flex, jumping/falling, landing compression, sliding, climbing and overhead zipline grip.
-- Soft contact shadow follows jumps and landing height to anchor the character to the level.
-- Remote players use the same body proportions and matching parkour animation states.
+v1.13 first-person hand refinement:
+- Replaced the separate straight finger cylinders with one sculpted, rounded hand silhouette.
+- Four short fingers now have distinct rounded tips and natural spacing; the thumb angles outward.
+- Added subtle palm creases in the sketchbook ink style.
+- Connected the forearm to the top of the palm with a narrower wrist.
+- Kept first-person movement animation, camera controls, parkour physics, multiplayer protocol, and the existing no-water/no-magma course.
 
 The game uses the existing Three.js CDN setup and WebSocket multiplayer protocol.

@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.11">
-<title>Pen Parkour v1.11</title>
+<meta name="game-version" content="1.13">
+<title>Pen Parkour v1.13</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#f4f1e6;--ink:#1d1d1f}}
 html,body{margin:0;height:100%;background:repeating-linear-gradient(transparent 0 31px,rgba(70,110,180,.22) 31px 32px),linear-gradient(90deg,transparent 80px,rgba(200,60,60,.35) 80px 82px,transparent 82px),var(--paper);overflow:hidden;font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive;color:var(--ink)}
-canvas{display:block}
+canvas{display:block;touch-action:none}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(244,241,230,.92);cursor:default;padding:20px;overflow:auto}
 .card{width:min(760px,94vw);max-height:92vh;overflow:auto;max-width:760px;background:#fffdf5;border:4px solid #111;border-radius:255px 18px 225px 18px/18px 225px 18px 255px;padding:22px 34px 26px;box-shadow:8px 8px 0 #111;transform:rotate(-1deg);text-align:center}
 #ov h1{font-size:50px;margin:0;text-decoration:underline wavy #c0392b;text-underline-offset:8px}
@@ -42,7 +42,7 @@ canvas{display:block}
 <div id="hud"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
 <h1>✎ Pen Parkour</h1>
-<div class="sub">an endless sketchbook run · online parkour · v1.11</div>
+<div class="sub">an endless sketchbook run · online parkour · v1.13</div>
 <div id="menuControls">
 <div style="margin:0 auto 12px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap">
   <label for="playerName">Runner name</label>
@@ -55,6 +55,7 @@ canvas{display:block}
 <div class="grid">
 <div><b class="k">W A S D</b>move</div><div><b class="k">Space</b>jump / wall hop</div>
 <div><b class="k">Shift</b>sprint</div><div><b class="k">C</b>slide / crouch</div>
+<div><b class="k">Mouse</b>look / rotate camera</div><div><b class="k">Scroll / V</b>zoom / toggle view</div>
 
 <div><b class="k">E</b>grab zipline</div><div><b class="k">F</b>push nearby runner · 5s cooldown</div>
 <div><b class="k">F</b>push nearby runner · 5s cooldown</div>
@@ -64,7 +65,7 @@ canvas{display:block}
 </div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.11';
+const GAME_VERSION='1.13';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -76,7 +77,13 @@ const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,200);camer
 const cameraDesiredPosition=new THREE.Vector3(),cameraDesiredQuaternion=new THREE.Quaternion();
 const cameraLookTarget=new THREE.Vector3(),cameraLookMatrix=new THREE.Matrix4(),cameraUp=new THREE.Vector3(0,1,0),cameraForward=new THREE.Vector3();
 let cameraReady=false,cameraDistanceTarget=0,cameraDistanceCurrent=0;
-addEventListener('wheel',e=>{if(!playing)return;e.preventDefault();if(e.deltaY>0){cameraDistanceTarget=cameraDistanceTarget<.1?2.7:Math.min(10,cameraDistanceTarget+.9);}else{cameraDistanceTarget=cameraDistanceTarget<=2.7?0:Math.max(2.7,cameraDistanceTarget-.9);}},{passive:false});
+const CAMERA_THIRD_PERSON_MIN=2.8,CAMERA_MAX=8.2;
+function adjustCameraZoom(delta){
+  const step=Math.max(.3,Math.min(1.05,Math.abs(delta)*.004));
+  if(delta>0)cameraDistanceTarget=cameraDistanceTarget<.1?CAMERA_THIRD_PERSON_MIN:Math.min(CAMERA_MAX,cameraDistanceTarget+step);
+  else cameraDistanceTarget=cameraDistanceTarget<=CAMERA_THIRD_PERSON_MIN+.05?0:Math.max(CAMERA_THIRD_PERSON_MIN,cameraDistanceTarget-step);
+}
+addEventListener('wheel',e=>{if(!playing)return;e.preventDefault();adjustCameraZoom(e.deltaY);},{passive:false});
 
 const mats={},mat=c=>mats[c]||(mats[c]=new THREE.LineBasicMaterial({color:c}));
 const fillM=new THREE.MeshBasicMaterial({color:PAPER,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
@@ -328,26 +335,6 @@ function weave(c){let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<5;i++){const side=i%
 function bridge(c){let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<6;i++){const z=e-3.0;x=Math.max(-12,Math.min(12,x+(rnd()-.5)*1.1));box(x,y,z,2.8,1,3.4,0x477c9b);e=z-1.8;}
  return cpPlat(x,y,e-2.5,6);}
 function tower(c){const e=c.z-c.d/2,x=c.x,y=c.y;box(x-4,y+3,e-5,2,6,7,0x477c9b);box(x+4,y+6,e-12,2,12,7,0x477c9b);box(x,y+9,e-20,3,1,3);return cpPlat(x,y+9,e-25,6);}
-function liquidRun(c){
- const e=c.z-c.d/2,x=c.x,y=c.y,z=e-8;
- // Sketchbook liquid basin with three safe stepping stones across it.
- const type=(Math.floor(seg/3)%2===0)?'water':'magma';
- const base=new THREE.Group();base.position.set(x,y-1.35,z-4);
- const edgeColor=type==='water'?0x2f6f9b:0xc0392b;
- // A solid, deep liquid volume: visible front/side faces make it read as a block, not a floating line.
- const liquidGeo=new THREE.BoxGeometry(7.8,1.35,17.8);
- const liquidMat=new THREE.MeshBasicMaterial({color:type==='water'?0x6da9c7:0xd84a2f,transparent:true,opacity:type==='water'?.88:.96});
- const liquid=new THREE.Mesh(liquidGeo,liquidMat);liquid.position.set(0,.675,0);base.add(liquid);
- const outline=[[-3.9,1.35,-8.9],[3.9,1.35,-8.9],[3.9,1.35,8.9],[-3.9,1.35,8.9],[-3.9,1.35,-8.9]].map(v=>new THREE.Vector3(...v));base.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(outline),mat(edgeColor)));
- // Simple hand-drawn ripples on the top face, kept inside the solid liquid block.
- for(let i=0;i<4;i++){const zz=-6.5+i*4.2,pts=[];for(let j=0;j<5;j++)pts.push(new THREE.Vector3(-2.5+j*1.2,1.355+Math.sin(j*1.4+i)*.025,zz));base.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat(edgeColor)));}
- reg(base,z-4);
- // Catch floor below the liquid gives the pool a visible basin bottom.
- box(x,y-1.45,z-4,8,.2,18,type==='water'?0x9ebac1:0x70443b);
- const stones=[-5,0,5];for(const dz of stones)box(x+(dz===0?0:(dz<0?-.7:.7)),y+.1,z+dz,2.1,.5,2.1,type==='water'?0xd9e8e4:0x6f625b);
- hz.push({x0:x-3.8,x1:x+3.8,z0:z-9,z1:z+9,y:y+.2,type});
- return cpPlat(x,y,e-19,6);
-}
 function levelGate(c){
  const z=c.z-c.d/2-1,x=c.x,y=c.y;const g=new THREE.Group();
  const left=[[-7,y,z],[-7,y+5,z],[-5.8,y+6,z],[-4.6,y+5,z]];
@@ -361,7 +348,7 @@ function nextGenerated(c){
  seg++;diff=Math.min(.35,seg/120);if(seg%6===1)levelGate(c);
  // Keep progression varied, but never roll the non-climbable tower or the narrow weave.
  // All selected obstacles use jumpable gaps, climbable ladders/walls, or broad platforms.
- const pool=[gap,spike,pad,zip,chim,ladder,tunnel,mover,beam,zig,stair,bridge,liquidRun,liquidRun];
+ const pool=[gap,spike,pad,zip,chim,ladder,tunnel,mover,beam,zig,stair,bridge];
  let pick=pool[(rnd()*pool.length)|0];
  if(c.y>16 && (pick===chim || pick===ladder || pick===pad))pick=[gap,zip,tunnel,bridge][(rnd()*4)|0];
  return pick(c);
@@ -397,19 +384,82 @@ function makeGlove(s){
   g.userData={s};g.position.set(s*.27,-.26,-.5);hands.add(g);gl.push(g);
 }
 function makeStickHand(s,parent=null,viewmodel=false){
-  // Minimal pen-style hand: one rounded mitten shape, no fingers or gripping details.
-  const g=new THREE.Group(),hm=new THREE.MeshBasicMaterial({color:0x111111,fog:false});
-  const wrist=new THREE.Mesh(cg,hm);wrist.scale.set(.026,.105,.026);wrist.rotation.x=Math.PI/2;wrist.position.set(0,-.015,.105);g.add(wrist);
-  const palm=new THREE.Mesh(sph,hm);palm.scale.set(.052,.067,.043);palm.position.set(0,-.012,-.025);g.add(palm);
-  // First-person hands get short, rounded sketch fingers; third-person body hands remain simple mittens.
+  const g=new THREE.Group();
+  const hm=new THREE.MeshBasicMaterial({color:0x111111,side:THREE.DoubleSide,depthTest:false,depthWrite:false,fog:false});
+  const addBall=(parent,at,scale)=>{
+    const m=new THREE.Mesh(sph,hm);m.position.set(...at);m.scale.set(...scale);m.renderOrder=20;parent.add(m);return m;
+  };
+  const addBone=(parent,a,b,rStart,rEnd)=>{
+    const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),len=d.length();
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(rEnd,rStart,len,10,1,false),hm);
+    m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());m.renderOrder=20;parent.add(m);
+    addBall(parent,a,[rStart,rStart,rStart]);addBall(parent,b,[rEnd,rEnd,rEnd]);return m;
+  };
   if(viewmodel){
-    for(let i=0;i<4;i++){const f=new THREE.Mesh(sph,hm);f.scale.set(.012,.034,.014);f.position.set(-.033+i*.022,-.067,-.047);f.rotation.x=-.12;g.add(f);}
-    const thumb=new THREE.Mesh(sph,hm);thumb.scale.set(.016,.034,.018);thumb.position.set(-.061,-.026,-.025);thumb.rotation.z=-.55;g.add(thumb);
+    // A single sculpted silhouette replaces the old dangling cylinder fingers.
+    // Four short, rounded fingertips flow from the palm; the thumb opens out to the side.
+    const handShape=new THREE.Shape();
+    handShape.moveTo(-.026,.071);
+    handShape.quadraticCurveTo(-.045,.055,-.045,.024);
+    handShape.lineTo(-.045,-.027);
+    // Pinky: short and slightly curled toward the palm.
+    handShape.quadraticCurveTo(-.047,-.043,-.039,-.047);
+    handShape.quadraticCurveTo(-.030,-.049,-.027,-.039);
+    handShape.quadraticCurveTo(-.025,-.030,-.024,-.020);
+    // Ring finger: a little longer, with a soft inward bend.
+    handShape.quadraticCurveTo(-.023,-.039,-.021,-.049);
+    handShape.quadraticCurveTo(-.019,-.063,-.011,-.064);
+    handShape.quadraticCurveTo(-.002,-.065,.000,-.052);
+    handShape.quadraticCurveTo(.002,-.036,.002,-.018);
+    // Middle finger: longest, but still bent rather than hanging straight.
+    handShape.quadraticCurveTo(.006,-.043,.006,-.055);
+    handShape.quadraticCurveTo(.008,-.069,.017,-.070);
+    handShape.quadraticCurveTo(.026,-.070,.028,-.055);
+    handShape.quadraticCurveTo(.030,-.037,.029,-.017);
+    // Index finger.
+    handShape.quadraticCurveTo(.034,-.038,.034,-.046);
+    handShape.quadraticCurveTo(.037,-.059,.045,-.057);
+    handShape.quadraticCurveTo(.053,-.055,.050,-.041);
+    handShape.quadraticCurveTo(.047,-.023,.044,-.005);
+    // Thumb is shorter and angled away from the fingers, not a round side bump.
+    handShape.quadraticCurveTo(.052,-.001,.060,-.008);
+    handShape.quadraticCurveTo(.072,-.016,.071,-.029);
+    handShape.quadraticCurveTo(.069,-.041,.060,-.043);
+    handShape.quadraticCurveTo(.051,-.044,.045,-.034);
+    handShape.quadraticCurveTo(.040,-.026,.036,-.018);
+    handShape.quadraticCurveTo(.040,.014,.030,.045);
+    handShape.lineTo(.024,.071);
+    handShape.quadraticCurveTo(0,.080,-.026,.071);
+    handShape.closePath();
+    const handGeo=new THREE.ExtrudeGeometry(handShape,{
+      depth:.022,bevelEnabled:true,bevelSegments:3,steps:1,
+      bevelSize:.003,bevelThickness:.003,curveSegments:10
+    });
+    const handMesh=new THREE.Mesh(handGeo,hm);
+    handMesh.scale.x=s;handMesh.position.set(0,0,-.035);handMesh.renderOrder=21;g.add(handMesh);
+
+    // Faint palm creases keep the silhouette readable in the notebook-ink style.
+    const creaseMat=new THREE.LineBasicMaterial({color:0x454545,transparent:true,opacity:.78,depthTest:false});
+    const addCrease=(coords)=>{
+      const curve=new THREE.CatmullRomCurve3(coords.map(([x,y])=>new THREE.Vector3(x*s,y,.001)));
+      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(10)),creaseMat);
+      line.position.z=-.009;line.renderOrder=22;g.add(line);
+    };
+    addCrease([[-.030,.006],[-.016,-.005],[.006,-.008],[.026,.001]]);
+    addCrease([[.022,.030],[.032,.019],[.035,.005]]);
+
+    // The wrist meets the top of the palm; the forearm tapers away from it.
+    const elbow=[s*.17,-.235,.30],upperEnd=[s*.205,-.315,.405];
+    addBone(g,[0,.066,.018],elbow,.029,.052);
+    addBall(g,elbow,[.052,.052,.052]);
+    addBone(g,elbow,upperEnd,.052,.064);
+  }else{
+    addBall(g,[0,-.012,-.025],[.052,.067,.043]);
   }
   const grip=new THREE.Group();grip.visible=false;g.add(grip);g.fo=g;g.fg=grip;g.arm=new THREE.Group();g.add(g.arm);
   g.userData={s,attached:!!parent,viewmodel:!!viewmodel};
-  if(parent){g.position.set(parent.userData.elbowJoint?0:(s<0?-.15:.15),parent.userData.elbowJoint?-.31:-.65,-.05);g.rotation.set(Math.PI/2,0,0);parent.add(g);}
-  else{g.position.set(s*.27,-.26,-.5);hands.add(g);}
+  if(parent){g.position.set(s*.15,-.31,-.05);g.rotation.set(Math.PI/2,0,0);parent.add(g);}
+  else{g.position.set(s*.34,-.37,-.78);hands.add(g);}
   gl.push(g);return g;
 }
 hands.traverse(o=>o.layers.set(1));
@@ -496,7 +546,7 @@ const bodyRig=body.userData;
 const legL=bodyRig.legs[0],legR=bodyRig.legs[1],bodyArmL=bodyRig.arms[0],bodyArmR=bodyRig.arms[1];
 const bodyHandL=bodyRig.hands[0],bodyHandR=bodyRig.hands[1],bodyHead=bodyRig.head;
 // The first-person viewmodel remains camera-mounted and keeps its own small fingers.
-makeStickHand(-1,null,true);makeStickHand(1,null,true);
+makeStickHand(-1,null,true);makeStickHand(1,null,true);hands.traverse(o=>o.layers.set(1));
 let landingKick=0,lastBodyGround=true;
 function bodyUpd(mv,dt=1/60){
   body.position.set(P.x,P.y,P.z);body.rotation.y=P.yaw+Math.PI;
@@ -597,19 +647,28 @@ function animate(dt,mv){
     if(g.userData.attached)return;
     const s=g.userData.s,w=Math.sin(ph+(s>0?0:Math.PI))*swing;
     const mn=s===mainS,wb=(mn?1-gs*.8:gs*.2+(1-gs)*.3)*(1-ads*.7),sd=mn?s:s*(1-gs)+mainS*gs,fp=mn||(wep===1&&gs>.5),grip=!!(P.zip||P.climb||P.lad);g.visible=ads<.4;g.fg.visible=false;g.arm.visible=false;g.fg.position.y=mn?0:-.07;
-    const climbReach=P.climb||P.lad?Math.sin(ph2+(s>0?0:Math.PI))*.14:0;
-    const zipReach=P.zip?.19:0;
-    const zipSide=P.zip?(s*.205):sd*(.27-sb*.1)*(1-ads*.95);
-    g.position.set(zipSide-hd.x*.3*wb,-.26+Math.abs(Math.cos(ph))*.03*swing-sb*.08-air-P.dip*.25+Math.sin(ph2*.4)*.006+cb*(.12+climbReach)+zipReach+hd.y*.15*wb+ads*.07,-.5-w*.16-sb*.1-(P.zip?.12:cb*.02)+ads*.06-(mn?Math.min(1,Math.hypot(hd.vx,hd.vy)/20)*.3*wb:0));
-    g.rotation.set(P.zip?1.02:(.1-(mn&&wep===0?.3:0)+w*.45+sb*.5+cb*.62)+hd.y*wb,-sd*.15*(1-ads)+hd.x*wb-(mn?0:mainS*.3*gs),P.zip?s*.16:(-hd.x*1.3*wb));
+    const climbing=!!(P.climb||P.lad);
+    const climbReach=climbing?Math.sin(ph2+(s>0?0:Math.PI))*.11:0;
+    const zipReach=P.zip?.20:0;
+    const handSwing=w*.075;
+    const sideOffset=P.zip?s*.31:sd*(.34-sb*.035)*(1-ads*.7);
+    g.position.set(sideOffset-hd.x*.08*wb,-.37+Math.abs(Math.cos(ph))*.018*swing-sb*.045-air*.7-P.dip*.15+cb*(.09+climbReach)+zipReach+hd.y*.055*wb,-.78-handSwing-sb*.055+(P.zip?.04:0));
+    g.rotation.set(P.zip?-.48:climbing?-.32:(.08+handSwing*.8+sb*.18)+hd.y*.10*wb,
+      -s*.08+hd.x*.10*wb+(P.zip?s*.10:0),
+      P.zip?s*.09:(-s*.075-w*.10-hd.x*.18*wb));
   });
 }
 
 // ---- game modes ----
 let gameMode="parkour",parkourRoom=false,pvpWaiting=false,pvpMatch=null,matchStartedAt=0,serverClockOffset=0,pvpTags=0,pvpOpponentTags=0,pvpDeaths=0,pvpHp=100,pvpKillFeed="",pvpTagCooldown=0,pushCooldown=0,arenaBuilt=false,currentRoom=null,roomOwner=false,arenaMap="sketch-yard",pvpSpawn={x:80,y:0,z:0,yaw:0};
 const runModeBtn=document.getElementById("runMode"),pvpModeBtn=document.getElementById("pvpMode");
+function requestLandscapeOnMobile(){
+  if(!matchMedia('(pointer: coarse)').matches)return;
+  const lock=()=>{try{const p=screen.orientation?.lock?.('landscape');if(p&&typeof p.catch==='function')p.catch(()=>{});}catch(e){}};
+  try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen){const p=document.documentElement.requestFullscreen();if(p&&typeof p.then==='function')p.then(lock).catch(()=>{});else lock();}else lock();}catch(e){}
+}
 function menuOpen(){if(document.pointerLockElement)document.exitPointerLock();ov.style.display="flex";playing=false;document.getElementById('menuControls').style.display='block';document.getElementById('matchReady').style.display='none';document.getElementById('matchTimer').style.display='none';matchStartedAt=0;}
-function startParkour(){cameraDistanceTarget=0;if(currentRoom&&netReady)netSocket.send(JSON.stringify({type:"leave_room"}));document.getElementById("createRoom").disabled=false;document.getElementById("startRoom").style.display="none";document.getElementById("leaveRoom").style.display="none";clearArena();currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
+function startParkour(){requestLandscapeOnMobile();cameraDistanceTarget=0;if(currentRoom&&netReady)netSocket.send(JSON.stringify({type:"leave_room"}));document.getElementById("createRoom").disabled=false;document.getElementById("startRoom").style.display="none";document.getElementById("leaveRoom").style.display="none";clearArena();currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
 function clearArena(){for(const p of arenaPieces){scene.remove(p.g);plats=plats.filter(x=>x!==p);objs=objs.filter(o=>o.g!==p.g);}for(const g of arenaDecor){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.map)o.material.map.dispose();});objs=objs.filter(o=>o.g!==g);}zips=zips.filter(z=>!arenaZipRefs.includes(z));ladders=ladders.filter(l=>!arenaLadderRefs.includes(l));pads=pads.filter(d=>!arenaPadRefs.includes(d));movers=movers.filter(m=>!arenaMoverRefs.includes(m));arenaPieces=[];arenaDecor=[];arenaZipRefs=[];arenaLadderRefs=[];arenaPadRefs=[];arenaMoverRefs=[];}
 function arenaLine(points,color=INK){const g=new THREE.Group();g.add(lineG(points,color));reg(g,0);arenaDecor.push(g);return g;}
 function arenaSign(x,y,z,label,color=INK){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.clearRect(0,0,512,128);ctx.strokeStyle='#1d1d1f';ctx.lineWidth=7;ctx.strokeRect(8,8,496,112);ctx.font='bold 48px Segoe Print, Comic Sans MS, cursive';ctx.textAlign='center';ctx.fillStyle='#1d1d1f';ctx.fillText(label,256,82);const tex=new THREE.CanvasTexture(c),m=new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false});const q=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),m);q.position.set(x,y,z);q.rotation.y=0;scene.add(q);arenaDecor.push(q);}
@@ -822,15 +881,15 @@ const R=.3;let H=1.7,cp={x:0,y:0,z:0},dist=0,flash=0,atk=0,atkHit=false,ePress=f
 function respawn(){P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;P.yaw=0;P.slide=false;H=1.7;P.eye=1.6;P.roll=0;P.dip=0;P.zip=null;P.climb=false;}
 respawn();
 const keys={};let playing=false,cPress=false,jPress=false;
-addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
 addEventListener("keyup",e=>keys[e.code]=false);
 addEventListener("mousemove",e=>{
   if(document.pointerLockElement!==renderer.domElement)return;
-  P.yaw-=e.movementX*.0022;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-e.movementY*.0022));
+  P.yaw-=e.movementX*.0022;P.pitch=Math.max(-1.30,Math.min(1.30,P.pitch-e.movementY*.0022));
   hd.vx+=e.movementX*.012;hd.vy+=e.movementY*.008;msx=msx*.7+e.movementX*.3;msy=msy*.7+e.movementY*.3;
 });
 const ov=document.getElementById("ov"),hud=document.getElementById("hud"),fl=document.getElementById("flash");
-document.getElementById('enterMatch').onclick=e=>{e.stopPropagation();renderer.domElement.requestPointerLock();};
+document.getElementById('enterMatch').onclick=e=>{e.stopPropagation();requestLandscapeOnMobile();renderer.domElement.requestPointerLock();};
 document.getElementById('menuControls').addEventListener('click',e=>e.stopPropagation());
 document.getElementById('matchReady').addEventListener('click',e=>e.stopPropagation());
 addEventListener('mouseup',e=>{if(e.button===2)aimOn=false;else mDown=false;});addEventListener('contextmenu',e=>e.preventDefault());
@@ -902,9 +961,8 @@ function step(dt){
       if(p.cp&&cp.p!==p){cp={x:(p.x0+p.x1)/2,y:p.y1,z:(p.z0+p.z1)/2,p};prune(cp.z+50);}
     }else{P.y=p.y0-H-.001;P.vy=0;}
   }
-  for(const h of hz)if(P.x+R>h.x0&&P.x-R<h.x1&&P.z+R>h.z0&&P.z-R<h.z1&&P.y<h.y+.6&&P.y>h.y-1.8){
-    if(h.type==='water'){P.vx*=.88;P.vz*=.88;if(P.vy<0)P.vy=Math.max(P.vy,-2.5);}
-    else if(P.inv<=0){hurt(35);P.vy=9;P.inv=1;P.ground=false;}
+  for(const h of hz)if(P.x+R>h.x0&&P.x-R<h.x1&&P.z+R>h.z0&&P.z-R<h.z1&&P.y<h.y+.6&&P.y>h.y-1.8&&P.inv<=0){
+    hurt(35);P.vy=9;P.inv=1;P.ground=false;
   }
   if(P.ground)for(const d of pads)if(P.x>d.x0&&P.x<d.x1&&P.z>d.z0&&P.z<d.z1&&P.y<=d.y+.3){P.vy=16;P.ground=false;P.slide=false;}
   if(P.y<cp.y-45){if(parkourRoom){parkourRunDeath("You fell off the course");return;}if(gameMode==='pvp')respawnArena();else respawn();}
@@ -926,7 +984,7 @@ function loop(now){
   const cameraBlend=1-Math.exp(-dt*28);
   cameraDistanceCurrent+=(cameraDistanceTarget-cameraDistanceCurrent)*(1-Math.exp(-dt*7.5));
   if(cameraDistanceCurrent<.04)cameraDistanceCurrent=0;
-  const euler=new THREE.Euler(P.pitch+P.dip*.3+hd.y*.003*q,P.yaw+hd.x*.003*q,P.roll+P.roll*.08*q,'YXZ');
+  const euler=new THREE.Euler(P.pitch+P.dip*.16,P.yaw,0,'YXZ');
   if(cameraDistanceCurrent===0){
     cameraDesiredPosition.set(P.x,headY,P.z);cameraDesiredQuaternion.setFromEuler(euler);
   }else{
@@ -944,7 +1002,7 @@ function loop(now){
   }
   // Original camera-facing sketch hands; matching articulated hands stay attached to the world avatar.
   hands.visible=cameraDistanceCurrent<.6;
-  const tf=75+Math.min(25,Math.max(0,(-P.vy-6)*1.1))+Math.max(0,Math.hypot(P.vx,P.vz)-6)*2-ads*18;
+  const tf=75-ads*8; // Stable FOV: movement must not create an unwanted zoom effect.
   camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix();
   bg.position.copy(camera.position);bg.rotation.y+=dt*.004;
   const bf=Math.floor(now/170)%3;if(bf!==bgF){bgF=bf;bg.children.forEach(g=>g.children.forEach((q,i)=>q.visible=i===bf));}
@@ -963,7 +1021,13 @@ const combatCss=document.createElement('style');combatCss.textContent='#cross,#s
 addEventListener('mousedown',e=>{if(playing&&(e.button===0||e.button===2)){e.stopImmediatePropagation();e.preventDefault();}},true);
 addEventListener('keydown',e=>{if(['Digit1','Digit2','KeyR'].includes(e.code)){e.stopImmediatePropagation();e.preventDefault();}},true);
 requestAnimationFrame(loop);
-addEventListener("resize",()=>{renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+function resizeGameViewport(){
+  const w=Math.max(1,window.innerWidth),h=Math.max(1,window.innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5));
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+}
+addEventListener("resize",resizeGameViewport,{passive:true});
+addEventListener("orientationchange",()=>requestAnimationFrame(resizeGameViewport),{passive:true});
 </script>
 </body>
 </html>
