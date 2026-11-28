@@ -28,7 +28,9 @@ RUN LOCALLY
 
 For online multiplayer, deploy this folder to a Node.js host that supports WebSockets.
 
-Version 1.07: real avatar arms use body-driven swing, subtle idle/wrist motion, and alternating climb motion. Relaxed open hands are more clearly separated; grip pose is used only for climbing/zipline. First-person keeps the original camera-viewmodel hands.
+Version 1.08: real avatar arms use body-driven swing, subtle idle/wrist motion, and alternating climb motion. Relaxed open hands are more clearly separated; grip pose is used only for climbing/zipline. First-person keeps the original camera-viewmodel hands.
 
 
-Version 1.07: relaxed open hands, subtle idle arm and wrist movement, and matching remote-player motion to make the avatar feel less rigid.
+Version 1.08: relaxed open hands, subtle idle arm and wrist movement, and matching remote-player motion to make the avatar feel less rigid.
+
+Version 1.08: fixed third-person zoom so it skips the awkward 0.9m close-up (scroll from first-person to 2.7m, then zoom normally); slightly slimmer avatar arms. Restored the simpler v1.06 hand/idle behavior.
