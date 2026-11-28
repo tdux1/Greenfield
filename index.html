@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.01">
-<title>Pen Parkour v1.04</title>
+<meta name="game-version" content="1.09">
+<title>Pen Parkour v1.09</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -42,14 +42,14 @@ canvas{display:block}
 <div id="hud"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
 <h1>✎ Pen Parkour</h1>
-<div class="sub">an endless sketchbook run · online parkour · v1.04</div>
+<div class="sub">an endless sketchbook run · online parkour · v1.09</div>
 <div id="menuControls">
 <div style="margin:0 auto 12px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap">
   <label for="playerName">Runner name</label>
   <input id="playerName" maxlength="16" value="Runner" autocomplete="off" style="font:inherit;font-size:16px;width:145px;padding:6px 10px;border:2px solid #111;border-radius:8px;background:#fffdf5;color:#111">
 </div>
 <div id="netStatus" style="font-size:13px;color:#8a5a00;margin-bottom:8px">Connecting to multiplayer server…</div>
-<div class="menuActions"><button id="runMode">▶ START SOLO PARKOUR</button><button id="pvpMode" class="alt">🌐 CO-OP ROOMS</button></div>
+<div class="menuActions"><button id="runMode">▶ START SOLO PARKOUR</button><button id="pvpMode" class="alt">🌐 CO-OP ROOMS</button><button id="settingsToggle" class="alt">⚙ SETTINGS</button></div><div id="settingsPanel" style="display:none;text-align:left;max-width:460px;margin:10px auto;padding:12px;border:2px dashed #333;border-radius:12px;background:#f7f4e9"><b>PERFORMANCE</b><p style="margin:7px 0;font-size:14px">Lower quality reduces rendering cost on slower devices.</p><label style="display:flex;gap:8px;align-items:center"><input id="lowGraphics" type="checkbox"> Performance mode (lower resolution, hide distant doodles)</label><div style="font-size:12px;color:#666;margin-top:6px">Changes apply immediately and are saved on this device.</div></div>
 <div class="menuHint">Choose a mode below. You will only enter a room after pressing its Join button. Room hosts start matches when everyone is ready.</div>
 <div id="roomPanel"><b>ONLINE MULTIPLAYER ROOMS</b><div id="roomControls"><input id="roomName" maxlength="24" placeholder="Room name" value="Parkour room"><select id="roomMode"><option value="parkour">Co-op Parkour</option></select><select id="mapChoice" style="display:none"><option value="sketch-yard">Sketch Yard</option><option value="neon-plaza">Neon Plaza</option><option value="rooftop-grid">Rooftop Grid</option></select><button id="createRoom">＋ Create room</button></div><div id="roomList">Connecting to room list…</div><div id="myRoom" style="font-size:13px;margin:5px 0"></div><div id="ownerControls"><button id="startRoom" style="display:none">▶ Start match</button><button id="leaveRoom" style="display:none">Leave room</button></div></div>
 <div class="grid">
@@ -64,7 +64,7 @@ canvas{display:block}
 </div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.08';
+const GAME_VERSION='1.09';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -319,7 +319,7 @@ function arena(c){const e=c.z-c.d/2,x=c.x,z=e-9,n={x,z,d:18};box(x,c.y,z,6,1,18)
 function zig(c){let e=c.z-c.d/2,x=c.x,y=c.y;
   for(let i=0;i<6;i++){const s=1.5,gp=2.8+rnd()*.6,z=e-gp-s/2;x=Math.max(-14,Math.min(14,x+(i%2?-1:1)*(2.5+rnd())));y+=.4;box(x,y,z,s,1,s);e=z-s/2;}
   return cpPlat(x,y,e-5.6,6);}
-const LEVEL_COUNT=10;
+const LEVEL_COUNT=16;
 function stair(c){let e=c.z-c.d/2,x=c.x,y=c.y;const count=5+(rnd()*2|0);
  for(let i=0;i<count;i++){const h=.3+rnd()*.28;y+=h;x=Math.max(-12,Math.min(12,x+(rnd()-.5)*1.8));const z=e-2.8;box(x,y,z,3.2,1.1,3.0,0x477c9b);e=z-1.3;}
  return cpPlat(x,y,e-2.8,6);}
@@ -328,11 +328,35 @@ function weave(c){let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<5;i++){const side=i%
 function bridge(c){let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<6;i++){const z=e-3.0;x=Math.max(-12,Math.min(12,x+(rnd()-.5)*1.1));box(x,y,z,2.8,1,3.4,0x477c9b);e=z-1.8;}
  return cpPlat(x,y,e-2.5,6);}
 function tower(c){const e=c.z-c.d/2,x=c.x,y=c.y;box(x-4,y+3,e-5,2,6,7,0x477c9b);box(x+4,y+6,e-12,2,12,7,0x477c9b);box(x,y+9,e-20,3,1,3);return cpPlat(x,y+9,e-25,6);}
+function liquidRun(c){
+ const e=c.z-c.d/2,x=c.x,y=c.y,z=e-8;
+ // Sketchbook liquid basin with three safe stepping stones across it.
+ const type=(Math.floor(seg/3)%2===0)?'water':'magma';
+ const base=new THREE.Group();base.position.set(x,y-1.35,z-4);const geo=new THREE.BoxGeometry(8,.12,18);
+ const fill=new THREE.Mesh(new THREE.PlaneGeometry(7.8,17.8),new THREE.MeshBasicMaterial({color:type==='water'?0x6da9c7:0xd84a2f,transparent:true,opacity:.72,side:THREE.DoubleSide}));fill.rotation.x=-Math.PI/2;fill.position.y=1.42;base.add(fill);
+ const edgeColor=type==='water'?0x2f6f9b:0xc0392b;
+ for(let i=0;i<5;i++){const zz=-12+i*4.5;const pts=[];for(let j=0;j<5;j++)pts.push(new THREE.Vector3(-2.7+j*1.35,1.44+Math.sin(j*1.4+i)*.035,zz));base.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat(edgeColor)));}
+ const outline=[[-4,1.43,-9],[4,1.43,-9],[4,1.43,9],[-4,1.43,9],[-4,1.43,-9]].map(v=>new THREE.Vector3(...v));base.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(outline),mat(edgeColor)));reg(base,z-4);
+ // Bottom catch floor makes the liquid visible as a basin rather than a flat decal.
+ box(x,y-1.45,z-4,8,.2,18,type==='water'?0x9ebac1:0x70443b);
+ const stones=[-5,0,5];for(const dz of stones)box(x+(dz===0?0:(dz<0?-.7:.7)),y+.1,z+dz,2.1,.5,2.1,type==='water'?0xd9e8e4:0x6f625b);
+ hz.push({x0:x-3.8,x1:x+3.8,z0:z-9,z1:z+9,y:y+.2,type});
+ return cpPlat(x,y,e-19,6);
+}
+function levelGate(c){
+ const z=c.z-c.d/2-1,x=c.x,y=c.y;const g=new THREE.Group();
+ const left=[[-7,y,z],[-7,y+5,z],[-5.8,y+6,z],[-4.6,y+5,z]];
+ const right=[[7,y,z],[7,y+5,z],[5.8,y+6,z],[4.6,y+5,z]];
+ g.add(lineG(left,0x2f5f9f),lineG(right,0x2f5f9f));
+ g.add(lineG([[-4.6,y+5,z],[0,y+6.3,z],[4.6,y+5,z]],RED));
+ for(let i=-2;i<=2;i++)g.add(lineG([[i*1.2,y+.15,z-.2],[i*1.2,y+.55,z-.2]],0x77736a));
+ g.position.x=x;reg(g,z);
+}
 function nextGenerated(c){
- seg++;diff=Math.min(.35,seg/120);
+ seg++;diff=Math.min(.35,seg/120);if(seg%6===1)levelGate(c);
  // Keep progression varied, but never roll the non-climbable tower or the narrow weave.
  // All selected obstacles use jumpable gaps, climbable ladders/walls, or broad platforms.
- const pool=[gap,spike,pad,zip,chim,ladder,tunnel,mover,beam,zig,stair,bridge];
+ const pool=[gap,spike,pad,zip,chim,ladder,tunnel,mover,beam,zig,stair,bridge,liquidRun,liquidRun];
  let pick=pool[(rnd()*pool.length)|0];
  if(c.y>16 && (pick===chim || pick===ladder || pick===pad))pick=[gap,zip,tunnel,bridge][(rnd()*4)|0];
  return pick(c);
@@ -368,36 +392,11 @@ function makeGlove(s){
   g.userData={s};g.position.set(s*.27,-.26,-.5);hands.add(g);gl.push(g);
 }
 function makeStickHand(s,parent=null,viewmodel=false){
-  const g=new THREE.Group(),fo=new THREE.Group(),fg=new THREE.Group();g.add(fo,fg);g.fo=fo;g.fg=fg;fg.visible=false;
-  const hm=new THREE.MeshBasicMaterial({color:0x111111,fog:false}),ko=(a,b,r)=>stick(fo,a,b,r*1.5,hm,70),kg=(a,b,r)=>stick(fg,a,b,r*.6,hm,13);
-  const arm=new THREE.Group();g.add(arm);g.arm=arm;stick(arm,[0,-.01,.25],[0,-.02,.03],.03,hm,69);
-  ko([-.045,0,-.03],[.045,0,-.03],.016);ko([0,-.02,.05],[0,0,-.03],.024);
-  [-.045,-.015,.015,.045].forEach((x,i)=>ko([x,0,-.03],[x,-.02,-.03-(i==1||i==2?.1:.085)],.013));
-  ko([-s*.045,0,0],[-s*.095,.01,-.06],.014);
-  // Four clearly separated fingers curl over the cable instead of forming a loose spiral.
-  [-.045,-.015,.015,.045].forEach((x,i)=>{
-    const endX=x*(i===0||i===3?.82:.92);
-    kg([x,0,-.03],[x*.98,-.025,.005],.013);
-    kg([x*.98,-.025,.005],[endX,-.045,.035],.013);
-    kg([endX,-.045,.035],[endX*.9,-.025,.065],.012);
-  });
-  kg([-s*.045,0,0],[-s*.075,-.025,.02],.015);kg([-s*.075,-.025,.02],[-s*.055,-.045,.055],.014);
-  if(s>0&&!parent){
-    const sw=new THREE.Group();g.add(sw);swordG=sw;const w=(a,b,r)=>stick(sw,a,b,r,hm,11);
-    w([0,-.03,-.04],[0,.09,-.04],.02);w([0,.09,.04],[0,.09,-.12],.016);w([0,.09,-.04],[0,.8,-.04],.014);
-    gunG=new THREE.Group();g.add(gunG);gunG.visible=false;gunG.position.y=.1;
-    const edgeM=new THREE.LineBasicMaterial({color:0x111111,fog:false});let gi=0;
-    const gb=(w,h,d,x,y,z,c,rx)=>{const geo=new THREE.BoxGeometry(w,h,d),m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:c,fog:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),edgeM);
-      for(const o of[m,e]){o.position.set(x,y,z);o.rotation.x=rx||0;gunG.add(o);}m.renderOrder=20+gi*2;e.renderOrder=21+gi*2;gi++;};
-    gb(.045,.05,.055,0,-.19,-.03,0x55524b,.2);gb(.05,.17,.065,0,-.085,-.035,0x6e6a60,.2);gb(.05,.04,.3,0,0,-.15,0xcfcbbe);
-    gb(.012,.045,.012,0,-.04,-.1,0x2a2a2a);gb(.012,.012,.07,0,-.062,-.065,0x2a2a2a);gb(.01,.03,.012,0,-.025,-.07,0x111111);
-    gb(.056,.05,.38,0,.045,-.15,0xeeeadd);gb(.03,.03,.05,0,.045,-.355,0x2a2a2a);
-    gb(.01,.02,.012,0,.08,-.32,0x111111);gb(.03,.02,.012,0,.08,.02,0x111111);gb(.004,.02,.08,.03,.05,-.12,0x111111);
-    for(let i=0;i<3;i++)gb(.058,.04,.005,0,.045,.02-i*.016,0x8a867c);
-    flashM=new THREE.Group();flashM.visible=false;gunG.add(flashM);const fm=new THREE.MeshBasicMaterial({color:0xffa000,depthTest:false,fog:false}),fs=new THREE.Mesh(sg,fm);
-    fs.scale.setScalar(.07);fs.renderOrder=80;fs.position.set(0,.045,-.43);flashM.add(fs);
-    stick(flashM,[0,.045,-.38],[0,.045,-.6],.012,fm,80);stick(flashM,[-.1,.045,-.44],[.1,.045,-.44],.012,fm,80);stick(flashM,[0,-.05,-.44],[0,.14,-.44],.012,fm,80);
-  }
+  // Minimal pen-style hand: one rounded mitten shape, no fingers or gripping details.
+  const g=new THREE.Group(),hm=new THREE.MeshBasicMaterial({color:0x111111,fog:false});
+  const wrist=new THREE.Mesh(cg,hm);wrist.scale.set(.026,.105,.026);wrist.rotation.x=Math.PI/2;wrist.position.set(0,-.015,.105);g.add(wrist);
+  const palm=new THREE.Mesh(sph,hm);palm.scale.set(.052,.067,.043);palm.position.set(0,-.012,-.025);g.add(palm);
+  const grip=new THREE.Group();grip.visible=false;g.add(grip);g.fo=g;g.fg=grip;g.arm=new THREE.Group();g.add(g.arm);
   g.userData={s,attached:!!parent,viewmodel:!!viewmodel};
   if(parent){g.position.set(s<0?-.15:.15,-.65,-.05);g.rotation.set(Math.PI/2,0,0);parent.add(g);}
   else{g.position.set(s*.27,-.26,-.5);hands.add(g);}
@@ -410,17 +409,10 @@ const body=new THREE.Group(),legL=new THREE.Group(),legR=new THREE.Group(),bodyA
 stick(body,[0,.78,-.25],[0,1.38,-.25],.075,blkW);stick(body,[-.24,1.36,-.25],[.24,1.36,-.25],.055,blkW);
 function makeAvatarFakeHand(parent,side){
   const g=new THREE.Group(),ink=new THREE.MeshBasicMaterial({color:0x111111,fog:false});
-  const line=(a,b,r,target=g)=>stick(target,a,b,r,ink,70);
-  const open=new THREE.Group(),grip=new THREE.Group();g.add(open,grip);
-  line([0,-.01,.25],[0,-.02,.03],.03,open);
-  line([-.045,0,-.03],[.045,0,-.03],.016,open);line([0,-.02,.05],[0,0,-.03],.024,open);
-  [-.045,-.015,.015,.045].forEach((x,i)=>line([x,0,-.03],[x,-.02,-.03-(i===1||i===2?.1:.085)],.013,open));
-  line([-side*.045,0,0],[-side*.095,.01,-.06],.014,open);
-  // Curled fingers and thumb for a visible closed grip while climbing or holding the zipline.
-  [-.045,-.015,.015,.045].forEach((x,i)=>{const ex=x*(i===0||i===3?.82:.92);line([x,0,-.03],[x*.98,-.025,.005],.013,grip);line([x*.98,-.025,.005],[ex,-.045,.035],.013,grip);line([ex,-.045,.035],[ex*.9,-.025,.065],.012,grip);});
-  line([-side*.045,0,0],[-side*.075,-.025,.02],.016,grip);line([-side*.075,-.025,.02],[-side*.055,-.045,.055],.014,grip);
-  grip.visible=false;g.userData={open,grip};
-  g.position.set(side<0?-.15:.15,-.65,-.05);g.rotation.x=Math.PI/2;parent.add(g);return g;
+  const palm=new THREE.Mesh(new THREE.SphereGeometry(.075,7,5),ink);palm.scale.set(.78,1,.55);g.add(palm);
+  const wrist=new THREE.Mesh(cg,ink);wrist.scale.set(.026,.12,.026);wrist.rotation.x=Math.PI/2;wrist.position.z=.08;g.add(wrist);
+  const open=new THREE.Group(),grip=new THREE.Group();g.add(open,grip);grip.visible=false;
+  g.userData={open,grip};g.position.set(side<0?-.15:.15,-.65,-.05);g.rotation.x=Math.PI/2;parent.add(g);return g;
 }
 [[bodyArmL,-.25],[bodyArmR,.25]].forEach(([g,x])=>{g.position.set(x,1.46,-.25);stick(g,[0,0,0],[x<0?-.13:.13,-.34,0],.045,blkW);stick(g,[x<0?-.13:.13,-.34,0],[x<0?-.15:.15,-.65,-.05],.04,blkW);body.add(g);});
 const bodyHandL=makeStickHand(-1,bodyArmL),bodyHandR=makeStickHand(1,bodyArmR);
@@ -439,7 +431,7 @@ function bodyUpd(mv){
   bodyArmL.rotation.z=P.zip?.34:(P.lad||P.climb)?-.12:.10;
   bodyArmR.rotation.z=P.zip?-.34:(P.lad||P.climb)?.12:-.10;
   const bodyGrip=!!(P.zip||P.climb||P.lad),thirdPerson=cameraDistanceCurrent>.6;
-  [bodyHandL,bodyHandR].forEach(h=>{h.fo.visible=!bodyGrip;h.fg.visible=bodyGrip;});
+  [bodyHandL,bodyHandR].forEach(h=>{h.visible=true;h.fg.visible=bodyGrip;});
   bodyArmL.visible=bodyArmR.visible=thirdPerson; // Hide real avatar arms/hands in first-person; camera hands remain the old viewmodel.
   bodyHead.visible=thirdPerson;
   body.position.y=P.y+Math.sin(ph*2)*.018*Math.min(1,mv/5);
@@ -459,7 +451,7 @@ function animate(dt,mv){
   gl.forEach(g=>{
     if(g.userData.attached)return;
     const s=g.userData.s,w=Math.sin(ph+(s>0?0:Math.PI))*swing;
-    const mn=s===mainS,wb=(mn?1-gs*.8:gs*.2+(1-gs)*.3)*(1-ads*.7),sd=mn?s:s*(1-gs)+mainS*gs,fp=mn||(wep===1&&gs>.5),grip=!!(P.zip||P.climb||P.lad);g.fo.visible=ads<.4&&!grip;g.fg.visible=ads<.4&&grip;g.arm.visible=ads<.4;g.fg.position.y=mn?0:-.07;
+    const mn=s===mainS,wb=(mn?1-gs*.8:gs*.2+(1-gs)*.3)*(1-ads*.7),sd=mn?s:s*(1-gs)+mainS*gs,fp=mn||(wep===1&&gs>.5),grip=!!(P.zip||P.climb||P.lad);g.visible=ads<.4;g.fg.visible=false;g.arm.visible=false;g.fg.position.y=mn?0:-.07;
     const climbReach=P.climb||P.lad?Math.sin(ph2+(s>0?0:Math.PI))*.14:0;
     const zipReach=P.zip?.19:0;
     const zipSide=P.zip?(s*.205):sd*(.27-sb*.1)*(1-ads*.95);
@@ -522,6 +514,14 @@ document.getElementById('roomMode').onchange=()=>document.getElementById('mapCho
 document.getElementById("startRoom").onclick=e=>{e.stopPropagation();if(netReady)netSocket.send(JSON.stringify({type:"start_room"}));};
 document.getElementById("leaveRoom").onclick=e=>{e.stopPropagation();leavePvp(true);};
 runModeBtn.onclick=e=>{e.stopPropagation();startParkour();};pvpModeBtn.onclick=e=>{e.stopPropagation();queuePvp();};
+const settingsToggle=document.getElementById('settingsToggle'),settingsPanel=document.getElementById('settingsPanel'),lowGraphics=document.getElementById('lowGraphics');
+let performanceMode=false;
+function applyPerformanceMode(low){performanceMode=!!low;lowGraphics.checked=performanceMode;renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5));bg.visible=!performanceMode;renderer.setSize(innerWidth,innerHeight,false);}
+try{applyPerformanceMode(localStorage.getItem('penParkourLowGraphics')==='1');}catch(e){applyPerformanceMode(false);}
+settingsToggle.onclick=e=>{e.stopPropagation();settingsPanel.style.display=settingsPanel.style.display==='none'?'block':'none';};
+settingsPanel.addEventListener('click',e=>e.stopPropagation());
+lowGraphics.onchange=()=>{applyPerformanceMode(lowGraphics.checked);try{localStorage.setItem('penParkourLowGraphics',performanceMode?'1':'0');}catch(e){}};
+
 // ---- online multiplayer: remote runners are visual replicas, local physics stays responsive ----
 const remotePlayers=new Map();
 let netSocket=null,netId=null,netReady=false,netClock=0;
@@ -741,7 +741,10 @@ function step(dt){
       if(p.cp&&cp.p!==p){cp={x:(p.x0+p.x1)/2,y:p.y1,z:(p.z0+p.z1)/2,p};prune(cp.z+50);}
     }else{P.y=p.y0-H-.001;P.vy=0;}
   }
-  for(const h of hz)if(P.inv<=0&&P.x+R>h.x0&&P.x-R<h.x1&&P.z+R>h.z0&&P.z-R<h.z1&&P.y<h.y+.6){hurt(35);P.vy=9;P.inv=1;P.ground=false;}
+  for(const h of hz)if(P.x+R>h.x0&&P.x-R<h.x1&&P.z+R>h.z0&&P.z-R<h.z1&&P.y<h.y+.6&&P.y>h.y-1.8){
+    if(h.type==='water'){P.vx*=.88;P.vz*=.88;if(P.vy<0)P.vy=Math.max(P.vy,-2.5);}
+    else if(P.inv<=0){hurt(35);P.vy=9;P.inv=1;P.ground=false;}
+  }
   if(P.ground)for(const d of pads)if(P.x>d.x0&&P.x<d.x1&&P.z>d.z0&&P.z<d.z1&&P.y<=d.y+.3){P.vy=16;P.ground=false;P.slide=false;}
   if(P.y<cp.y-45){if(parkourRoom){parkourRunDeath("You fell off the course");return;}if(gameMode==='pvp')respawnArena();else respawn();}
   if(gameMode!=="pvp")while(cur.z>P.z-150)cur=next(cur);
@@ -799,7 +802,7 @@ const combatCss=document.createElement('style');combatCss.textContent='#cross,#s
 addEventListener('mousedown',e=>{if(playing&&(e.button===0||e.button===2)){e.stopImmediatePropagation();e.preventDefault();}},true);
 addEventListener('keydown',e=>{if(['Digit1','Digit2','KeyR'].includes(e.code)){e.stopImmediatePropagation();e.preventDefault();}},true);
 requestAnimationFrame(loop);
-addEventListener("resize",()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+addEventListener("resize",()=>{renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 </script>
 </body>
 </html>

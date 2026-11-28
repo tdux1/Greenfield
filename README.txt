@@ -1,36 +1,23 @@
-PEN PARKOUR — VERSION 1.07
+PEN PARKOUR v1.09
 
-CONTROLS
-WASD: Move
-Space: Jump / wall hop
-Shift: Sprint
-C: Slide / crouch
-E: Grab zipline
-F: Push a nearby runner in a live co-op room (5-second cooldown)
-Mouse wheel: Smoothly zoom between first-person and third-person
-M: Leave session / return to menu
+Files
+- index.html: browser game
+- server.js: multiplayer room server
+- package.json: Node.js dependencies and start command
 
-VERSION 1.07 CHANGES
-- Reworked the original thin sketch-style first-person fake hands into a compact overhead zipline grip pose.
-- Kept the open-hand, run sway, climb reach, and weapon transitions.
-- Bent the avatar arms and adjusted the torso/leg pose for a more natural zipline hang.
-- Applied the matching zipline arm and body pose to remote multiplayer avatars.
-- Removed camera positional lag: the camera stays anchored to the player transform while rotation and zoom remain smoothly interpolated. This prevents the body appearing to move ahead of the camera.
-- Removed frame-by-frame random camera jitter; retained controlled movement wobble.
-- Kept the existing co-op room, push cooldown, and shared parkour systems.
+New in v1.09
+- Simple mitten-style hands with no visible fingers, in first person and third person.
+- Expanded course progression to 16 displayed levels.
+- New pen-drawn level gates and redesigned course landmarks.
+- Water basins slow the runner; magma basins damage and bounce the runner.
+- Settings menu includes Performance Mode, which lowers render resolution and hides distant decorative doodles.
+- Performance preference is saved locally in the browser.
 
-RUN LOCALLY
-1. Install Node.js 18 or newer.
-2. Open a terminal in this folder.
-3. Run: npm install
-4. Run: npm start
-5. Open http://localhost:8000
+Controls
+WASD move, Space jump, Shift sprint, C slide, E grab zipline, W climb, S descend ladder, M leave match.
 
-For online multiplayer, deploy this folder to a Node.js host that supports WebSockets.
+Multiplayer
+Run npm install, then npm start. Configure your hosting provider to expose the server port.
 
-Version 1.08: real avatar arms use body-driven swing, subtle idle/wrist motion, and alternating climb motion. Relaxed open hands are more clearly separated; grip pose is used only for climbing/zipline. First-person keeps the original camera-viewmodel hands.
-
-
-Version 1.08: relaxed open hands, subtle idle arm and wrist movement, and matching remote-player motion to make the avatar feel less rigid.
-
-Version 1.08: fixed third-person zoom so it skips the awkward 0.9m close-up (scroll from first-person to 2.7m, then zoom normally); slightly slimmer avatar arms. Restored the simpler v1.06 hand/idle behavior.
+Note
+This update preserves the existing multiplayer server protocol. Test the new course and performance settings in the target browser/device before public release.
