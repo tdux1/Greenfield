@@ -64,7 +64,7 @@ canvas{display:block}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
-let rngState=0x51a7c0de;
+let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(PAPER,0);
@@ -164,9 +164,9 @@ function foe(x,y,z,n,t){
   
   stick(g,[0,.8,0],[0,1.45,0],.07,blkW);const hd=new THREE.Mesh(new THREE.TorusGeometry(.2,.045,8,18),redM);hd.position.y=1.65;g.add(hd);
   const b={x0:n.x-2.6,x1:n.x+2.6,z0:n.z-n.d/2+.5,z1:n.z+n.d/2-.5};
-  const e={g,y,b,x:Math.max(b.x0,Math.min(b.x1,x)),z:Math.max(b.z0,Math.min(b.z1,z)),hp:150,ar:t==='a',st:'i',t:0,dir:rnd()<.5?1:-1,ph:0,kb:0,dt:0,dead:false,lL:piv(-.1,.8,.8),lR:piv(.1,.8,.8),aL:piv(-.25,1.4,.6),aR:piv(.25,1.4,t==='a'?.6:1.6)};eHand(e.aL,t==='a');eHand(e.aR,true);
+  const ex=Math.max(b.x0,Math.min(b.x1,x)),ez=Math.max(b.z0,Math.min(b.z1,z));const e={id:'foe_'+[ex,y,ez,t].map(v=>String(Math.round(Number(v)*10)/10).replace(/\./g,'_')).join('_'),g,y,b,x:ex,z:ez,hp:150,ar:t==='a',st:'i',t:0,dir:rnd()<.5?1:-1,ph:0,kb:0,dt:0,dead:false,lL:piv(-.1,.8,.8),lR:piv(.1,.8,.8),aL:piv(-.25,1.4,.6),aR:piv(.25,1.4,t==='a'?.6:1.6)};eHand(e.aL,t==='a');eHand(e.aR,true);
   if(t==='a'){const q=e.aL;stick(q,[0,-.5,-.4],[0,-.64,0],.035,blkW);stick(q,[0,-.64,0],[0,-.5,.4],.035,blkW);stick(q,[0,-.5,-.4],[0,-.5,.4],.012,blkW);}
-  reg(g,z);e.bar=new THREE.Mesh(new THREE.PlaneGeometry(1,.1),redM);reg(e.bar,z);foes.push(e);
+  reg(g,z);e.bar=new THREE.Mesh(new THREE.PlaneGeometry(1,.1),redM);reg(e.bar,z);if(arenaBuilding)arenaDecor.push(g,e.bar);foes.push(e);
 }
 function tunnel(c){const e=c.z-c.d/2;box(c.x,c.y,e-8,5,1,16);box(c.x,c.y+2.1,e-6.5,5,1,9);return cpPlat(c.x,c.y,e-19,6);}
 function ladder(c){const e=c.z-c.d/2,x=c.x,y=c.y,g=new THREE.Group(),p=[[x-.5,y,e+.05],[x-.5,y+8,e+.05],[x+.5,y,e+.05],[x+.5,y+8,e+.05]];
@@ -247,7 +247,7 @@ function gunAnim(dt){
   gunG.position.set(0,-rp*.12,rc*.09);gunG.rotation.x=rc*.3+rp*.9;
 }
 function moveMovers(dt){
-  gt+=dt;
+  if(!pvpMatch)gt+=dt;
   for(const m of movers){const p=m.p,o=m.amp*Math.sin(gt*m.sp+m.ph),d=o-m.off;m.off=o;
     const ride=Math.abs(P.y-p.y1)<.15&&P.x>p.x0-R&&P.x<p.x1+R&&P.z>p.z0-R&&P.z<p.z1+R&&P.vy<=.5;
     const dx=m.ax==='x'?d:0,dy=m.ax==='y'?d:0,dz=m.ax==='z'?d:0;
@@ -269,13 +269,15 @@ function updParts(dt){parts=parts.filter(p=>{p.t-=dt;p.v.y-=18*dt;p.m.position.a
 function eHand(p,grip){const k=(a,b,r)=>stick(p,a,b,r,blkW);
   if(grip){for(const y of[-.64,-.7,-.76]){let q=null;for(let j=0;j<5;j++){const f=-2.2+j*1.1,c=[.05*Math.sin(f),y,-.05*Math.cos(f)];if(q)k(q,c,.02);q=c;}}k([-.04,-.6,-.03],[.04,-.6,-.03],.035);}
   else{k([-.06,-.6,0],[.06,-.6,0],.035);[-.05,-.017,.017,.05].forEach(x=>k([x,-.6,0],[x,-.73,0],.022));k([-.06,-.6,0],[-.11,-.68,.04],.024);}}
-function dmgFoe(e,pw){combo++;comboT=2.5;const dmg=Math.round((12+pw*2.2)*(1+Math.min(combo,10)*.05));e.hp-=dmg;e.kb=.2+pw*.01;if(e.st==='w'||e.st==='h')e.st='i';
+let applyingRemoteEnemyHit=false;
+function dmgFoe(e,pw){if((parkourRoom||gameMode==='pvp')&&pvpMatch&&netReady&&!roomOwner&&!applyingRemoteEnemyHit){netSocket.send(JSON.stringify({type:'enemy_hit',roomId:pvpMatch,enemyId:e.id,power:Math.max(0,Math.min(30,Number(pw)||0))}));pop.textContent='HIT';popA=.45;return;}combo++;comboT=2.5;const dmg=Math.round((12+pw*2.2)*(1+Math.min(combo,10)*.05));e.hp-=dmg;e.kb=.2+pw*.01;if(e.st==='w'||e.st==='h')e.st='i';
   pop.textContent='-'+dmg;popA=1;shk=Math.min(1,shk+.2);hitstop(.06,.05);e.sq=1;
   {const bx=e.x-P.x,bz=e.z-P.z,bl=Math.hypot(bx,bz)||1;inkBurst(e.x,e.y+1.2,e.z,12,bx/bl,bz/bl);}if(e.hp<=0){e.dead=true;kills++;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz)||1;ragdoll(e,dx/d,dz/d,pw);hitstop(.4,.3);shk=1;inkBurst(e.x,e.y+1.2,e.z,24,dx/d,dz/d);}}
 function updFoes(dt){
   for(const e of foes){
     if(e.dead){e.bar.visible=false;e.dt+=dt;e.g.rotation.x=Math.max(-1.5,-e.dt*6);continue;}
-    const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz)||1,near=d<18&&Math.abs(P.y-e.y)<3;
+    let targetPlayer={id:netId,x:P.x,y:P.y,z:P.z};let bestD=Math.hypot(P.x-e.x,P.z-e.z);if(pvpMatch){for(const [id,r] of remotePlayers){const t=r.target;if(!t)continue;const dd=Math.hypot(t.x-e.x,t.z-e.z);if(dd<bestD){bestD=dd;targetPlayer={id,x:t.x,y:t.y,z:t.z};}}}
+    const dx=targetPlayer.x-e.x,dz=targetPlayer.z-e.z,d=Math.hypot(dx,dz)||1,near=d<18&&Math.abs(targetPlayer.y-e.y)<3;
     let mv=0,face=e.g.rotation.y;
     if(e.ar&&e.kb<=0){face=arch(e,dt,dx,dz,d,near,face);}
     else if(e.kb>0){e.kb-=dt;e.x-=dx/d*6*dt;e.z-=dz/d*6*dt;}
@@ -290,9 +292,10 @@ function updFoes(dt){
       if(e.st==='w'){e.aR.rotation.x=3.1+1.1*(1-e.t/.4);if(e.t<=0){e.st='h';e.t=.2;e.hit=false;}}
       else if(e.st==='h'){e.aR.rotation.x=4.2-5.8*(1-e.t/.2);e.x+=Math.sin(face)*4*dt;e.z+=Math.cos(face)*4*dt;
         const fw=(dx*Math.sin(face)+dz*Math.cos(face))/d;
-        if(!e.hit&&d<2.8&&fw>.2&&Math.abs(P.y-e.y)<2){e.hit=true;
-          if(atk>0&&Math.hypot(hd.vx,hd.vy)>5){e.kb=.6;e.st='i';parryFx();}
-          else{hurt(28);P.vx+=dx/d*7;P.vz+=dz/d*7;}}
+        if(!e.hit&&d<2.8&&fw>.2&&Math.abs(targetPlayer.y-e.y)<2){e.hit=true;
+          if(targetPlayer.id===netId&&atk>0&&Math.hypot(hd.vx,hd.vy)>5){e.kb=.6;e.st='i';parryFx();}
+          else if(targetPlayer.id===netId){hurt(28);P.vx+=dx/d*7;P.vz+=dz/d*7;}
+          else if(netReady&&netSocket?.readyState===WebSocket.OPEN){netSocket.send(JSON.stringify({type:'npc_damage',roomId:pvpMatch,targetId:targetPlayer.id,damage:28}));}}
         if(e.t<=0){e.st='c';e.t=.55;}}
       else{e.aR.rotation.x+=(3.1-e.aR.rotation.x)*.12;if(e.t<=0)e.st='i';}
     }
@@ -317,8 +320,9 @@ function nextGenerated(c){seg++;diff=Math.min(1,seg/30);const r=rnd();let n;
   if(rnd()<.6+diff*.3)for(let i=0,k=1+(rnd()<.3+diff*.4)+(diff>.6?1:0);i<k;i++)foe(n.x+(rnd()-.5)*4,n.y,n.z+(rnd()-.5)*(n.d-2),n,rnd()<.35+diff*.3?'a':'m');
   return n;}
 // Each course segment gets its own deterministic seed, so every runner sees identical geometry even at different speeds.
-function next(c){const previous=rngState;rngState=(0x51a7c0de+Math.imul(seg+1,0x9e3779b1))>>>0;const result=nextGenerated(c);rngState=previous;return result;}
+function next(c){const previous=rngState;rngState=(sharedWorldSeed+Math.imul(seg+1,0x9e3779b1))>>>0;const result=nextGenerated(c);rngState=previous;return result;}
 let cur=cpPlat(0,0,0,6);
+function resetSharedCourse(){clearArena();for(const o of objs){scene.remove(o.g);o.g.traverse?.(q=>{if(q.geometry)q.geometry.dispose();});}objs=[];plats=[];hz=[];pads=[];zips=[];foes=[];ladders=[];arrows=[];rag=[];movers=[];seg=0;diff=0;rngState=sharedWorldSeed;cur=cpPlat(0,0,0,6);cp={x:0,y:0,z:0,p:plats[0]};dist=0;P.x=0;P.y=0;P.z=0;P.vx=P.vy=P.vz=0;P.hp=100;P.ground=true;}
 function prune(zl){
   objs=objs.filter(o=>{if(o.z>zl){scene.remove(o.g);o.g.traverse(m=>m.geometry&&m.geometry.dispose());return false;}return true;});
   plats=plats.filter(p=>p.z0<zl);hz=hz.filter(h=>h.z0<zl);pads=pads.filter(h=>h.z0<zl);foes=foes.filter(e=>e.z<zl);zips=zips.filter(z=>z.az<zl);ladders=ladders.filter(l=>l.z0<zl);
@@ -431,6 +435,8 @@ function buildArena(map="sketch-yard"){clearArena();arenaBuilding=true;arenaMap=
  if(map==="neon-plaza"){box(80,2,-23,12,4,3,pal.accent);box(80,2,23,12,4,3,pal.accent2);for(let x of [59,101]){box(x,4,0,3,8,3,pal.paper);box(x,8,0,3,.18,3,pal.accent2);}arenaSign(80,7,-29,"NEON PLAZA",pal.accent);}
  else if(map==="rooftop-grid"){for(let x of [60,100])for(let z of [-20,20]){box(x,3,z,5,6,5,pal.accent);box(x,6,z,6,.2,6,pal.paper);}box(80,1,-22,14,2,5,pal.accent2);box(80,1,22,14,2,5,pal.accent2);arenaSign(80,7,-29,"ROOFTOP GRID",pal.accent);}
  else{for(let i=0;i<5;i++){const x=58+i*11;box(x,1,-24,1.5,2,1.5,pal.accent2);box(x,1,24,1.5,2,1.5,pal.accent);}box(80,2,0,8,4,8,pal.accent);arenaSign(80,7,-29,"SKETCH YARD",pal.accent);}
+ // Shared sketch sentries: the room host simulates them and the server relays their state.
+ foe(72,0,-18,{x:72,z:-18,d:10},'m');foe(88,0,18,{x:88,z:18,d:10},'a');foe(72,0,18,{x:72,z:18,d:10},'m');foe(88,0,-18,{x:88,z:-18,d:10},'a');
  // Fine inset outlines, hatch marks, rail details and hand-drawn directional arrows.
  for(const x of [63,97]){for(let i=0;i<5;i++){const yy=1.2+i*1.35;arenaLine([[x-1.03,yy,-13],[x+1.03,yy,-13]],0x77736a);}}
  for(const z of [-20,20]){arenaLine([[58,1.1,z],[102,1.1,z]],INK);for(let i=0;i<9;i++){const x=59+i*5.2;arenaLine([[x,1.1,z-.6],[x+1.5,1.1,z+.6]],0x77736a);}}
@@ -510,7 +516,11 @@ function connectMultiplayer(){
     else if(m.type==='room_list'){renderRooms(m.rooms||[]);}
     else if(m.type==='room_joined'){currentRoom=m.room;(m.room.players||[]).forEach(upsertRemote);updateRoomPanel(m.room,m.you);setNetStatus('Room joined · waiting for players.','#1a8f4d');}
     else if(m.type==='room_update'){if(currentRoom&&m.room.id===currentRoom.id)updateRoomPanel(m.room,netId);}
-    else if(m.type==='match_start'){currentRoom=m.room;(m.room.players||[]).forEach(upsertRemote);parkourRoom=m.mode==='parkour';if(!parkourRoom)buildArena(m.room.map);else{clearArena();fillM.color.set(PAPER);scene.fog.color.set(PAPER);}gameMode=parkourRoom?'parkour':'pvp';gt=0;pvpWaiting=false;pvpMatch=m.room.id;pvpSpawn={...m.spawn};matchStartedAt=m.startedAt||Date.now();serverClockOffset=(m.serverNow||Date.now())-Date.now();pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=parkourRoom?cp.y:0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;P.slide=false;P.zip=null;P.climb=false;document.getElementById('menuControls').style.display='none';document.getElementById('matchReady').style.display='block';document.getElementById('matchReadyTitle').textContent=parkourRoom?'CO-OP PARKOUR READY':'PVP ARENA READY';document.getElementById('matchReadyText').textContent=parkourRoom?'Shared course · one life · no healing. Falling or losing all HP ends your run.':'Parkour movement is enabled in this arena. Use your traversal skills and fictional tools.';document.getElementById('enterMatch').textContent='▶ ENTER MATCH';document.getElementById('matchTimer').style.display='block';ov.style.display='flex';setNetStatus(parkourRoom?'CO-OP PARKOUR · shared course · ONE LIFE':'PVP MATCH · parkour traversal enabled · M menu','#1a8f4d');}
+    else if(m.type==='match_start'){currentRoom=m.room;(m.room.players||[]).forEach(upsertRemote);parkourRoom=m.mode==='parkour';roomOwner=m.room.ownerId===netId;sharedWorldSeed=(Number(m.seed)||0x51a7c0de)>>>0;rngState=sharedWorldSeed;if(parkourRoom){resetSharedCourse();fillM.color.set(PAPER);scene.fog.color.set(PAPER);}else buildArena(m.room.map);gameMode=parkourRoom?'parkour':'pvp';gt=0;pvpWaiting=false;pvpMatch=m.room.id;pvpSpawn={...m.spawn};matchStartedAt=m.startedAt||Date.now();serverClockOffset=(m.serverNow||Date.now())-Date.now();gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=parkourRoom?cp.y:0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;P.slide=false;P.zip=null;P.climb=false;document.getElementById('menuControls').style.display='none';document.getElementById('matchReady').style.display='block';document.getElementById('matchReadyTitle').textContent=parkourRoom?'CO-OP PARKOUR READY':'PVP ARENA READY';document.getElementById('matchReadyText').textContent=parkourRoom?'Shared course · one life · no healing. Falling or losing all HP ends your run.':'Parkour movement is enabled in this arena. Use your traversal skills and fictional tools.';document.getElementById('enterMatch').textContent='▶ ENTER MATCH';document.getElementById('matchTimer').style.display='block';ov.style.display='flex';setNetStatus(parkourRoom?'CO-OP PARKOUR · shared course · ONE LIFE':'PVP MATCH · parkour traversal enabled · M menu','#1a8f4d');}
+    else if(m.type==='world_snapshot'){if(pvpMatch&&m.roomId===pvpMatch&&!roomOwner)applyWorldSnapshot(m);}
+    else if(m.type==='enemy_hit'&&roomOwner&&pvpMatch&&m.roomId===pvpMatch){const e=foes.find(q=>q.id===m.enemyId&&!q.dead);if(e){applyingRemoteEnemyHit=true;dmgFoe(e,m.power||10);applyingRemoteEnemyHit=false;}}
+    else if(m.type==='host_changed'){roomOwner=m.hostId===netId;}
+    else if(m.type==='npc_damage'&&m.roomId===pvpMatch){hurt(Math.max(0,Math.min(40,Number(m.damage)||0)));}
     else if(m.type==='score_update'){pvpTags=m.scores?.[netId]||0;pvpDeaths=m.deaths?.[netId]||0;const others=Object.entries(m.scores||{}).filter(([id])=>id!==netId);pvpOpponentTags=others.reduce((a,[,v])=>a+v,0);pvpHp=m.hp?.[netId]??100;if(m.target===netId&&!m.eliminated){pop.textContent='-'+(m.damage||0);popA=.8;shk=Math.min(1,shk+.12);}if(m.eliminated){pvpKillFeed=m.scorer===netId?'ELIMINATION!':(m.target===netId?'YOU WERE ELIMINATED':(m.killerName+' eliminated '+m.targetName));if(m.respawn?.[netId]){const q=m.respawn[netId];P.x=q.x;P.y=q.y;P.z=q.z;P.vx=P.vy=P.vz=0;P.inv=1.2;flash=.25;}if(m.scorer===netId){pop.textContent='ELIMINATION +1';popA=1;}}setNetStatus('ARENA · KILLS '+pvpTags+' · DEATHS '+pvpDeaths+' · HP '+pvpHp+' · '+pvpKillFeed,'#1a8f4d');}
     else if(m.type==='parkour_dead'){parkourRoom=false;pvpMatch=null;currentRoom=null;roomOwner=false;gameMode='parkour';setNetStatus('RUN OVER · you were returned to the menu.','#c0392b');menuOpen();}
     else if(m.type==='room_end'){pvpMatch=null;pvpWaiting=false;parkourRoom=false;gameMode='parkour';setNetStatus(m.reason||'Match ended.','#8a5a00');menuOpen();}
@@ -520,6 +530,9 @@ function connectMultiplayer(){
   netSocket.addEventListener('close',()=>{netReady=false;setNetStatus('Disconnected · restart the server to play online.','#c0392b');});
   netSocket.addEventListener('error',()=>setNetStatus('Could not reach the multiplayer server.','#c0392b'));
 }
+let worldSyncClock=0;
+function sendWorldSnapshot(dt){if(!pvpMatch||!roomOwner||!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN)return;worldSyncClock-=dt;if(worldSyncClock>0)return;worldSyncClock=.12;if(parkourRoom){let farthest=P.z;for(const r of remotePlayers.values())if(r.target)farthest=Math.min(farthest,r.target.z);while(cur.z>farthest-150)cur=next(cur);}const enemies=foes.slice(-60).map(e=>({id:e.id,x:e.x,y:e.y,z:e.z,hp:e.hp,dead:!!e.dead,yaw:e.g.rotation.y,st:e.st,t:e.t,dir:e.dir,ph:e.ph,legL:e.lL.rotation.x,legR:e.lR.rotation.x,armL:e.aL.rotation.x,armR:e.aR.rotation.x}));netSocket.send(JSON.stringify({type:'world_snapshot',roomId:pvpMatch,clock:(Date.now()+serverClockOffset-matchStartedAt)/1000,enemies}));}
+function applyWorldSnapshot(m){gt=Number(m.clock)||gt;const states=new Map((m.enemies||[]).map(e=>[e.id,e]));for(const e of foes){const q=states.get(e.id);if(!q)continue;e.x=q.x;e.y=q.y;e.z=q.z;e.hp=q.hp;e.dead=!!q.dead;e.g.position.set(e.x,e.y,e.z);e.g.rotation.y=q.yaw||0;e.st=q.st||e.st;e.t=q.t||0;e.dir=q.dir||e.dir;e.ph=q.ph||0;e.lL.rotation.x=q.legL||0;e.lR.rotation.x=q.legR||0;e.aL.rotation.x=q.armL||0;e.aR.rotation.x=q.armR||0;e.bar.visible=!e.dead;e.g.visible=!e.dead;e.bar.position.set(e.x,e.y+2.1,e.z);e.bar.scale.x=Math.max(.001,e.hp/150);if(e.dead)e.g.visible=false;}}
 function sendNetState(dt){
   if(!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN)return;
   netClock-=dt;if(netClock>0)return;netClock=.05;
@@ -643,8 +656,8 @@ let last=performance.now();
 function fmtTime(ms){const sec=Math.max(0,Math.floor(ms/1000)),m=String(Math.floor(sec/60)).padStart(2,'0'),s=String(sec%60).padStart(2,'0');return m+':'+s;}
 function loop(now){
   requestAnimationFrame(loop);
-  const rd=Math.min(.033,(now-last)/1000);last=now;slow-=rd;const dt=rd*(slow>0?slowS:1);
-  if(playing){step(dt);if(gameMode!=="pvp"){updFoes(dt);updArrows(dt);}sendNetState(rd);}updateRemotePlayers(rd);updRag(dt);updParts(dt);
+  const rd=Math.min(.033,(now-last)/1000);last=now;if(pvpMatch)gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;slow-=rd;const dt=rd*(slow>0?slowS:1);
+  if(playing){step(dt);if(!pvpMatch||roomOwner){updFoes(dt);updArrows(dt);}sendNetState(rd);sendWorldSnapshot(rd);}updateRemotePlayers(rd);updRag(dt);updParts(dt);
   P.eye+=((P.slide?.6:H-.1)-P.eye)*Math.min(1,dt*12);
   P.roll+=((P.slide?.07:0)+(P.zip?Math.sin(gt*2.5)*.05:0)-(P.vx*Math.cos(P.yaw)-P.vz*Math.sin(P.yaw))*.004-P.roll)*Math.min(1,dt*10);
   P.dip*=Math.exp(-dt*6);flash=Math.max(0,flash-dt*1.5);

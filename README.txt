@@ -36,3 +36,10 @@ LATEST MULTIPLAYER UPDATE
 - Leaving a co-op run removes only that runner; remaining runners can continue.
 
 After replacing files, commit and push to GitHub so Render redeploys. Restart/redeploy the server after updating server.js.
+
+
+Shared multiplayer world update
+- The room server issues one world seed and match start timestamp to every player. Each client builds the same deterministic course/arena from that seed.
+- Moving platforms use the shared match clock, so their motion stays in sync.
+- The room host simulates enemy AI and enemy health; the server relays enemy snapshots and hit requests to the whole room. NPC attacks are routed to the player they target.
+- If the host leaves, the server promotes another player and transfers world simulation authority.
