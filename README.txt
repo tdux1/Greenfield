@@ -26,3 +26,13 @@ ROOMS:
 NOTES:
 - Parkour course segments use deterministic per-segment generation so runners who advance at different speeds still load matching course geometry.
 - Multiplayer player movement is relayed by the server; parkour physics and course collision remain client-simulated.
+
+
+LATEST MULTIPLAYER UPDATE
+- Rebuilt menu: blank/background clicks do not start or join anything. Use the visible Solo, Multiplayer, JOIN, Create room, Start match, and Enter match buttons.
+- PVP Arena includes the parkour traversal course: sprinting, jumping, wall hops, wall climbing, sliding, ladders, ziplines, launch pads, and moving platforms. Falling in PVP returns you to your arena spawn.
+- Remote players now receive velocity, grounded/airborne, slide, climb, zipline, weapon, and attack state so other players can see run/jump/slide/climb/zip/attack poses and the selected tool. State updates are scoped to the same room.
+- Match timer starts from the server's match-start timestamp and displays elapsed time in minutes:seconds.
+- Leaving a co-op run removes only that runner; remaining runners can continue.
+
+After replacing files, commit and push to GitHub so Render redeploys. Restart/redeploy the server after updating server.js.
