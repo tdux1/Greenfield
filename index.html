@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="game-version" content="1.01">
-<title>Pen Parkour v1.01</title>
+<title>Pen Parkour v1.02</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -42,7 +42,7 @@ canvas{display:block}
 <div id="hud"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
 <h1>✎ Pen Parkour</h1>
-<div class="sub">an endless sketchbook run · online parkour · v1.01</div>
+<div class="sub">an endless sketchbook run · online parkour · v1.02</div>
 <div id="menuControls">
 <div style="margin:0 auto 12px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap">
   <label for="playerName">Runner name</label>
@@ -57,14 +57,14 @@ canvas{display:block}
 <div><b class="k">Shift</b>sprint</div><div><b class="k">C</b>slide / crouch</div>
 
 <div><b class="k">E</b>grab zipline</div><div><b class="k">F</b>push nearby runner · 5s cooldown</div>
-<div><b class="k">Scroll</b>zoom camera in / out</div>
+<div><b class="k">F</b>push nearby runner · 5s cooldown</div>
 <div><b class="k">W</b>climb walls / ladders</div><div><b class="k">S</b>ladder down</div>
 </div>
 <div class="tips">spikes hurt · green pads launch · blue platforms move · big falls hurt</div>
 </div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.01';
+const GAME_VERSION='1.02';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -73,10 +73,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(PAPER,10,70);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,200);camera.rotation.order="YXZ";scene.add(camera);
-let cameraDistance=0,cameraDistanceTarget=0;
-const cameraDesiredPosition=new THREE.Vector3(),cameraLookTarget=new THREE.Vector3(),cameraDesiredQuaternion=new THREE.Quaternion();
+const cameraDesiredPosition=new THREE.Vector3(),cameraDesiredQuaternion=new THREE.Quaternion();
 let cameraReady=false;
-addEventListener('wheel',e=>{if(!playing)return;cameraDistanceTarget=Math.max(0,Math.min(11,cameraDistanceTarget+e.deltaY*.012));e.preventDefault();},{passive:false});
 
 const mats={},mat=c=>mats[c]||(mats[c]=new THREE.LineBasicMaterial({color:c}));
 const fillM=new THREE.MeshBasicMaterial({color:PAPER,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
@@ -401,7 +399,17 @@ function swapHand(){mainS=-mainS;gl.find(g=>g.userData.s===mainS).add(swordG,gun
 const body=new THREE.Group(),legL=new THREE.Group(),legR=new THREE.Group(),bodyArmL=new THREE.Group(),bodyArmR=new THREE.Group();scene.add(body);
 [[legL,-.12],[legR,.12]].forEach(([g,x])=>{g.position.set(x,.78,-.25);stick(g,[0,0,0],[0,-.72,0],.065,blkW);stick(g,[0,-.72,0],[0,-.79,-.12],.07,blkW);body.add(g);});
 stick(body,[0,.78,-.25],[0,1.38,-.25],.075,blkW);stick(body,[-.24,1.36,-.25],[.24,1.36,-.25],.055,blkW);
-[[bodyArmL,-.25],[bodyArmR,.25]].forEach(([g,x])=>{g.position.set(x,1.34,-.25);stick(g,[0,0,0],[x<0?-.13:.13,-.34,0],.06,blkW);stick(g,[x<0?-.13:.13,-.34,0],[x<0?-.15:.15,-.65,-.05],.05,blkW);const hand=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),new THREE.MeshBasicMaterial({color:0xffffff}));hand.position.set(x<0?-.15:.15,-.68,-.06);g.add(hand);body.add(g);});
+function addRealGlove(parent,x,y,z){
+  const glove=new THREE.Group();glove.position.set(x,y,z);parent.add(glove);
+  const white=new THREE.MeshBasicMaterial({color:0xffffff}),redMat=new THREE.MeshBasicMaterial({color:RED}),ink=new THREE.MeshBasicMaterial({color:0x171717});
+  const palm=new THREE.Mesh(new THREE.SphereGeometry(.082,12,9),white);palm.scale.set(.82,1,.62);glove.add(palm);
+  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,.085,10),redMat);cuff.rotation.x=Math.PI/2;cuff.position.z=-.075;glove.add(cuff);
+  for(let i=0;i<4;i++){const f=new THREE.Mesh(new THREE.SphereGeometry(.027,8,6),white);f.scale.set(.72,1.55,.7);f.position.set((i-1.5)*.036,.055,.035);glove.add(f);}
+  const thumb=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),white);thumb.scale.set(.8,1.35,.8);thumb.position.set(-.075,-.005,.005);thumb.rotation.z=-.55;glove.add(thumb);
+  const seam=new THREE.Mesh(new THREE.BoxGeometry(.105,.008,.008),ink);seam.position.set(0,-.04,.05);glove.add(seam);
+  return glove;
+}
+[[bodyArmL,-.25],[bodyArmR,.25]].forEach(([g,x])=>{g.position.set(x,1.46,-.25);stick(g,[0,0,0],[x<0?-.13:.13,-.34,0],.06,blkW);stick(g,[x<0?-.13:.13,-.34,0],[x<0?-.15:.15,-.65,-.05],.05,blkW);addRealGlove(g,x<0?-.15:.15,-.68,-.06);body.add(g);});
 const bodyHead=new THREE.Group();bodyHead.position.set(0,1.62,-.25);body.add(bodyHead);const headRing=new THREE.Mesh(new THREE.TorusGeometry(.17,.035,8,18),new THREE.MeshBasicMaterial({color:RED}));bodyHead.add(headRing);const headFace=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),new THREE.MeshBasicMaterial({color:0xf4f1e6}));headFace.position.z=.005;bodyHead.add(headFace);
 function bodyUpd(mv){
   body.position.set(P.x,P.y,P.z);body.rotation.y=P.yaw+Math.PI;body.scale.y=Math.max(.5,(P.eye+.1)/1.7)*(1+Math.max(-.12,Math.min(.12,P.vy*.01)))-P.dip*.2;
@@ -410,7 +418,9 @@ function bodyUpd(mv){
   legL.rotation.x=P.zip?lz:(P.lad||P.climb)?ld-.3:P.slide?-1.3:P.ground?w:-.4;legR.rotation.x=P.zip?lz*.8:(P.lad||P.climb)?-ld-.3:P.slide?-1.3:P.ground?-w:.3;
   bodyArmL.rotation.x=P.zip?-1.4:(P.lad||P.climb)?-Math.sin(ph2)*.8:P.slide?-.5:-w*.7;
   bodyArmR.rotation.x=P.zip?-1.4:(P.lad||P.climb)?Math.sin(ph2)*.8:P.slide?-.5:w*.7;
-  bodyHead.visible=cameraDistance>.35;
+  bodyHead.visible=false;
+  // These are the character's real articulated arms, not a camera-attached viewmodel.
+  const fpPose=-1.18;bodyArmL.rotation.x=fpPose;bodyArmR.rotation.x=fpPose;bodyArmL.rotation.z=.10;bodyArmR.rotation.z=-.10;
 }
 let ph=0,swing=0,sb=0,ph2=0,cb=0;
 function animate(dt,mv){
@@ -502,7 +512,7 @@ function makeRemoteRunner(name){
   [[legL,-.1],[legR,.1]].forEach(([q,x])=>{q.position.set(x,.8,-.25);stick(q,[0,0,0],[0,-.8,0],.06,dark);torso.add(q);});
   stick(torso,[0,.8,-.25],[0,1.4,-.25],.07,dark);
   stick(torso,[-.25,1.4,-.25],[.25,1.4,-.25],.05,dark);
-  const arms=[-.25,.25].map((x,i)=>{const q=new THREE.Group();q.position.set(x,1.38,-.25);torso.add(q);stick(q,[0,0,0],[i===0?-.12:.12,-.48,0],.055,dark);stick(q,[i===0?-.12:.12,-.48,0],[i===0?-.12:.12,-.68,-.04],.045,dark);const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.09,8),red);cuff.position.set(i===0?-.12:.12,-.51,0);q.add(cuff);const glove=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),white);glove.position.set(i===0?-.12:.12,-.69,-.04);q.add(glove);return q;});
+  const arms=[-.25,.25].map((x,i)=>{const q=new THREE.Group();q.position.set(x,1.46,-.25);torso.add(q);stick(q,[0,0,0],[i===0?-.13:.13,-.34,0],.06,dark);stick(q,[i===0?-.13:.13,-.34,0],[i===0?-.15:.15,-.65,-.05],.05,dark);addRealGlove(q,i===0?-.15:.15,-.68,-.06);return q;});
   // A small red pen-ring head marker keeps the silhouette readable without changing its style.
   const head=new THREE.Mesh(new THREE.TorusGeometry(.17,.035,7,16),red);head.position.set(0,1.68,-.25);torso.add(head);
   // Drawn weapons, kept in the same monochrome/red pen style as the local hands.
@@ -714,24 +724,14 @@ function loop(now){
   P.roll+=((P.slide?.07:0)+(P.zip?Math.sin(gt*2.5)*.05:0)-(P.vx*Math.cos(P.yaw)-P.vz*Math.sin(P.yaw))*.004-P.roll)*Math.min(1,dt*10);
   P.dip*=Math.exp(-dt*6);flash=Math.max(0,flash-dt*1.5);
   const hv=P.ground&&!P.slide?Math.min(1,Math.hypot(P.vx,P.vz)/6):0;
-  cameraDistance+=(cameraDistanceTarget-cameraDistance)*Math.min(1,dt*10);
   const q=shk*shk;shk=Math.max(0,shk-dt*2);
-  if(cameraDistance<.18){
-    cameraDesiredPosition.set(P.x,P.y+P.eye-P.dip+Math.sin(ph*2)*.045*hv+(P.lad&&P.vy?Math.sin(ph2)*.025:0),P.z);
-    const euler=new THREE.Euler(P.pitch+P.dip*.3+(rnd()-.5)*q*.06,P.yaw+(rnd()-.5)*q*.06,P.roll+(rnd()-.5)*q*.08,'YXZ');cameraDesiredQuaternion.setFromEuler(euler);
-  }else{
-    cameraLookTarget.set(P.x,P.y+P.eye*.58-P.dip*.35,P.z);
-    const cpitch=Math.max(-1.05,Math.min(1.05,P.pitch));
-    cameraDesiredPosition.set(P.x+Math.sin(P.yaw)*Math.cos(cpitch)*cameraDistance,
-      P.y+P.eye*.58+.8-Math.sin(cpitch)*cameraDistance,
-      P.z+Math.cos(P.yaw)*Math.cos(cpitch)*cameraDistance);
-    const lookMatrix=new THREE.Matrix4().lookAt(cameraDesiredPosition,cameraLookTarget,new THREE.Vector3(0,1,0));cameraDesiredQuaternion.setFromRotationMatrix(lookMatrix);
-    cameraDesiredQuaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,P.roll*.35+(rnd()-.5)*q*.025,'YXZ')));
-  }
-  const cameraBlend=1-Math.exp(-dt*(cameraDistance<.18?22:11));
+  cameraDesiredPosition.set(P.x,P.y+P.eye-P.dip+Math.sin(ph*2)*.045*hv+(P.lad&&P.vy?Math.sin(ph2)*.025:0),P.z);
+  const euler=new THREE.Euler(P.pitch+P.dip*.3+(rnd()-.5)*q*.06,P.yaw+(rnd()-.5)*q*.06,P.roll+(rnd()-.5)*q*.08,'YXZ');cameraDesiredQuaternion.setFromEuler(euler);
+  const cameraBlend=1-Math.exp(-dt*22);
   if(!cameraReady){camera.position.copy(cameraDesiredPosition);camera.quaternion.copy(cameraDesiredQuaternion);cameraReady=true;}
   else{camera.position.lerp(cameraDesiredPosition,cameraBlend);camera.quaternion.slerp(cameraDesiredQuaternion,cameraBlend);}
-  hands.visible=cameraDistance<.18;
+  // Disable the old camera-mounted glove viewmodel; the hands rendered below belong to body/remote avatars.
+  hands.visible=false;
   const tf=75+Math.min(25,Math.max(0,(-P.vy-6)*1.1))+Math.max(0,Math.hypot(P.vx,P.vz)-6)*2-ads*18;
   camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix();
   bg.position.copy(camera.position);bg.rotation.y+=dt*.004;
@@ -739,8 +739,8 @@ function loop(now){
   const mv=Math.hypot(P.vx,P.vz);animate(dt,mv);bodyUpd(mv);
   fl.style.opacity=flash;popA=Math.max(0,popA-dt*1.5);pop.style.opacity=popA;hitT=Math.max(0,hitT-dt);cr.style.borderColor=hitT>0?'#c0392b':'';cr.style.transform=hitT>0?'scale(1.8)':'';
   if(matchStartedAt>0)document.getElementById('matchTimer').textContent=fmtTime(Date.now()+serverClockOffset-matchStartedAt);
-  const levelIndex=Math.min(LEVEL_COUNT-1,Math.floor(seg/6));hud.textContent='PARKOUR v'+GAME_VERSION+' · '+dist+' m · LEVEL '+(levelIndex+1)+' / '+LEVEL_COUNT+' · STAMINA '+Math.ceil(stam*10)/10+' · F PUSH '+(pushCooldown>0?pushCooldown.toFixed(1)+'s':'READY')+' · SCROLL CAMERA';
-  renderer.autoClear=false;renderer.clear();camera.layers.set(0);renderer.render(scene,camera);renderer.clearDepth();camera.layers.set(1);renderer.render(scene,camera);
+  const levelIndex=Math.min(LEVEL_COUNT-1,Math.floor(seg/6));hud.textContent='PARKOUR v'+GAME_VERSION+' · '+dist+' m · LEVEL '+(levelIndex+1)+' / '+LEVEL_COUNT+' · STAMINA '+Math.ceil(stam*10)/10+' · F PUSH '+(pushCooldown>0?pushCooldown.toFixed(1)+'s':'READY');
+  renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
 
