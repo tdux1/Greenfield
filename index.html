@@ -35,7 +35,7 @@ canvas{display:block}
     style="font:inherit;font-size:16px;width:145px;padding:6px 10px;border:2px solid #111;border-radius:8px;background:#fffdf5;color:#111">
 </div>
 <div id="netStatus" style="font-size:13px;color:#8a5a00;margin-bottom:8px">Connecting to multiplayer server…</div>
-<div class="menuActions"><button id="runMode">▶ PARKOUR</button><button id="pvpMode" class="alt">⚑ PVP ROOMS</button></div><div class="menuHint">PVP: create or join a room · the owner starts the match · M returns to menu</div><div id="roomPanel"><b>ONLINE ARENA ROOMS</b><div id="roomControls"><input id="roomName" maxlength="24" placeholder="Room name" value="Sketch battle"><select id="mapChoice"><option value="sketch-yard">Sketch Yard</option><option value="neon-plaza">Neon Plaza</option><option value="rooftop-grid">Rooftop Grid</option></select><button id="createRoom">＋ Create room</button></div><div id="roomList">Connecting to room list…</div><div id="myRoom" style="font-size:13px;margin:5px 0"></div><div id="ownerControls"><button id="startRoom" style="display:none">▶ Start match</button><button id="leaveRoom" style="display:none">Leave room</button></div></div>
+<div class="menuActions"><button id="runMode">▶ PARKOUR</button><button id="pvpMode" class="alt">⚑ PVP ROOMS</button></div><div class="menuHint">PVP: create or join a room · the owner starts the match · M returns to menu</div><div id="roomPanel"><b>ONLINE MULTIPLAYER ROOMS</b><div id="roomControls"><input id="roomName" maxlength="24" placeholder="Room name" value="Sketch battle"><select id="roomMode"><option value="parkour">Co-op Parkour</option><option value="arena">PVP Arena</option></select><select id="mapChoice"><option value="sketch-yard">Sketch Yard</option><option value="neon-plaza">Neon Plaza</option><option value="rooftop-grid">Rooftop Grid</option></select><button id="createRoom">＋ Create room</button></div><div id="roomList">Connecting to room list…</div><div id="myRoom" style="font-size:13px;margin:5px 0"></div><div id="ownerControls"><button id="startRoom" style="display:none">▶ Start match</button><button id="leaveRoom" style="display:none">Leave room</button></div></div>
 <div class="grid">
 <div><b class="k">W A S D</b>move</div><div><b class="k">Space</b>jump / wall hop</div>
 <div><b class="k">Shift</b>sprint</div><div><b class="k">C</b>slide / crouch</div>
@@ -296,12 +296,14 @@ function arena(c){const e=c.z-c.d/2,x=c.x,z=e-9,n={x,z,d:18};box(x,c.y,z,6,1,18)
 function zig(c){let e=c.z-c.d/2,x=c.x,y=c.y;
   for(let i=0;i<6;i++){const s=1.5,gp=2.8+rnd()*.6,z=e-gp-s/2;x=Math.max(-14,Math.min(14,x+(i%2?-1:1)*(2.5+rnd())));y+=.4;box(x,y,z,s,1,s);e=z-s/2;}
   return cpPlat(x,y,e-5.6,6);}
-function next(c){seg++;diff=Math.min(1,seg/30);const r=rnd();let n;
+function nextGenerated(c){seg++;diff=Math.min(1,seg/30);const r=rnd();let n;
   if(seg>6&&rnd()<diff*.55){n=[beam,arena,zig,mover][rnd()*4|0](c);}else
   if(c.y>16)n=r<.4?gap(c):r<.7?zip(c):tunnel(c);
   else n=r<.18?gap(c):r<.28?spike(c):r<.4?pad(c):r<.5?zip(c):r<.6?chim(c):r<.7?ladder(c):r<.85?mover(c):tunnel(c);
   if(rnd()<.6+diff*.3)for(let i=0,k=1+(rnd()<.3+diff*.4)+(diff>.6?1:0);i<k;i++)foe(n.x+(rnd()-.5)*4,n.y,n.z+(rnd()-.5)*(n.d-2),n,rnd()<.35+diff*.3?'a':'m');
   return n;}
+// Each course segment gets its own deterministic seed, so every runner sees identical geometry even at different speeds.
+function next(c){const previous=rngState;rngState=(0x51a7c0de+Math.imul(seg+1,0x9e3779b1))>>>0;const result=nextGenerated(c);rngState=previous;return result;}
 let cur=cpPlat(0,0,0,6);
 function prune(zl){
   objs=objs.filter(o=>{if(o.z>zl){scene.remove(o.g);o.g.traverse(m=>m.geometry&&m.geometry.dispose());return false;}return true;});
@@ -388,7 +390,7 @@ function animate(dt,mv){
 }
 
 // ---- game modes ----
-let gameMode="parkour",pvpWaiting=false,pvpMatch=null,pvpTags=0,pvpOpponentTags=0,pvpDeaths=0,pvpHp=100,pvpKillFeed="",pvpTagCooldown=0,arenaBuilt=false,currentRoom=null,roomOwner=false,arenaMap="sketch-yard";
+let gameMode="parkour",parkourRoom=false,pvpWaiting=false,pvpMatch=null,pvpTags=0,pvpOpponentTags=0,pvpDeaths=0,pvpHp=100,pvpKillFeed="",pvpTagCooldown=0,arenaBuilt=false,currentRoom=null,roomOwner=false,arenaMap="sketch-yard";
 const runModeBtn=document.getElementById("runMode"),pvpModeBtn=document.getElementById("pvpMode");
 function menuOpen(){if(document.pointerLockElement)document.exitPointerLock();ov.style.display="flex";playing=false;}
 function startParkour(){if(currentRoom&&netReady)netSocket.send(JSON.stringify({type:"leave_room"}));clearArena();currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
@@ -424,10 +426,10 @@ function buildArena(map="sketch-yard"){clearArena();arenaBuilding=true;arenaMap=
  arenaBuilding=false;}
 function openRooms(){document.getElementById("roomPanel").style.display="block";if(netReady)netSocket.send(JSON.stringify({type:"get_rooms"}));}
 function queuePvp(){if(!netReady){setNetStatus("Connect to the server before joining PVP.","#c0392b");return;}openRooms();setNetStatus("Choose a room or create one.","#1a8f4d");}
-function leavePvp(){if(netReady)netSocket.send(JSON.stringify({type:"leave_room"}));pvpWaiting=false;pvpMatch=null;currentRoom=null;roomOwner=false;gameMode="parkour";menuOpen();document.getElementById("roomPanel").style.display="none";setNetStatus("Returned to menu · choose a mode.","#1a8f4d");}
-function renderRooms(rooms=[]){const el=document.getElementById("roomList");if(!rooms.length){el.textContent="No open rooms yet. Create one to host a match.";return;}el.innerHTML="";for(const r of rooms){const b=document.createElement("button");const maps={"sketch-yard":"Sketch Yard","neon-plaza":"Neon Plaza","rooftop-grid":"Rooftop Grid"};b.textContent=`${r.name} · ${maps[r.map]||r.map} · ${r.players}/${r.max} · Host: ${r.ownerName}`;b.onclick=e=>{e.stopPropagation();netSocket.send(JSON.stringify({type:"join_room",roomId:r.id}));};el.appendChild(b);}}
-function updateRoomPanel(room,you){currentRoom=room;roomOwner=room.ownerId===you;const maps={"sketch-yard":"Sketch Yard","neon-plaza":"Neon Plaza","rooftop-grid":"Rooftop Grid"};document.getElementById("myRoom").textContent=`Room: ${room.name} · Map: ${maps[room.map]} · Players: ${room.players.length}/8 · ${roomOwner?"You are host":"Waiting for host"}`;document.getElementById("startRoom").style.display=roomOwner&&room.players.length>=2?"inline-block":"none";document.getElementById("leaveRoom").style.display="inline-block";document.getElementById("createRoom").disabled=true;}
-document.getElementById("createRoom").onclick=e=>{e.stopPropagation();if(netReady)netSocket.send(JSON.stringify({type:"create_room",name:document.getElementById("roomName").value,map:document.getElementById("mapChoice").value}));};
+function leavePvp(){parkourRoom=false;if(netReady)netSocket.send(JSON.stringify({type:"leave_room"}));pvpWaiting=false;pvpMatch=null;currentRoom=null;roomOwner=false;gameMode="parkour";menuOpen();document.getElementById("roomPanel").style.display="none";setNetStatus("Returned to menu · choose a mode.","#1a8f4d");}
+function renderRooms(rooms=[]){const el=document.getElementById("roomList");if(!rooms.length){el.textContent="No open rooms yet. Create one to host a match.";return;}el.innerHTML="";for(const r of rooms){const b=document.createElement("button");const maps={"sketch-yard":"Sketch Yard","neon-plaza":"Neon Plaza","rooftop-grid":"Rooftop Grid"};b.textContent=`${r.name} · ${r.mode==='parkour'?'Co-op Parkour':'PVP Arena'} · ${maps[r.map]||r.map} · ${r.players}/${r.max} · Host: ${r.ownerName}`;b.onclick=e=>{e.stopPropagation();netSocket.send(JSON.stringify({type:"join_room",roomId:r.id}));};el.appendChild(b);}}
+function updateRoomPanel(room,you){currentRoom=room;roomOwner=room.ownerId===you;const maps={"sketch-yard":"Sketch Yard","neon-plaza":"Neon Plaza","rooftop-grid":"Rooftop Grid"};document.getElementById("myRoom").textContent=`Room: ${room.name} · ${room.mode==='parkour'?'Co-op Parkour':'PVP Arena'} · Map: ${maps[room.map]} · Players: ${room.players.length}/8 · ${roomOwner?"You are host":"Waiting for host"}`;document.getElementById("startRoom").style.display=roomOwner&&room.players.length>=2?"inline-block":"none";document.getElementById("leaveRoom").style.display="inline-block";document.getElementById("createRoom").disabled=true;}
+document.getElementById("createRoom").onclick=e=>{e.stopPropagation();if(netReady)netSocket.send(JSON.stringify({type:"create_room",name:document.getElementById("roomName").value,map:document.getElementById("mapChoice").value,mode:document.getElementById("roomMode").value}));};
 document.getElementById("startRoom").onclick=e=>{e.stopPropagation();if(netReady)netSocket.send(JSON.stringify({type:"start_room"}));};
 document.getElementById("leaveRoom").onclick=e=>{e.stopPropagation();leavePvp();};
 runModeBtn.onclick=e=>{e.stopPropagation();startParkour();};pvpModeBtn.onclick=e=>{e.stopPropagation();queuePvp();};
@@ -484,9 +486,10 @@ function connectMultiplayer(){
     else if(m.type==='room_list'){renderRooms(m.rooms||[]);}
     else if(m.type==='room_joined'){currentRoom=m.room;updateRoomPanel(m.room,m.you);setNetStatus('Room joined · waiting for players.','#1a8f4d');}
     else if(m.type==='room_update'){if(currentRoom&&m.room.id===currentRoom.id)updateRoomPanel(m.room,netId);}
-    else if(m.type==='match_start'){currentRoom=m.room;buildArena(m.room.map);gameMode='pvp';pvpWaiting=false;pvpMatch=m.room.id;pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;setNetStatus('MATCH STARTED · parkour: Space / Shift / C / E / W · 1/2 tools · M menu','#1a8f4d');ov.style.display='flex';}
+    else if(m.type==='match_start'){currentRoom=m.room;parkourRoom=m.mode==='parkour';if(!parkourRoom)buildArena(m.room.map);else{clearArena();fillM.color.set(PAPER);scene.fog.color.set(PAPER);}gameMode=parkourRoom?'parkour':'pvp';pvpWaiting=false;pvpMatch=m.room.id;pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=parkourRoom?cp.y:0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;P.slide=false;P.zip=null;P.climb=false;setNetStatus(parkourRoom?'CO-OP PARKOUR · shared course · ONE LIFE · falling or losing all HP returns to menu':'PVP MATCH · Space / Shift / C / E / W · 1/2 tools · M menu','#1a8f4d');ov.style.display='flex';}
     else if(m.type==='score_update'){pvpTags=m.scores?.[netId]||0;pvpDeaths=m.deaths?.[netId]||0;const others=Object.entries(m.scores||{}).filter(([id])=>id!==netId);pvpOpponentTags=others.reduce((a,[,v])=>a+v,0);pvpHp=m.hp?.[netId]??100;if(m.target===netId&&!m.eliminated){pop.textContent='-'+(m.damage||0);popA=.8;shk=Math.min(1,shk+.12);}if(m.eliminated){pvpKillFeed=m.scorer===netId?'ELIMINATION!':(m.target===netId?'YOU WERE ELIMINATED':(m.killerName+' eliminated '+m.targetName));if(m.respawn?.[netId]){const q=m.respawn[netId];P.x=q.x;P.y=q.y;P.z=q.z;P.vx=P.vy=P.vz=0;P.inv=1.2;flash=.25;}if(m.scorer===netId){pop.textContent='ELIMINATION +1';popA=1;}}setNetStatus('ARENA · KILLS '+pvpTags+' · DEATHS '+pvpDeaths+' · HP '+pvpHp+' · '+pvpKillFeed,'#1a8f4d');}
-    else if(m.type==='room_end'){pvpMatch=null;pvpWaiting=false;gameMode='parkour';setNetStatus(m.reason||'Match ended.','#8a5a00');menuOpen();}
+    else if(m.type==='parkour_dead'){parkourRoom=false;pvpMatch=null;currentRoom=null;roomOwner=false;gameMode='parkour';setNetStatus('RUN OVER · you were returned to the menu.','#c0392b');menuOpen();}
+    else if(m.type==='room_end'){pvpMatch=null;pvpWaiting=false;parkourRoom=false;gameMode='parkour';setNetStatus(m.reason||'Match ended.','#8a5a00');menuOpen();}
     else if(m.type==='match_end'){pvpMatch=null;pvpWaiting=false;setNetStatus(m.reason||'PVP match ended · press M for menu','#8a5a00');}
     else if(m.type==='error'){setNetStatus(m.message||'Multiplayer server error.','#c0392b');}
   });
@@ -526,7 +529,7 @@ const R=.3;let H=1.7,cp={x:0,y:0,z:0},dist=0,flash=0,atk=0,atkHit=false,ePress=f
 function respawn(){P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;P.yaw=0;P.slide=false;H=1.7;P.eye=1.6;P.roll=0;P.dip=0;P.zip=null;P.climb=false;}
 respawn();
 const keys={};let playing=false,cPress=false,jPress=false;
-addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(gameMode==="pvp")leavePvp();else menuOpen();return;}if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(gameMode==="pvp"||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
 addEventListener("keyup",e=>keys[e.code]=false);
 addEventListener("mousemove",e=>{
   if(document.pointerLockElement!==renderer.domElement)return;
@@ -542,11 +545,12 @@ addEventListener('mousedown',e=>{if(playing&&e.button===2&&gameMode!=="pvp")aimO
 document.addEventListener("pointerlockchange",()=>{playing=document.pointerLockElement===renderer.domElement;ov.style.display=playing?"none":"flex";});
 
 function hit(p){return P.x+R>p.x0&&P.x-R<p.x1&&P.z+R>p.z0&&P.z-R<p.z1&&P.y+H>p.y0+.001&&P.y<p.y1-.001;}
-function hurt(d){if(P.inv>0)return;hitstop(.1,.1);P.hp-=d;flash=Math.min(.7,d/60+.2);shk=Math.min(1,shk+d/40+.2);if(P.hp<=0){respawn();P.hp=100;}}
+function parkourRunDeath(reason){if(!parkourRoom)return false;parkourRoom=false;if(netReady&&netSocket?.readyState===WebSocket.OPEN)netSocket.send(JSON.stringify({type:"parkour_death",roomId:pvpMatch,reason}));pvpMatch=null;currentRoom=null;roomOwner=false;gameMode="parkour";P.vx=P.vy=P.vz=0;setNetStatus("RUN OVER · "+reason+" · returned to menu","#c0392b");menuOpen();return true;}
+function hurt(d){if(P.inv>0)return;hitstop(.1,.1);P.hp-=d;flash=Math.min(.7,d/60+.2);shk=Math.min(1,shk+d/40+.2);if(P.hp<=0){if(parkourRunDeath("No lives remaining"))return;respawn();P.hp=100;}}
 function step(dt){
   pvpTagCooldown=Math.max(0,pvpTagCooldown-dt);
   if(gameMode==="pvp"){P.x=Math.max(51.5,Math.min(108.5,P.x));P.z=Math.max(-28.5,Math.min(28.5,P.z));}
-  P.wt-=dt;P.cw-=dt;P.wj-=dt;P.inv-=dt;P.hp=Math.min(100,P.hp+2*dt);if(P.ground)stam=Math.min(1.8,stam+1.5*dt);P.touch=false;
+  P.wt-=dt;P.cw-=dt;P.wj-=dt;P.inv-=dt;if(P.ground)stam=Math.min(1.8,stam+1.5*dt);P.touch=false;
   moveMovers(dt);const jp=jPress;jPress=false;const ep=ePress;ePress=false;
   if(P.zip){const z=P.zip;z.t+=z.s*14*dt/z.len;
     if(z.t>=1||z.t<=0||ep||jp){P.vx=z.dx*14*z.s;P.vz=z.dz*14*z.s;P.vy=jp?7:0;P.zip=null;shk=Math.min(1,shk+.3);}
@@ -594,7 +598,7 @@ function step(dt){
   }
   for(const h of hz)if(P.inv<=0&&P.x+R>h.x0&&P.x-R<h.x1&&P.z+R>h.z0&&P.z-R<h.z1&&P.y<h.y+.6){hurt(35);P.vy=9;P.inv=1;P.ground=false;}
   if(P.ground)for(const d of pads)if(P.x>d.x0&&P.x<d.x1&&P.z>d.z0&&P.z<d.z1&&P.y<=d.y+.3){P.vy=16;P.ground=false;P.slide=false;}
-  if(P.y<cp.y-45)respawn();
+  if(P.y<cp.y-45){if(parkourRoom){parkourRunDeath("You fell off the course");return;}respawn();}
   if(gameMode!=="pvp")while(cur.z>P.z-150)cur=next(cur);
   dist=Math.max(dist,Math.round(-P.z));
 }
@@ -614,7 +618,7 @@ function loop(now){
   const bf=Math.floor(now/170)%3;if(bf!==bgF){bgF=bf;bg.children.forEach(g=>g.children.forEach((q,i)=>q.visible=i===bf));}
   const mv=Math.hypot(P.vx,P.vz);animate(dt,mv);bodyUpd(mv);
   fl.style.opacity=flash;popA=Math.max(0,popA-dt*1.5);pop.style.opacity=popA;hitT=Math.max(0,hitT-dt);cr.style.borderColor=hitT>0?'#c0392b':'';cr.style.transform=hitT>0?'scale(1.8)':'';
-  hud.textContent=gameMode==="pvp"?("PVP   ·   KILLS "+pvpTags+"   ·   DEATHS "+pvpDeaths+"   ·   HP "+pvpHp+"   ·   TOOL "+(wep+1)+(pvpKillFeed?"   ·   "+pvpKillFeed:"")+"   ·   M = MENU"):("♥ "+Math.ceil(P.hp)+"   ·   "+dist+" m  Lv"+(1+(seg/6|0))+"   ⚔ "+kills+(combo>1?" x"+combo:"")+"   "+(wep?(reloadT>0?'reload...':'● '+ammo+'/12'):'sword')+"   ✋"+"▮".repeat(Math.ceil(stam)));
+  hud.textContent=parkourRoom?("CO-OP PARKOUR · ONE LIFE · HP "+Math.ceil(P.hp)+" · "+dist+" m · M = MENU"):gameMode==="pvp"?("PVP   ·   KILLS "+pvpTags+"   ·   DEATHS "+pvpDeaths+"   ·   HP "+pvpHp+"   ·   TOOL "+(wep+1)+(pvpKillFeed?"   ·   "+pvpKillFeed:"")+"   ·   M = MENU"):("♥ "+Math.ceil(P.hp)+"   ·   "+dist+" m  Lv"+(1+(seg/6|0))+"   ⚔ "+kills+(combo>1?" x"+combo:"")+"   "+(wep?(reloadT>0?'reload...':'● '+ammo+'/12'):'sword')+"   ✋"+"▮".repeat(Math.ceil(stam)));
   renderer.autoClear=false;renderer.clear();camera.layers.set(0);renderer.render(scene,camera);renderer.clearDepth();camera.layers.set(1);renderer.render(scene,camera);
 }
 requestAnimationFrame(loop);
