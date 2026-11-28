@@ -1,23 +1,24 @@
-PEN PARKOUR v1.09
+Pen Parkour v1.11
 
-Files
-- index.html: browser game
-- server.js: multiplayer room server
-- package.json: Node.js dependencies and start command
+Files:
+- index.html: complete browser game client
+- server.js: multiplayer WebSocket server
+- package.json: Node.js project metadata
 
-New in v1.09
-- Simple mitten-style hands with no visible fingers, in first person and third person.
-- Expanded course progression to 16 displayed levels.
-- New pen-drawn level gates and redesigned course landmarks.
-- Water basins slow the runner; magma basins damage and bounce the runner.
-- Settings menu includes Performance Mode, which lowers render resolution and hides distant decorative doodles.
-- Performance preference is saved locally in the browser.
+Run locally:
+1. Install Node.js 18 or newer.
+2. Open a terminal in this folder.
+3. Run: npm install
+4. Run: npm start
+5. Open the local URL printed by the server.
 
-Controls
-WASD move, Space jump, Shift sprint, C slide, E grab zipline, W climb, S descend ladder, M leave match.
+v1.11 player rebuild:
+- Replaced the old duplicated local/remote stick figures with one shared articulated rig.
+- Separate pelvis, abdomen, chest, shoulders, upper arms, elbows, forearms, wrists, hips, thighs, knees, shins, ankles and shoes.
+- Cleaner tapered pen-style joints and limbs, with the red-ring head identity retained.
+- First-person camera hands remain separate and retain their small fingers; the real avatar head and arms hide in first-person.
+- Dynamic state poses: idle breathing, walk/run/sprint gait, arm counter-swing, elbow flex, jumping/falling, landing compression, sliding, climbing and overhead zipline grip.
+- Soft contact shadow follows jumps and landing height to anchor the character to the level.
+- Remote players use the same body proportions and matching parkour animation states.
 
-Multiplayer
-Run npm install, then npm start. Configure your hosting provider to expose the server port.
-
-Note
-This update preserves the existing multiplayer server protocol. Test the new course and performance settings in the target browser/device before public release.
+The game uses the existing Three.js CDN setup and WebSocket multiplayer protocol.

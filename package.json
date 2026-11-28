@@ -1,8 +1,8 @@
 {
   "name": "pen-parkour",
-  "version": "1.9.0",
+  "version": "1.11.0",
   "private": true,
-  "description": "Co-op parkour with camera-facing sketch hands, synchronized multiplayer hand poses, traversal animations and smooth camera",
+  "description": "Sketchbook parkour with a shared articulated stickman rig, dynamic traversal animations and multiplayer synchronization",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.18.0"
   },
-  "gameVersion": "1.09"
+  "gameVersion": "1.11"
 }

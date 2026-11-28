@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.09">
-<title>Pen Parkour v1.09</title>
+<meta name="game-version" content="1.11">
+<title>Pen Parkour v1.11</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -42,7 +42,7 @@ canvas{display:block}
 <div id="hud"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
 <h1>✎ Pen Parkour</h1>
-<div class="sub">an endless sketchbook run · online parkour · v1.09</div>
+<div class="sub">an endless sketchbook run · online parkour · v1.11</div>
 <div id="menuControls">
 <div style="margin:0 auto 12px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap">
   <label for="playerName">Runner name</label>
@@ -64,7 +64,7 @@ canvas{display:block}
 </div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.09';
+const GAME_VERSION='1.11';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -332,12 +332,17 @@ function liquidRun(c){
  const e=c.z-c.d/2,x=c.x,y=c.y,z=e-8;
  // Sketchbook liquid basin with three safe stepping stones across it.
  const type=(Math.floor(seg/3)%2===0)?'water':'magma';
- const base=new THREE.Group();base.position.set(x,y-1.35,z-4);const geo=new THREE.BoxGeometry(8,.12,18);
- const fill=new THREE.Mesh(new THREE.PlaneGeometry(7.8,17.8),new THREE.MeshBasicMaterial({color:type==='water'?0x6da9c7:0xd84a2f,transparent:true,opacity:.72,side:THREE.DoubleSide}));fill.rotation.x=-Math.PI/2;fill.position.y=1.42;base.add(fill);
+ const base=new THREE.Group();base.position.set(x,y-1.35,z-4);
  const edgeColor=type==='water'?0x2f6f9b:0xc0392b;
- for(let i=0;i<5;i++){const zz=-12+i*4.5;const pts=[];for(let j=0;j<5;j++)pts.push(new THREE.Vector3(-2.7+j*1.35,1.44+Math.sin(j*1.4+i)*.035,zz));base.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat(edgeColor)));}
- const outline=[[-4,1.43,-9],[4,1.43,-9],[4,1.43,9],[-4,1.43,9],[-4,1.43,-9]].map(v=>new THREE.Vector3(...v));base.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(outline),mat(edgeColor)));reg(base,z-4);
- // Bottom catch floor makes the liquid visible as a basin rather than a flat decal.
+ // A solid, deep liquid volume: visible front/side faces make it read as a block, not a floating line.
+ const liquidGeo=new THREE.BoxGeometry(7.8,1.35,17.8);
+ const liquidMat=new THREE.MeshBasicMaterial({color:type==='water'?0x6da9c7:0xd84a2f,transparent:true,opacity:type==='water'?.88:.96});
+ const liquid=new THREE.Mesh(liquidGeo,liquidMat);liquid.position.set(0,.675,0);base.add(liquid);
+ const outline=[[-3.9,1.35,-8.9],[3.9,1.35,-8.9],[3.9,1.35,8.9],[-3.9,1.35,8.9],[-3.9,1.35,-8.9]].map(v=>new THREE.Vector3(...v));base.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(outline),mat(edgeColor)));
+ // Simple hand-drawn ripples on the top face, kept inside the solid liquid block.
+ for(let i=0;i<4;i++){const zz=-6.5+i*4.2,pts=[];for(let j=0;j<5;j++)pts.push(new THREE.Vector3(-2.5+j*1.2,1.355+Math.sin(j*1.4+i)*.025,zz));base.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat(edgeColor)));}
+ reg(base,z-4);
+ // Catch floor below the liquid gives the pool a visible basin bottom.
  box(x,y-1.45,z-4,8,.2,18,type==='water'?0x9ebac1:0x70443b);
  const stones=[-5,0,5];for(const dz of stones)box(x+(dz===0?0:(dz<0?-.7:.7)),y+.1,z+dz,2.1,.5,2.1,type==='water'?0xd9e8e4:0x6f625b);
  hz.push({x0:x-3.8,x1:x+3.8,z0:z-9,z1:z+9,y:y+.2,type});
@@ -396,47 +401,187 @@ function makeStickHand(s,parent=null,viewmodel=false){
   const g=new THREE.Group(),hm=new THREE.MeshBasicMaterial({color:0x111111,fog:false});
   const wrist=new THREE.Mesh(cg,hm);wrist.scale.set(.026,.105,.026);wrist.rotation.x=Math.PI/2;wrist.position.set(0,-.015,.105);g.add(wrist);
   const palm=new THREE.Mesh(sph,hm);palm.scale.set(.052,.067,.043);palm.position.set(0,-.012,-.025);g.add(palm);
+  // First-person hands get short, rounded sketch fingers; third-person body hands remain simple mittens.
+  if(viewmodel){
+    for(let i=0;i<4;i++){const f=new THREE.Mesh(sph,hm);f.scale.set(.012,.034,.014);f.position.set(-.033+i*.022,-.067,-.047);f.rotation.x=-.12;g.add(f);}
+    const thumb=new THREE.Mesh(sph,hm);thumb.scale.set(.016,.034,.018);thumb.position.set(-.061,-.026,-.025);thumb.rotation.z=-.55;g.add(thumb);
+  }
   const grip=new THREE.Group();grip.visible=false;g.add(grip);g.fo=g;g.fg=grip;g.arm=new THREE.Group();g.add(g.arm);
   g.userData={s,attached:!!parent,viewmodel:!!viewmodel};
-  if(parent){g.position.set(s<0?-.15:.15,-.65,-.05);g.rotation.set(Math.PI/2,0,0);parent.add(g);}
+  if(parent){g.position.set(parent.userData.elbowJoint?0:(s<0?-.15:.15),parent.userData.elbowJoint?-.31:-.65,-.05);g.rotation.set(Math.PI/2,0,0);parent.add(g);}
   else{g.position.set(s*.27,-.26,-.5);hands.add(g);}
   gl.push(g);return g;
 }
 hands.traverse(o=>o.layers.set(1));
 function swapHand(){mainS=-mainS;const hand=gl.find(g=>g.userData.viewmodel&&g.userData.s===mainS);if(hand&&swordG&&gunG)hand.add(swordG,gunG);}
-const body=new THREE.Group(),legL=new THREE.Group(),legR=new THREE.Group(),bodyArmL=new THREE.Group(),bodyArmR=new THREE.Group();scene.add(body);
-[[legL,-.12],[legR,.12]].forEach(([g,x])=>{g.position.set(x,.78,-.25);stick(g,[0,0,0],[0,-.72,0],.065,blkW);stick(g,[0,-.72,0],[0,-.79,-.12],.07,blkW);body.add(g);});
-stick(body,[0,.78,-.25],[0,1.38,-.25],.075,blkW);stick(body,[-.24,1.36,-.25],[.24,1.36,-.25],.055,blkW);
-function makeAvatarFakeHand(parent,side){
-  const g=new THREE.Group(),ink=new THREE.MeshBasicMaterial({color:0x111111,fog:false});
-  const palm=new THREE.Mesh(new THREE.SphereGeometry(.075,7,5),ink);palm.scale.set(.78,1,.55);g.add(palm);
-  const wrist=new THREE.Mesh(cg,ink);wrist.scale.set(.026,.12,.026);wrist.rotation.x=Math.PI/2;wrist.position.z=.08;g.add(wrist);
-  const open=new THREE.Group(),grip=new THREE.Group();g.add(open,grip);grip.visible=false;
-  g.userData={open,grip};g.position.set(side<0?-.15:.15,-.65,-.05);g.rotation.x=Math.PI/2;parent.add(g);return g;
+// ---- shared articulated sketch-runner rig (local and remote use the same skeleton) ----
+function runnerBone(parent,a,b,rTop,rBottom=rTop,material=null,radial=10){
+  const A=new THREE.Vector3(a[0],a[1],a[2]),B=new THREE.Vector3(b[0],b[1],b[2]);
+  const d=B.clone().sub(A),len=Math.max(.001,d.length());
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBottom,len,radial,1,false),material||blkW);
+  mesh.position.copy(A).add(B).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+  parent.add(mesh);return mesh;
 }
-[[bodyArmL,-.25],[bodyArmR,.25]].forEach(([g,x])=>{g.position.set(x,1.46,-.25);stick(g,[0,0,0],[x<0?-.13:.13,-.34,0],.045,blkW);stick(g,[x<0?-.13:.13,-.34,0],[x<0?-.15:.15,-.65,-.05],.04,blkW);body.add(g);});
-const bodyHandL=makeStickHand(-1,bodyArmL),bodyHandR=makeStickHand(1,bodyArmR);
+function runnerJoint(parent,pos,r,material=null,scale=null){
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,12,9),material||blkW);
+  mesh.position.set(pos[0],pos[1],pos[2]);mesh.scale.set(r*(scale?.[0]||1),r*(scale?.[1]||1),r*(scale?.[2]||1));
+  parent.add(mesh);return mesh;
+}
+function createRunnerRig(){
+  const root=new THREE.Group();
+  const ink=new THREE.MeshBasicMaterial({color:0x151515,fog:false});
+  const paper=new THREE.MeshBasicMaterial({color:PAPER,fog:false});
+  const red=new THREE.MeshBasicMaterial({color:RED,fog:false});
+  const torso=new THREE.Group();torso.position.set(0,.82,-.20);root.add(torso);
+  // Pelvis, abdomen, rib cage and shoulder bridge are separate forms, not one solid block.
+  runnerJoint(torso,[0,.025,0],.12,ink,[1.18,.72,.78]);
+  runnerBone(torso,[0,.055,0],[0,.30,0],.091,.105,ink,10);
+  runnerJoint(torso,[0,.29,0],.085,ink,[1.08,.8,.82]);
+  runnerBone(torso,[0,.27,0],[0,.59,0],.115,.132,ink,10);
+  runnerJoint(torso,[0,.57,0],.085,ink,[1.55,.72,.72]);
+  runnerBone(torso,[-.245,.55,0],[.245,.55,0],.045,.045,ink,10);
+  runnerBone(torso,[0,.58,0],[0,.735,0],.043,.043,ink,10);
+
+  const arms=[],hands=[],legs=[],feet=[];
+  for(const side of [-1,1]){
+    // Shoulder -> upper arm -> elbow -> forearm -> wrist. Every joint has its own pivot.
+    const arm=new THREE.Group();arm.position.set(side*.235,.55,0);torso.add(arm);
+    runnerJoint(arm,[0,0,0],.061,ink,[1,1,.92]);
+    runnerBone(arm,[0,0,0],[side*.075,-.285,0],.052,.047,ink,10);
+    const elbow=new THREE.Group();elbow.position.set(side*.075,-.285,0);arm.add(elbow);
+    runnerJoint(elbow,[0,0,0],.048,ink);
+    runnerBone(elbow,[0,0,0],[side*.018,-.285,.015],.043,.038,ink,10);
+    const wrist=new THREE.Group();wrist.position.set(side*.018,-.285,.015);elbow.add(wrist);
+    runnerJoint(wrist,[0,0,0],.033,ink,[1,1,.95]);
+    const palm=new THREE.Group();palm.position.set(0,-.052,.018);wrist.add(palm);
+    runnerJoint(palm,[0,0,0],.052,ink,[.83,1.08,.68]);
+    // A single thumb contour gives the hand a readable silhouette without bulky fingers.
+    runnerBone(palm,[side*-.025,.006,0],[side*-.057,-.025,.008],.018,.016,ink,8);
+    arm.userData={side,elbow,wrist,palm};arms.push(arm);hands.push(palm);
+
+    // Hip -> thigh -> knee -> shin -> ankle -> shoe.
+    const leg=new THREE.Group();leg.position.set(side*.105,-.018,0);torso.add(leg);
+    runnerJoint(leg,[0,0,0],.072,ink,[1,.85,.92]);
+    runnerBone(leg,[0,0,0],[0,-.355,0],.067,.061,ink,10);
+    const knee=new THREE.Group();knee.position.set(0,-.355,0);leg.add(knee);
+    runnerJoint(knee,[0,0,0],.057,ink,[1,.92,.9]);
+    runnerBone(knee,[0,0,0],[0,-.365,0],.049,.045,ink,10);
+    const ankle=new THREE.Group();ankle.position.set(0,-.365,0);knee.add(ankle);knee.userData.ankle=ankle;
+    runnerJoint(ankle,[0,0,0],.034,ink);
+    const shoe=new THREE.Group();shoe.position.set(0,-.025,.045);ankle.add(shoe);
+    runnerJoint(shoe,[0,0,0],.075,ink,[.9,.64,1.48]);
+    // Fine paper-colored sole mark, like a quick pen sketch rather than a plastic boot.
+    runnerBone(shoe,[-.045,-.032,.025],[.045,-.032,.025],.006,.006,paper,6);
+    leg.userData={side,knee,ankle,shoe};legs.push(leg);feet.push(shoe);
+  }
+
+  // Distinct head, neck and small face marks preserve the red-ring identity.
+  const head=new THREE.Group();head.position.set(0,.855,0);torso.add(head);
+  const face=new THREE.Mesh(new THREE.SphereGeometry(.118,16,12),paper);face.position.z=.008;head.add(face);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.155,.031,10,28),red);head.add(ring);
+  runnerJoint(head,[-.039,.012,.112],.011,ink,[1.05,1,.5]);
+  runnerJoint(head,[.039,.012,.112],.011,ink,[1.05,1,.5]);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.035,.006,.006),ink);mouth.position.set(0,-.035,.118);head.add(mouth);
+
+  // A soft contact shadow anchors jumps and landings to the drawn course.
+  const shadowMat=new THREE.MeshBasicMaterial({color:0x24211e,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.31,24),shadowMat);shadow.rotation.x=-Math.PI/2;shadow.position.y=.018;shadow.renderOrder=2;root.add(shadow);
+  root.userData={torso,head,arms,legs,hands,feet,shadow,ink,red};
+  return root;
+}
+
+const body=createRunnerRig();scene.add(body);
+const bodyRig=body.userData;
+const legL=bodyRig.legs[0],legR=bodyRig.legs[1],bodyArmL=bodyRig.arms[0],bodyArmR=bodyRig.arms[1];
+const bodyHandL=bodyRig.hands[0],bodyHandR=bodyRig.hands[1],bodyHead=bodyRig.head;
+// The first-person viewmodel remains camera-mounted and keeps its own small fingers.
 makeStickHand(-1,null,true);makeStickHand(1,null,true);
-const bodyHead=new THREE.Group();bodyHead.position.set(0,1.62,-.25);body.add(bodyHead);const headRing=new THREE.Mesh(new THREE.TorusGeometry(.17,.035,8,18),new THREE.MeshBasicMaterial({color:RED}));bodyHead.add(headRing);const headFace=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),new THREE.MeshBasicMaterial({color:0xf4f1e6}));headFace.position.z=.005;bodyHead.add(headFace);
-function bodyUpd(mv){
-  body.position.set(P.x,P.y,P.z);body.rotation.y=P.yaw+Math.PI;body.scale.y=Math.max(.5,(P.eye+.1)/1.7)*(1+Math.max(-.12,Math.min(.12,P.vy*.01)))-P.dip*.2;
-  const w=Math.sin(ph)*Math.min(1,mv/6)*(.9+Math.max(0,mv-6)*.15);
-  const lz=P.zip?.34+Math.sin(gt*3)*.16:0,ld=P.lad||P.climb?Math.sin(ph2)*.7:0;
-  legL.rotation.x=P.zip?lz:(P.lad||P.climb)?ld-.3:P.slide?-1.3:P.ground?w:-.4;legR.rotation.x=P.zip?lz*.8:(P.lad||P.climb)?-ld-.3:P.slide?-1.3:P.ground?-w:.3;
-  // Minecraft-style body arms: independent of camera pitch/yaw; swing opposite the legs.
-  // Climbing alternates reach/grip poses, while ziplining keeps both hands raised to the rope.
-  const climbPhase=Math.sin(ph2);
-  bodyArmL.rotation.x=P.zip?-1.34:(P.lad||P.climb)?-.92-climbPhase*.62:P.slide?-.28:-w*.72;
-  bodyArmR.rotation.x=P.zip?-1.34:(P.lad||P.climb)?-.92+climbPhase*.62:P.slide?-.28:w*.72;
-  bodyArmL.rotation.z=P.zip?.34:(P.lad||P.climb)?-.12:.10;
-  bodyArmR.rotation.z=P.zip?-.34:(P.lad||P.climb)?.12:-.10;
-  const bodyGrip=!!(P.zip||P.climb||P.lad),thirdPerson=cameraDistanceCurrent>.6;
-  [bodyHandL,bodyHandR].forEach(h=>{h.visible=true;h.fg.visible=bodyGrip;});
-  bodyArmL.visible=bodyArmR.visible=thirdPerson; // Hide real avatar arms/hands in first-person; camera hands remain the old viewmodel.
-  bodyHead.visible=thirdPerson;
-  body.position.y=P.y+Math.sin(ph*2)*.018*Math.min(1,mv/5);
-  body.rotation.z=P.roll*.22+(P.ground?Math.sin(ph)*.012*Math.min(1,mv/5):0);
-  body.rotation.x=P.zip?-.09+Math.sin(gt*3)*.025:0;
+let landingKick=0,lastBodyGround=true;
+function bodyUpd(mv,dt=1/60){
+  body.position.set(P.x,P.y,P.z);body.rotation.y=P.yaw+Math.PI;
+  const bodyScale=Math.max(.72,Math.min(1.06,(P.eye+.1)/1.7*(1+Math.max(-.08,Math.min(.08,P.vy*.006)))-P.dip*.16));
+  body.scale.set(1,bodyScale,1);
+  const moving=Math.min(1,mv/8.5),sprint=Math.min(1,Math.max(0,(mv-6)/5));
+  const climbing=!!(P.lad||P.climb),zip=!!P.zip,air=!P.ground&&!climbing&&!zip,slide=!!P.slide;
+  const wave=Math.sin(ph),wave2=Math.sin(ph+Math.PI),climbWave=Math.sin(ph2);
+  if(P.ground&&!lastBodyGround)landingKick=1;lastBodyGround=!!P.ground;
+  landingKick=Math.max(0,landingKick-dt*4.8);
+  const impact=landingKick*landingKick;
+  const breath=Math.sin(gt*2.1)*.008;
+  const runBounce=Math.abs(wave)*.025*moving;
+  const torso=bodyRig.torso;
+  torso.position.y=.82+(slide?-.18:0)+breath+runBounce-impact*.055+(air?.035:0);
+  torso.rotation.x=zip?-.12:slide?.25:air?.09:-.055*moving-.08*sprint;
+  torso.rotation.z=P.roll*.22+wave*.035*moving+(P.vx*.008);
+  const head=bodyRig.head;
+  head.rotation.x=air?-.10:climbing?.06:slide?.12:Math.sin(gt*1.7)*.018;
+  head.rotation.z=-torso.rotation.z*.35;
+  head.rotation.y=Math.sin(gt*1.15)*.025;
+
+  const legs=bodyRig.legs;
+  if(climbing){
+    legs[0].rotation.x=climbWave*.62-.25;legs[1].rotation.x=-climbWave*.62-.25;
+    legs[0].userData.knee.rotation.x=.38+Math.max(0,-climbWave)*.48;
+    legs[1].userData.knee.rotation.x=.38+Math.max(0,climbWave)*.48;
+  }else if(zip){
+    legs[0].rotation.x=-.62+Math.sin(gt*2.8)*.07;legs[1].rotation.x=-.52-Math.sin(gt*2.8)*.06;
+    legs[0].userData.knee.rotation.x=.82;legs[1].userData.knee.rotation.x=.72;
+  }else if(slide){
+    legs[0].rotation.x=-1.18;legs[1].rotation.x=-1.08;
+    legs[0].userData.knee.rotation.x=.72;legs[1].userData.knee.rotation.x=.86;
+  }else if(air){
+    legs[0].rotation.x=-.28+Math.max(0,P.vy)*.055;legs[1].rotation.x=.38;
+    legs[0].userData.knee.rotation.x=.72;legs[1].userData.knee.rotation.x=.58;
+  }else{
+    legs[0].rotation.x=wave*.88*moving;legs[1].rotation.x=-wave*.88*moving;
+    legs[0].userData.knee.rotation.x=Math.max(0,-wave)*.9*moving+impact*.25;
+    legs[1].userData.knee.rotation.x=Math.max(0,wave)*.9*moving+impact*.25;
+  }
+  legs.forEach((leg,i)=>{
+    const sign=i===0?-1:1;
+    leg.rotation.z=sign*(.018+.025*moving)+Math.sin(gt*1.8+i)*.008;
+    const knee=leg.userData.knee,ankle=knee.userData.ankle;
+    ankle.rotation.x=zip?-.18:slide?.25:air?-.25:-knee.rotation.x*.42;
+  });
+
+  const arms=bodyRig.arms;
+  if(zip){
+    arms[0].rotation.set(-.20,0,-2.28);arms[1].rotation.set(-.20,0,2.28);
+    arms[0].userData.elbow.rotation.x=-.72;arms[1].userData.elbow.rotation.x=-.72;
+  }else if(climbing){
+    arms[0].rotation.x=-.65-climbWave*.78;arms[1].rotation.x=-.65+climbWave*.78;
+    arms[0].rotation.z=-.24;arms[1].rotation.z=.24;
+    arms[0].userData.elbow.rotation.x=-.45-Math.max(0,climbWave)*.45;
+    arms[1].userData.elbow.rotation.x=-.45-Math.max(0,-climbWave)*.45;
+  }else if(slide){
+    arms[0].rotation.set(.72,0,-.32);arms[1].rotation.set(.62,0,.32);
+    arms[0].userData.elbow.rotation.x=-.28;arms[1].userData.elbow.rotation.x=-.38;
+  }else if(air){
+    arms[0].rotation.set(-.38,0,-.58);arms[1].rotation.set(-.28,0,.58);
+    arms[0].userData.elbow.rotation.x=-.42;arms[1].userData.elbow.rotation.x=-.50;
+  }else{
+    const idle=1-moving;
+    arms[0].rotation.x=-wave*.88*moving+Math.sin(gt*1.5)*.035*idle;
+    arms[1].rotation.x=wave*.88*moving+Math.sin(gt*1.5+1)*.035*idle;
+    arms[0].rotation.z=-.08-wave*.04*moving;arms[1].rotation.z=.08+wave*.04*moving;
+    arms[0].userData.elbow.rotation.x=-.16-Math.max(0,-wave)*(.35+.25*sprint);
+    arms[1].userData.elbow.rotation.x=-.16-Math.max(0,wave)*(.35+.25*sprint);
+  }
+  arms.forEach((arm,i)=>{
+    const elbow=arm.userData.elbow,wrist=arm.userData.wrist,palm=arm.userData.palm;
+    wrist.rotation.x=zip?-.28:climbing?-.18:air?.12:slide?.1:Math.sin(ph+(i?Math.PI:0))*.12*moving;
+    palm.rotation.z=(i===0?-.08:.08)+(climbing?-.18:0)+(zip?(i===0?-.24:.24):0);
+  });
+
+  const grip=zip||climbing;
+  // Real body arms/head disappear in first-person; camera viewmodel hands stay visible.
+  arms.forEach(a=>a.visible=cameraDistanceCurrent>.6);
+  head.visible=cameraDistanceCurrent>.6;
+  bodyRig.shadow.position.y=(.018-P.y)/body.scale.y;
+  bodyRig.shadow.material.opacity=Math.max(.035,.19/(1+Math.max(0,P.y)*.42));
+  const shadowSize=1+Math.max(0,P.y)*.11;
+  bodyRig.shadow.scale.set(shadowSize,shadowSize,shadowSize);
 }
 let ph=0,swing=0,sb=0,ph2=0,cb=0;
 function animate(dt,mv){
@@ -530,32 +675,21 @@ const nameInput=document.getElementById('playerName');
 nameInput.addEventListener('click',e=>e.stopPropagation());
 function setNetStatus(t,color='#8a5a00'){if(netStatus){netStatus.textContent=t;netStatus.style.color=color;}}
 function makeRemoteRunner(name){
-  // Third-person replica uses the same thin black pen-stick silhouette as the local body.
-  const g=new THREE.Group();
-  const dark=new THREE.MeshBasicMaterial({color:0x111111,fog:false});
-  const white=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});
-  const red=new THREE.MeshBasicMaterial({color:RED,fog:false});
-  const torso=new THREE.Group();g.add(torso);
-  const legL=new THREE.Group(),legR=new THREE.Group();
-  [[legL,-.1],[legR,.1]].forEach(([q,x])=>{q.position.set(x,.8,-.25);stick(q,[0,0,0],[0,-.8,0],.06,dark);torso.add(q);});
-  stick(torso,[0,.8,-.25],[0,1.4,-.25],.07,dark);
-  stick(torso,[-.25,1.4,-.25],[.25,1.4,-.25],.05,dark);
-  const hands=[-1,1],arms=[-.25,.25].map((x,i)=>{const q=new THREE.Group();q.position.set(x,1.46,-.25);torso.add(q);stick(q,[0,0,0],[i===0?-.13:.13,-.34,0],.06,dark);stick(q,[i===0?-.13:.13,-.34,0],[i===0?-.15:.15,-.65,-.05],.05,dark);hands[i]=makeAvatarFakeHand(q,i===0?-1:1);return q;});
-  // A small red pen-ring head marker keeps the silhouette readable without changing its style.
-  const head=new THREE.Mesh(new THREE.TorusGeometry(.17,.035,7,16),red);head.position.set(0,1.68,-.25);torso.add(head);
-  // Drawn weapons, kept in the same monochrome/red pen style as the local hands.
-  const weaponHand=arms[1],sword=new THREE.Group();sword.position.set(.04,-.56,-.06);weaponHand.add(sword);
-  stick(sword,[0,0,0],[0,.12,0],.025,dark);stick(sword,[0,.12,0],[0,.78,0],.018,dark);stick(sword,[-.12,.12,0],[.12,.12,0],.025,dark);
-  const blaster=new THREE.Group();blaster.position.set(.02,-.55,-.12);weaponHand.add(blaster);
-  const gunBody=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.34),white);gunBody.position.set(0,0,-.12);blaster.add(gunBody);
-  const gunOutline=new THREE.LineSegments(new THREE.EdgesGeometry(gunBody.geometry),dark);gunOutline.position.copy(gunBody.position);blaster.add(gunOutline);
-  const barrel=new THREE.Mesh(new THREE.BoxGeometry(.055,.055,.24),dark);barrel.position.set(0,.015,-.38);blaster.add(barrel);
-  blaster.visible=false;
-  g.userData={limbs:{arms,legs:[legL,legR],hands},sword,blaster,torso};
+  const g=createRunnerRig();
+  // Player label and a small spawn marker sit outside the animated skeleton.
   const c=document.createElement('canvas');c.width=384;c.height=96;const ctx=c.getContext('2d');
   ctx.font='bold 42px Segoe Print, Comic Sans MS, cursive';ctx.textAlign='center';ctx.fillStyle='#fffdf0';ctx.strokeStyle='#1d1d1f';ctx.lineWidth=9;ctx.strokeText(name,192,62,360);ctx.fillText(name,192,62,360);
   const tex=new THREE.CanvasTexture(c),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));sprite.scale.set(3.2,.8,1);sprite.position.y=2.25;g.add(sprite);
   const marker=new THREE.Mesh(new THREE.RingGeometry(.42,.58,24),new THREE.MeshBasicMaterial({color:RED,side:THREE.DoubleSide,depthTest:false}));marker.rotation.x=-Math.PI/2;marker.position.y=.035;marker.renderOrder=5;g.add(marker);
+  // Keep legacy equipment hooks intact for network states that still carry a weapon value.
+  const weaponHand=g.userData.arms[1].userData.palm,sword=new THREE.Group();sword.position.set(.02,.01,.02);weaponHand.add(sword);
+  const dark=g.userData.ink,white=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});
+  runnerBone(sword,[0,0,0],[0,.12,0],.025,.025,dark);runnerBone(sword,[0,.12,0],[0,.76,0],.018,.018,dark);runnerBone(sword,[-.12,.12,0],[.12,.12,0],.025,.025,dark);
+  const blaster=new THREE.Group();blaster.position.set(.02,0,-.08);weaponHand.add(blaster);
+  const gunBody=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.34),white);gunBody.position.set(0,0,-.12);blaster.add(gunBody);
+  const gunOutline=new THREE.LineSegments(new THREE.EdgesGeometry(gunBody.geometry),dark);gunOutline.position.copy(gunBody.position);blaster.add(gunOutline);
+  const barrel=new THREE.Mesh(new THREE.BoxGeometry(.055,.055,.24),dark);barrel.position.set(0,.015,-.38);blaster.add(barrel);blaster.visible=false;
+  g.userData.rig={...g.userData};g.userData.sword=sword;g.userData.blaster=blaster;
   scene.add(g);return g;
 }
 function upsertRemote(p){
@@ -629,29 +763,56 @@ function updateRemotePlayers(dt){
     const a=1-Math.exp(-dt*13);
     r.g.position.x+=(t.x-r.g.position.x)*a;r.g.position.y+=(t.y-r.g.position.y)*a;r.g.position.z+=(t.z-r.g.position.z)*a;
     let da=((t.yaw+Math.PI-r.g.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;r.g.rotation.y+=da*a;
-    const speed=Math.hypot(t.vx||0,t.vz||0),moving=speed>.35,limbs=r.g.userData.limbs;
-    const phase=now*.014+(id.length%7),zip=!!t.zip,climb=!!t.climb,air=t.ground===false&&!zip&&!climb,attacking=!!t.attack;
-    const swing=moving?Math.sin(phase)*Math.min(1.1,.55+speed*.055):0;
-    const slide=!!t.slide;
-    const targetScale=slide?.72:Math.max(.5,((Number(t.eye)||1.7)+.1)/1.7)*(1+Math.max(-.12,Math.min(.12,(Number(t.vy)||0)*.01)))-(Number(t.dip)||0)*.2; r.g.userData.torso.scale.y+=(targetScale-r.g.userData.torso.scale.y)*a;
-    r.g.userData.torso.rotation.z=(Number(t.roll)||0)*.22+Math.sin(phase*.5)*.018*Math.min(1,speed/5);
-    r.g.userData.torso.rotation.x=zip?-.09+Math.sin(phase*.35)*.02:0;
-    if(limbs){
-      if(zip){limbs.legs[0].rotation.x=-.65;limbs.legs[1].rotation.x=-.55;}
-      else if(climb){limbs.legs[0].rotation.x=Math.sin(phase)*.45;limbs.legs[1].rotation.x=-Math.sin(phase)*.45;}
-      else if(slide){limbs.legs[0].rotation.x=-1.3;limbs.legs[1].rotation.x=-1.3;}
-      else if(air){limbs.legs[0].rotation.x=-.55;limbs.legs[1].rotation.x=.4;}
-      else{limbs.legs[0].rotation.x=swing;limbs.legs[1].rotation.x=-swing;}
-      // Remote avatars use the same body-driven swing; camera pitch is deliberately ignored.
-      limbs.arms[0].rotation.x=zip?-1.34:climb?-.92-Math.sin(phase)*.62:slide?-.28:-swing*.72;
-      limbs.arms[1].rotation.x=zip?-1.34:climb?-.92+Math.sin(phase)*.62:slide?-.28:attacking?-1.15:swing*.72;
-      limbs.arms[0].rotation.z=zip?.34:climb?-.12:.10;limbs.arms[1].rotation.z=zip?-.34:climb?.12:attacking?-.55:-.10;
-      const gripping=zip||climb;
-      (limbs.hands||[]).forEach(h=>{if(h?.userData?.grip){h.userData.grip.visible=gripping;h.userData.open.visible=!gripping;}});
-    }
+    const speed=Math.hypot(t.vx||0,t.vz||0),moving=speed>.35,rig=r.g.userData.rig;
+    const targetScale=Math.max(.72,Math.min(1.06,((Number(t.eye)||1.7)+.1)/1.7*(1+Math.max(-.08,Math.min(.08,(Number(t.vy)||0)*.006)))-(Number(t.dip)||0)*.16));r.g.scale.y+=(targetScale-r.g.scale.y)*a;
+    const grounded=t.ground!==false;if(grounded&&r.wasGrounded===false)r.landImpact=1;r.wasGrounded=grounded;r.landImpact=Math.max(0,(r.landImpact||0)-dt*4.8);
+    r.phase=(r.phase||0)+dt*(moving?Math.min(13,3.2+speed*1.2):0);r.climbPhase=(r.climbPhase||0)+dt*(!!t.climb?5.5:0);
+    const state={
+      speed,ground:t.ground!==false,slide:!!t.slide,zip:!!t.zip,climb:!!t.climb,
+      vy:Number(t.vy)||0,roll:Number(t.roll)||0,eye:Number(t.eye)||1.7,dip:Number(t.dip)||0,
+      sprint:!!t.sprint,attack:!!t.attack,y:Number(t.y)||0,bodyScale:r.g.scale.y,landImpact:r.landImpact||0,climbPhase:r.climbPhase||0
+    };
+    poseRemoteRunner(rig,state,r.phase,dt);
     if(r.g.userData.blaster)r.g.userData.blaster.visible=false;
     if(r.g.userData.sword)r.g.userData.sword.visible=false;
   }
+}
+function poseRemoteRunner(rig,s,phase,dt){
+  const moving=Math.min(1,(s.speed||0)/8.5),wave=Math.sin(phase),climbWave=Math.sin(s.climbPhase??(phase*1.6));
+  const torso=rig.torso,air=!s.ground&&!s.climb&&!s.zip;
+  torso.position.y=.82+(s.slide?-.18:0)+Math.abs(wave)*.022*moving+(air?.035:0)-Math.pow(s.landImpact||0,2)*.055;
+  torso.rotation.x=s.zip?-.12:s.slide?.25:air?.09:-.045*moving-(s.sprint?.08:0);
+  torso.rotation.z=(s.roll||0)*.22+wave*.03*moving;
+  rig.head.rotation.x=air?-.1:s.climb?.06:s.slide?.12:Math.sin(phase*.35)*.014;
+  rig.head.rotation.z=-torso.rotation.z*.35;
+  const legs=rig.legs,arms=rig.arms;
+  if(s.climb){
+    legs[0].rotation.x=climbWave*.62-.25;legs[1].rotation.x=-climbWave*.62-.25;
+    legs[0].userData.knee.rotation.x=.38+Math.max(0,-climbWave)*.48;legs[1].userData.knee.rotation.x=.38+Math.max(0,climbWave)*.48;
+  }else if(s.zip){
+    legs[0].rotation.x=-.62+Math.sin(phase)*.07;legs[1].rotation.x=-.52-Math.sin(phase)*.06;
+    legs[0].userData.knee.rotation.x=.82;legs[1].userData.knee.rotation.x=.72;
+  }else if(s.slide){
+    legs[0].rotation.x=-1.18;legs[1].rotation.x=-1.08;legs[0].userData.knee.rotation.x=.72;legs[1].userData.knee.rotation.x=.86;
+  }else if(air){
+    legs[0].rotation.x=-.28;legs[1].rotation.x=.38;legs[0].userData.knee.rotation.x=.72;legs[1].userData.knee.rotation.x=.58;
+  }else{
+    legs[0].rotation.x=wave*.88*moving;legs[1].rotation.x=-wave*.88*moving;
+    legs[0].userData.knee.rotation.x=Math.max(0,-wave)*.9*moving;legs[1].userData.knee.rotation.x=Math.max(0,wave)*.9*moving;
+  }
+  legs.forEach((leg,i)=>{leg.rotation.z=(i===0?-.025:.025)*moving;leg.userData.knee.userData.ankle.rotation.x=s.zip?-.18:s.slide?.25:air?-.25:-leg.userData.knee.rotation.x*.42;});
+  if(s.zip){arms[0].rotation.set(-.20,0,-2.28);arms[1].rotation.set(-.20,0,2.28);arms[0].userData.elbow.rotation.x=-.72;arms[1].userData.elbow.rotation.x=-.72;}
+  else if(s.climb){arms[0].rotation.x=-.65-climbWave*.78;arms[1].rotation.x=-.65+climbWave*.78;arms[0].rotation.z=-.24;arms[1].rotation.z=.24;arms[0].userData.elbow.rotation.x=-.45-Math.max(0,climbWave)*.45;arms[1].userData.elbow.rotation.x=-.45-Math.max(0,-climbWave)*.45;}
+  else if(s.slide){arms[0].rotation.set(.72,0,-.32);arms[1].rotation.set(.62,0,.32);arms[0].userData.elbow.rotation.x=-.28;arms[1].userData.elbow.rotation.x=-.38;}
+  else if(air){arms[0].rotation.set(-.38,0,-.58);arms[1].rotation.set(-.28,0,.58);arms[0].userData.elbow.rotation.x=-.42;arms[1].userData.elbow.rotation.x=-.50;}
+  else{
+    arms[0].rotation.x=-wave*.88*moving;arms[1].rotation.x=wave*.88*moving;
+    arms[0].rotation.z=-.08-wave*.04*moving;arms[1].rotation.z=.08+wave*.04*moving;
+    arms[0].userData.elbow.rotation.x=-.16-Math.max(0,-wave)*.42;arms[1].userData.elbow.rotation.x=-.16-Math.max(0,wave)*.42;
+  }
+  arms.forEach((arm,i)=>{arm.userData.wrist.rotation.x=s.zip?-.28:s.climb?-.18:air?.12:s.slide?.1:wave*(i?1:-1)*.12*moving;});
+  rig.shadow.position.y=(.018-(s.y||0))/(s.bodyScale||1);rig.shadow.material.opacity=Math.max(.035,.19/(1+Math.max(0,s.y||0)*.42));
+  const size=1+Math.max(0,s.y||0)*.11;rig.shadow.scale.set(size,size,size);
 }
 connectMultiplayer();
 
@@ -787,7 +948,7 @@ function loop(now){
   camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix();
   bg.position.copy(camera.position);bg.rotation.y+=dt*.004;
   const bf=Math.floor(now/170)%3;if(bf!==bgF){bgF=bf;bg.children.forEach(g=>g.children.forEach((q,i)=>q.visible=i===bf));}
-  const mv=Math.hypot(P.vx,P.vz);animate(dt,mv);bodyUpd(mv);
+  const mv=Math.hypot(P.vx,P.vz);animate(dt,mv);bodyUpd(mv,dt);
   fl.style.opacity=flash;popA=Math.max(0,popA-dt*1.5);pop.style.opacity=popA;hitT=Math.max(0,hitT-dt);cr.style.borderColor=hitT>0?'#c0392b':'';cr.style.transform=hitT>0?'scale(1.8)':'';
   if(matchStartedAt>0)document.getElementById('matchTimer').textContent=fmtTime(Date.now()+serverClockOffset-matchStartedAt);
   const levelIndex=Math.min(LEVEL_COUNT-1,Math.floor(seg/6));hud.textContent='PARKOUR v'+GAME_VERSION+' · '+dist+' m · LEVEL '+(levelIndex+1)+' / '+LEVEL_COUNT+' · STAMINA '+Math.ceil(stam*10)/10+' · CAM '+(cameraDistanceTarget<.1?'1P':Math.round(cameraDistanceTarget*10)/10+'m')+' · F PUSH '+(pushCooldown>0?pushCooldown.toFixed(1)+'s':'READY');
