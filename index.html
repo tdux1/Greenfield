@@ -60,7 +60,7 @@ canvas{display:block}
 <div><b class="k">W</b>climb walls / ladders</div><div><b class="k">S</b>ladder down</div>
 </div>
 <div class="tips">spikes hurt · green pads launch · blue platforms move · big falls hurt</div>
-</div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M during a match to leave and return to the menu.</small></div></div></div>
+</div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
@@ -456,24 +456,30 @@ const nameInput=document.getElementById('playerName');
 nameInput.addEventListener('click',e=>e.stopPropagation());
 function setNetStatus(t,color='#8a5a00'){if(netStatus){netStatus.textContent=t;netStatus.style.color=color;}}
 function makeRemoteRunner(name){
-  const g=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:0x202020}),accent=new THREE.MeshBasicMaterial({color:RED});
-  const limb=(a,b,r=.055,m=dark)=>stick(g,a,b,r,m);
-  limb([0,.8,0],[0,1.42,0],.075);limb([-.25,1.4,0],[.25,1.4,0],.045);
-  const arms=[-.23,.23].map(x=>{const q=new THREE.Group();q.position.set(x,1.35,0);g.add(q);stick(q,[0,0,0],[x<0?-.11:.11,-.55,0],.045,dark);return q;});
-  const legs=[-.1,.1].map(x=>{const q=new THREE.Group();q.position.set(x,.8,0);g.add(q);stick(q,[0,0,0],[x<0?-.03:.03,-.75,0],.06,dark);return q;});
-  const sword=new THREE.Group();sword.position.set(.27,1.04,-.02);g.add(sword);
-  const swordMat=new THREE.MeshBasicMaterial({color:0x55524b}),blade=new THREE.Mesh(new THREE.BoxGeometry(.055,.62,.045),new THREE.MeshBasicMaterial({color:0xd8d4c8}));blade.position.y=.38;sword.add(blade);const grip=new THREE.Mesh(new THREE.BoxGeometry(.13,.08,.1),swordMat);sword.add(grip);
-  const blaster=new THREE.Group();blaster.position.set(.27,1.04,-.02);g.add(blaster);const bodyGun=new THREE.Mesh(new THREE.BoxGeometry(.16,.12,.34),new THREE.MeshBasicMaterial({color:0x477c9b}));bodyGun.position.z=-.13;blaster.add(bodyGun);const barrel=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,.22),swordMat);barrel.position.set(0,.01,-.39);blaster.add(barrel);blaster.visible=false;
-  g.userData={limbs,sword,blaster};
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),dark);head.position.set(0,1.65,0);g.add(head);
-  const mark=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),accent);mark.position.set(0,1.42,.02);g.add(mark);
-  // Handwritten name tag.
-  const c=document.createElement('canvas');c.width=256;c.height=64;
-  const ctx=c.getContext('2d');ctx.font='bold 30px Segoe Print, Comic Sans MS, cursive';
-  ctx.textAlign='center';ctx.fillStyle='#1d1d1f';ctx.strokeStyle='#f4f1e6';ctx.lineWidth=7;
-  ctx.strokeText(name,128,42,240);ctx.fillText(name,128,42,240);
-  const tex=new THREE.CanvasTexture(c),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
-  sprite.scale.set(2.3,.58,1);sprite.position.y=2.15;g.add(sprite);
+  const g=new THREE.Group();
+  const dark=new THREE.MeshBasicMaterial({color:0x242424});
+  const shirt=new THREE.MeshBasicMaterial({color:0x2f91b5});
+  const accent=new THREE.MeshBasicMaterial({color:0xffbd42});
+  const limb=(a,b,r=.075,m=dark)=>stick(g,a,b,r,m);
+  // Chunkier high-contrast silhouette so teammates are easy to identify at distance.
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(.48,.62,.27),shirt);torso.position.set(0,1.12,0);g.add(torso);
+  const arms=[-.31,.31].map((x,i)=>{const q=new THREE.Group();q.position.set(x,1.34,0);g.add(q);stick(q,[0,0,0],[i===0?-.08:.08,-.48,0],.085,dark);const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),accent);hand.position.set(i===0?-.08:.08,-.5,0);q.add(hand);return q;});
+  const legs=[-.13,.13].map((x)=>{const q=new THREE.Group();q.position.set(x,.82,0);g.add(q);stick(q,[0,0,0],[0,-.67,0],.095,dark);const shoe=new THREE.Mesh(new THREE.BoxGeometry(.2,.12,.32),accent);shoe.position.set(0,-.68,-.06);q.add(shoe);return q;});
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.205,12,8),dark);head.position.set(0,1.68,0);g.add(head);
+  const visor=new THREE.Mesh(new THREE.BoxGeometry(.25,.07,.12),accent);visor.position.set(0,1.7,-.18);g.add(visor);
+  const sword=new THREE.Group();sword.position.set(.34,1.04,-.02);g.add(sword);
+  const swordMat=new THREE.MeshBasicMaterial({color:0x55524b}),blade=new THREE.Mesh(new THREE.BoxGeometry(.075,.72,.06),new THREE.MeshBasicMaterial({color:0xf0eee5}));blade.position.y=.4;sword.add(blade);const grip=new THREE.Mesh(new THREE.BoxGeometry(.14,.1,.12),swordMat);sword.add(grip);
+  const blaster=new THREE.Group();blaster.position.set(.34,1.04,-.02);g.add(blaster);const bodyGun=new THREE.Mesh(new THREE.BoxGeometry(.2,.15,.38),new THREE.MeshBasicMaterial({color:0x477c9b}));bodyGun.position.z=-.13;blaster.add(bodyGun);const barrel=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,.25),swordMat);barrel.position.set(0,.01,-.43);blaster.add(barrel);blaster.visible=false;
+  g.userData={limbs:{arms,legs},sword,blaster,torso};
+  // Large, always-readable teammate name tag.
+  const c=document.createElement('canvas');c.width=384;c.height=96;
+  const ctx=c.getContext('2d');ctx.font='bold 42px Segoe Print, Comic Sans MS, cursive';
+  ctx.textAlign='center';ctx.fillStyle='#fffdf0';ctx.strokeStyle='#1d1d1f';ctx.lineWidth=9;
+  ctx.strokeText(name,192,62,360);ctx.fillText(name,192,62,360);
+  const tex=new THREE.CanvasTexture(c),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
+  sprite.scale.set(3.2,.8,1);sprite.position.y=2.35;g.add(sprite);
+  // Bright ground marker remains visible when the player is airborne or behind scenery.
+  const marker=new THREE.Mesh(new THREE.RingGeometry(.42,.58,24),new THREE.MeshBasicMaterial({color:0xffbd42,side:THREE.DoubleSide,depthTest:false}));marker.rotation.x=-Math.PI/2;marker.position.y=.035;marker.renderOrder=5;g.add(marker);
   scene.add(g);return g;
 }
 function upsertRemote(p){
@@ -502,9 +508,9 @@ function connectMultiplayer(){
     else if(m.type==='player_state'){upsertRemote(m.player);}
     else if(m.type==='player_leave'){removeRemote(m.id);setNetStatus('Online · '+(remotePlayers.size+1)+' runner(s)','#1a8f4d');}
     else if(m.type==='room_list'){renderRooms(m.rooms||[]);}
-    else if(m.type==='room_joined'){currentRoom=m.room;updateRoomPanel(m.room,m.you);setNetStatus('Room joined · waiting for players.','#1a8f4d');}
+    else if(m.type==='room_joined'){currentRoom=m.room;(m.room.players||[]).forEach(upsertRemote);updateRoomPanel(m.room,m.you);setNetStatus('Room joined · waiting for players.','#1a8f4d');}
     else if(m.type==='room_update'){if(currentRoom&&m.room.id===currentRoom.id)updateRoomPanel(m.room,netId);}
-    else if(m.type==='match_start'){currentRoom=m.room;parkourRoom=m.mode==='parkour';if(!parkourRoom)buildArena(m.room.map);else{clearArena();fillM.color.set(PAPER);scene.fog.color.set(PAPER);}gameMode=parkourRoom?'parkour':'pvp';gt=0;pvpWaiting=false;pvpMatch=m.room.id;pvpSpawn={...m.spawn};matchStartedAt=m.startedAt||Date.now();serverClockOffset=(m.serverNow||Date.now())-Date.now();pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=parkourRoom?cp.y:0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;P.slide=false;P.zip=null;P.climb=false;document.getElementById('menuControls').style.display='none';document.getElementById('matchReady').style.display='block';document.getElementById('matchReadyTitle').textContent=parkourRoom?'CO-OP PARKOUR READY':'PVP ARENA READY';document.getElementById('matchReadyText').textContent=parkourRoom?'Shared course · one life · no healing. Falling or losing all HP ends your run.':'Parkour movement is enabled in this arena. Use your traversal skills and fictional tools.';document.getElementById('enterMatch').textContent='▶ ENTER MATCH';document.getElementById('matchTimer').style.display='block';ov.style.display='flex';setNetStatus(parkourRoom?'CO-OP PARKOUR · shared course · ONE LIFE':'PVP MATCH · parkour traversal enabled · M menu','#1a8f4d');}
+    else if(m.type==='match_start'){currentRoom=m.room;(m.room.players||[]).forEach(upsertRemote);parkourRoom=m.mode==='parkour';if(!parkourRoom)buildArena(m.room.map);else{clearArena();fillM.color.set(PAPER);scene.fog.color.set(PAPER);}gameMode=parkourRoom?'parkour':'pvp';gt=0;pvpWaiting=false;pvpMatch=m.room.id;pvpSpawn={...m.spawn};matchStartedAt=m.startedAt||Date.now();serverClockOffset=(m.serverNow||Date.now())-Date.now();pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=parkourRoom?cp.y:0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;P.slide=false;P.zip=null;P.climb=false;document.getElementById('menuControls').style.display='none';document.getElementById('matchReady').style.display='block';document.getElementById('matchReadyTitle').textContent=parkourRoom?'CO-OP PARKOUR READY':'PVP ARENA READY';document.getElementById('matchReadyText').textContent=parkourRoom?'Shared course · one life · no healing. Falling or losing all HP ends your run.':'Parkour movement is enabled in this arena. Use your traversal skills and fictional tools.';document.getElementById('enterMatch').textContent='▶ ENTER MATCH';document.getElementById('matchTimer').style.display='block';ov.style.display='flex';setNetStatus(parkourRoom?'CO-OP PARKOUR · shared course · ONE LIFE':'PVP MATCH · parkour traversal enabled · M menu','#1a8f4d');}
     else if(m.type==='score_update'){pvpTags=m.scores?.[netId]||0;pvpDeaths=m.deaths?.[netId]||0;const others=Object.entries(m.scores||{}).filter(([id])=>id!==netId);pvpOpponentTags=others.reduce((a,[,v])=>a+v,0);pvpHp=m.hp?.[netId]??100;if(m.target===netId&&!m.eliminated){pop.textContent='-'+(m.damage||0);popA=.8;shk=Math.min(1,shk+.12);}if(m.eliminated){pvpKillFeed=m.scorer===netId?'ELIMINATION!':(m.target===netId?'YOU WERE ELIMINATED':(m.killerName+' eliminated '+m.targetName));if(m.respawn?.[netId]){const q=m.respawn[netId];P.x=q.x;P.y=q.y;P.z=q.z;P.vx=P.vy=P.vz=0;P.inv=1.2;flash=.25;}if(m.scorer===netId){pop.textContent='ELIMINATION +1';popA=1;}}setNetStatus('ARENA · KILLS '+pvpTags+' · DEATHS '+pvpDeaths+' · HP '+pvpHp+' · '+pvpKillFeed,'#1a8f4d');}
     else if(m.type==='parkour_dead'){parkourRoom=false;pvpMatch=null;currentRoom=null;roomOwner=false;gameMode='parkour';setNetStatus('RUN OVER · you were returned to the menu.','#c0392b');menuOpen();}
     else if(m.type==='room_end'){pvpMatch=null;pvpWaiting=false;parkourRoom=false;gameMode='parkour';setNetStatus(m.reason||'Match ended.','#8a5a00');menuOpen();}
@@ -565,7 +571,14 @@ addEventListener('mouseup',e=>{if(e.button===2)aimOn=false;else mDown=false;});a
 addEventListener('mousedown',e=>{if(playing&&e.button===2&&gameMode!=="pvp")aimOn=true;if(playing&&e.button===0&&gameMode==="pvp"){if(pvpTagCooldown<=0&&netReady&&pvpMatch){netSocket.send(JSON.stringify({type:"shoot",roomId:pvpMatch,weapon:wep}));pvpTagCooldown=wep===0 ? .42 : .18;if(wep===1){ammo=Math.max(0,ammo);gunT=.16;flT=.05;shk=Math.min(1,shk+.12);}else{atk=.28;swingFx(0,1);}}return;}if(playing&&e.button===0&&wep===1&&gameMode!=="pvp")mDown=true;if(playing&&e.button===0&&wep===0&&gameMode!=="pvp"&&atk<=0){
   atk=.4;hitSet=new Set();const m=Math.hypot(msx,msy);let dx=0,dy=1;if(m>1.5){dx=msx/m;dy=msy/m;}
   hd.x=dx*.8;hd.y=dy*1.1;hd.vx=-dx*20;hd.vy=-dy*24;swingFx(dx,dy);P.vx-=Math.sin(P.yaw)*3.5;P.vz-=Math.cos(P.yaw)*3.5;}});
-document.addEventListener("pointerlockchange",()=>{playing=document.pointerLockElement===renderer.domElement;ov.style.display=playing?"none":"flex";if(!playing&&matchStartedAt>0){document.getElementById("menuControls").style.display="none";document.getElementById("matchReady").style.display="block";}});
+document.addEventListener("pointerlockchange",()=>{
+  const locked=document.pointerLockElement===renderer.domElement;
+  const inOnlineMatch=matchStartedAt>0&&!!currentRoom;
+  // Escape only releases the mouse. It must not pause or terminate the shared server match.
+  playing=locked||inOnlineMatch;
+  ov.style.display=locked?"none":"flex";
+  if(!locked&&inOnlineMatch){document.getElementById("menuControls").style.display="none";document.getElementById("matchReady").style.display="block";document.getElementById("matchReadyTitle").textContent="MATCH STILL RUNNING";document.getElementById("matchReadyText").textContent="Your match is still live. Click Enter Match to recapture the mouse, or press M to leave without stopping the other players.";document.getElementById("enterMatch").textContent="▶ RETURN TO MATCH";}
+});
 
 function hit(p){return P.x+R>p.x0&&P.x-R<p.x1&&P.z+R>p.z0&&P.z-R<p.z1&&P.y+H>p.y0+.001&&P.y<p.y1-.001;}
 function parkourRunDeath(reason){if(!parkourRoom)return false;parkourRoom=false;if(netReady&&netSocket?.readyState===WebSocket.OPEN)netSocket.send(JSON.stringify({type:"parkour_death",roomId:pvpMatch,reason}));pvpMatch=null;currentRoom=null;roomOwner=false;gameMode="parkour";P.vx=P.vy=P.vz=0;setNetStatus("RUN OVER · "+reason+" · returned to menu","#c0392b");menuOpen();return true;}

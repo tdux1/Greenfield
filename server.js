@@ -9,12 +9,26 @@ const pub=p=>({id:p.id,name:p.name,state:p.state});
 function roomList(){return [...rooms.values()].filter(r=>r.status==='waiting').map(r=>({id:r.id,name:r.name,map:r.map,mode:r.mode,players:r.players.length,max:8,ownerName:playerOf(r.owner)?.name||'Host'}));}
 function updateRooms(){for(const ws of clients.keys())send(ws,{type:'room_list',rooms:roomList()});}
 function sendRoom(r,d){for(const ws of r.players)send(ws,d);}
-function leaveRoom(ws){const p=playerOf(ws),r=roomOf(ws);if(!p||!r)return;const wasOwner=r.owner===ws;r.players=r.players.filter(x=>x!==ws);p.roomId=null;if(!r.players.length){rooms.delete(r.id);}else{if(wasOwner)r.owner=r.players[0];if(r.status==='playing'&&r.mode!=='parkour'){sendRoom(r,{type:'room_end',reason:'A player left. The match has ended.'});for(const x of r.players){const q=playerOf(x);if(q)q.roomId=null;}rooms.delete(r.id);}else if(r.status==='playing'){if(wasOwner&&r.players.length)r.owner=r.players[0];sendRoom(r,{type:'player_leave',id:p.id});}else sendRoom(r,{type:'room_update',room:roomInfo(r)});}updateRooms();}
+function leaveRoom(ws){
+ const p=playerOf(ws),r=roomOf(ws);if(!p||!r)return;
+ const wasOwner=r.owner===ws;
+ r.players=r.players.filter(x=>x!==ws);p.roomId=null;
+ if(!r.players.length){rooms.delete(r.id);}
+ else if(r.status==='playing'){
+   // A player leaving (including pressing M or closing the tab) never ends the shared match.
+   if(wasOwner)r.owner=r.players[0];
+   sendRoom(r,{type:'player_leave',id:p.id});
+ }
+ else {if(wasOwner)r.owner=r.players[0];sendRoom(r,{type:'room_update',room:roomInfo(r)});}
+ updateRooms();
+}
 function roomInfo(r){return{id:r.id,name:r.name,map:r.map,mode:r.mode,status:r.status,ownerId:playerOf(r.owner)?.id,players:r.players.map(ws=>pub(playerOf(ws))),max:8};}
 function createRoom(ws,msg){const p=playerOf(ws);if(!p||p.roomId)return;const map=['sketch-yard','neon-plaza','rooftop-grid'].includes(msg.map)?msg.map:'sketch-yard';const mode=msg.mode==='parkour'?'parkour':'arena';const id=String(nextRoom++);const r={id,mode,name:String(msg.name||`${p.name}'s room`).replace(/[<>\u0000-\u001f]/g,'').slice(0,24)||'New room',map,owner:ws,players:[ws],status:'waiting',scores:new Map(),lastShot:new Map()};rooms.set(id,r);p.roomId=id;send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});updateRooms();}
 function joinRoom(ws,msg){const p=playerOf(ws),r=rooms.get(String(msg.roomId));if(!p||p.roomId||!r||r.status!=='waiting'||r.players.length>=8){send(ws,{type:'error',message:'That room is unavailable.'});return;}r.players.push(ws);p.roomId=r.id;sendRoom(r,{type:'room_update',room:roomInfo(r)});send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});updateRooms();}
 function spawnFor(r,ws){const i=Math.max(0,r.players.indexOf(ws));return{x:i%2?102:58,y:0,z:((Math.floor(i/2)%4)-1.5)*12,yaw:i%2?Math.PI/2:-Math.PI/2};}
-function startRoom(ws){const r=roomOf(ws);if(!r||r.owner!==ws||r.status!=='waiting'||r.players.length<2){send(ws,{type:'error',message:'Only the room owner can start, and at least 2 players are required.'});return;}r.status='playing';r.startedAt=Date.now();r.scores=new Map();r.deaths=new Map();r.hp=new Map();r.players.forEach(x=>{const p=playerOf(x);r.scores.set(p.id,0);r.deaths.set(p.id,0);r.hp.set(p.id,100);});r.players.forEach((x,i)=>{const p=playerOf(x),index=r.players.indexOf(x),spawn=r.mode==='parkour'?{x:((index%4)-1.5)*1.15,y:0,z:0,yaw:0}:{...spawnFor(r,x)};p.state={...spawn,pitch:0,slide:false,zip:false,climb:false,mode:r.mode};send(x,{type:'match_start',room:roomInfo(r),mode:r.mode,seed:1369946334,you:p.id,spawn,startedAt:r.startedAt,serverNow:Date.now(),stats:{kills:0,deaths:0,hp:100}});});updateRooms();}
+function startRoom(ws){const r=roomOf(ws);if(!r||r.owner!==ws||r.status!=='waiting'||r.players.length<2){send(ws,{type:'error',message:'Only the room owner can start, and at least 2 players are required.'});return;}r.status='playing';r.startedAt=Date.now();r.scores=new Map();r.deaths=new Map();r.hp=new Map();r.players.forEach(x=>{const p=playerOf(x);r.scores.set(p.id,0);r.deaths.set(p.id,0);r.hp.set(p.id,100);});const spawns=new Map();
+ r.players.forEach((x,i)=>{const p=playerOf(x),index=r.players.indexOf(x),spawn=r.mode==='parkour'?{x:((index%4)-1.5)*1.15,y:0,z:0,yaw:0}:{...spawnFor(r,x)};spawns.set(x,spawn);p.state={...spawn,pitch:0,slide:false,zip:false,climb:false,mode:r.mode};});
+ r.players.forEach(x=>{const p=playerOf(x),spawn=spawns.get(x);send(x,{type:'match_start',room:roomInfo(r),mode:r.mode,seed:1369946334,you:p.id,spawn,startedAt:r.startedAt,serverNow:Date.now(),stats:{kills:0,deaths:0,hp:100}});});updateRooms();}
 
 function parkourDeath(ws,msg){const p=playerOf(ws),r=roomOf(ws);if(!p||!r||r.status!=='playing'||r.mode!=='parkour'||msg.roomId!==r.id)return;const id=p.id;r.players=r.players.filter(x=>x!==ws);p.roomId=null;send(ws,{type:'parkour_dead'});sendRoom(r,{type:'player_leave',id});if(!r.players.length)rooms.delete(r.id);else if(r.owner===ws)r.owner=r.players[0];}
 function shoot(ws,msg){const p=playerOf(ws),r=roomOf(ws);if(!p||!r||r.status!=='playing'||msg.roomId!==r.id)return;const melee=Number(msg.weapon)===0,now=Date.now(),cooldown=melee?420:180;if(now-(r.lastShot.get(p.id)||0)<cooldown)return;r.lastShot.set(p.id,now);const s=p.state;if(!s)return;const yaw=Number(s.yaw)||0,pitch=Number(s.pitch)||0,c=Math.cos(pitch),dx=-Math.sin(yaw)*c,dy=Math.sin(pitch),dz=-Math.cos(yaw)*c;let best=null,bestT=melee?3.2:42;
