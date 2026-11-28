@@ -1,16 +1,33 @@
-PEN PARKOUR — MULTIPLAYER PARKOUR
+PEN PARKOUR — CO-OP PARKOUR EDITION
 
-Requirements:
+This build keeps the parkour movement and cooperative multiplayer rooms. PvP, sword and gun controls, enemy NPCs, enemy AI, ammunition, and combat networking are disabled.
+
+NEW IN THIS BUILD
+- Ten themed progression levels, changing course visuals every six segments.
+- New obstacle patterns: stair climbs, weaving barriers, narrow bridges, and tower climbs.
+- Difficulty ramps progressively as the run advances.
+- Leaving a room now releases your room membership and re-enables Create Room.
+- Finishing a co-op run also releases your room membership, so you can host or join another room.
+- Host transfer is preserved when the room owner leaves; empty rooms are cleaned up.
+
+REQUIREMENTS
 - Node.js 18 or newer
 
-START:
-1. Extract this folder.
-2. Open a terminal in this folder.
-3. Run: npm install
-4. Run: npm start
-5. Open http://localhost:8000
+START LOCALLY
+1. Extract the ZIP.
+2. Open a terminal in the extracted `pen-parkour-update` folder.
+3. Run `npm install`.
+4. Run `npm start`.
+5. Open `http://localhost:8000`.
 
-CHANGES IN v1.3.0:
-- Removed all PvP combat, sword, gun, and AI enemies.
-- Added new parkour levels and obstacle segments (stairClimb, bounceTower, weaveBridge) with level progression (Lv1, Lv2, Lv3...).
-- Fixed leaving a room so you can immediately create or join new rooms.
+ONLINE DEPLOYMENT
+Deploy the entire folder to a Node.js host that supports WebSockets. Use `npm start` as the start command and the host-provided port. Share the HTTPS game URL.
+
+MULTIPLAYER
+1. Open CO-OP ROOMS.
+2. Create a room or join one from the room list.
+3. Invite a friend to join the same room.
+4. The host can start once at least two players are in the room.
+5. Use Leave Room or press M during a match to leave. You can then create another room.
+
+ROOMS SUPPORT UP TO 8 PLAYERS.
