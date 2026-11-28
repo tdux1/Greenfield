@@ -1,4 +1,4 @@
-PEN PARKOUR — VERSION 1.02
+PEN PARKOUR — VERSION 1.03
 
 CONTROLS
 WASD: Move
@@ -7,18 +7,16 @@ Shift: Sprint
 C: Slide / crouch
 E: Grab zipline
 F: Push a nearby runner in a live co-op room (5-second cooldown)
-Camera: Fixed first-person view
+Mouse wheel: Smoothly zoom between first-person and third-person
 M: Leave session / return to menu
 
-VERSION 1.02 CHANGES
-- Version 1.02 shown in the menu, HUD, server log and package metadata.
-- Added server-validated player push in co-op rooms. Pushes apply a strong knockback and have a 5-second per-player cooldown.
-- Added an articulated full-body runner with head, torso, arms, hands and animated legs/arms.
-- Removed camera zoom; gameplay stays in first-person.
-- First-person gloves are attached to the actual player body, not a separate camera viewmodel.
-- Multiplayer avatars render matching detailed gloves on their own animated arms.
-- Kept the original sketchbook environment consistent; no per-level environment color themes.
-- Retained the fairer obstacle pool from the previous build.
+VERSION 1.03 CHANGES
+- Restored the original thin sketch-style fake hands instead of the bulky glove redesign.
+- Attached the fake hands to the local player's articulated arm bones; they move with the body.
+- Other players see the same sketch-style hands attached to their animated avatar arms.
+- Restored mouse-wheel camera zoom with smooth camera movement and a third-person view.
+- The player body stays locked to the actual movement position; only the camera eases between zoom distances.
+- Kept the existing co-op room, push cooldown, and shared parkour systems.
 
 RUN LOCALLY
 1. Install Node.js 18 or newer.
@@ -28,4 +26,3 @@ RUN LOCALLY
 5. Open http://localhost:8000
 
 For online multiplayer, deploy this folder to a Node.js host that supports WebSockets.
-

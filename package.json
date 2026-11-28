@@ -1,8 +1,8 @@
 {
   "name": "pen-parkour",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
-  "description": "Co-op parkour game with server-authoritative player push, full runner bodies and first-person body-mounted gloves",
+  "description": "Co-op parkour with original sketch-style attached first-person hands, multiplayer hand replicas and smooth scroll camera",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.18.0"
   },
-  "gameVersion": "1.02"
+  "gameVersion": "1.03"
 }
