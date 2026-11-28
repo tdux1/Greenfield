@@ -1,4 +1,4 @@
-PEN PARKOUR — VERSION 1.04
+PEN PARKOUR — VERSION 1.05
 
 CONTROLS
 WASD: Move
@@ -10,14 +10,13 @@ F: Push a nearby runner in a live co-op room (5-second cooldown)
 Mouse wheel: Smoothly zoom between first-person and third-person
 M: Leave session / return to menu
 
-VERSION 1.04 CHANGES
-- Restored the original camera-facing sketch-style fake hands in first person.
-- Hands aim with the camera; individual fingers and thumb remain visible.
-- Kept matching hands attached to the actual articulated player arms for third-person and multiplayer views.
-- Synced camera pitch and body arm aim to other players.
-- Added alternating climbing reach, closed gripping hands, and raised zipline poses that look like they hold the rope.
-- Restored run sway, slide pose, camera wobble, and body wobble while preserving smooth camera zoom.
-- Other players see the same traversal and grip animations.
+VERSION 1.05 CHANGES
+- Reworked the original thin sketch-style first-person fake hands into a compact overhead zipline grip pose.
+- Kept the open-hand, run sway, climb reach, and weapon transitions.
+- Bent the avatar arms and adjusted the torso/leg pose for a more natural zipline hang.
+- Applied the matching zipline arm and body pose to remote multiplayer avatars.
+- Removed camera positional lag: the camera stays anchored to the player transform while rotation and zoom remain smoothly interpolated. This prevents the body appearing to move ahead of the camera.
+- Removed frame-by-frame random camera jitter; retained controlled movement wobble.
 - Kept the existing co-op room, push cooldown, and shared parkour systems.
 
 RUN LOCALLY
