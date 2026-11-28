@@ -1,4 +1,4 @@
-PEN PARKOUR — VERSION 1.06
+PEN PARKOUR — VERSION 1.07
 
 CONTROLS
 WASD: Move
@@ -10,7 +10,7 @@ F: Push a nearby runner in a live co-op room (5-second cooldown)
 Mouse wheel: Smoothly zoom between first-person and third-person
 M: Leave session / return to menu
 
-VERSION 1.06 CHANGES
+VERSION 1.07 CHANGES
 - Reworked the original thin sketch-style first-person fake hands into a compact overhead zipline grip pose.
 - Kept the open-hand, run sway, climb reach, and weapon transitions.
 - Bent the avatar arms and adjusted the torso/leg pose for a more natural zipline hang.
@@ -28,4 +28,7 @@ RUN LOCALLY
 
 For online multiplayer, deploy this folder to a Node.js host that supports WebSockets.
 
-Version 1.06: real avatar arms use Minecraft-style body-driven swing and alternating climb motion, independent of camera pitch. Avatar arms/hands are hidden in first-person; the original camera-viewmodel hands remain.
+Version 1.07: real avatar arms use body-driven swing, subtle idle/wrist motion, and alternating climb motion. Relaxed open hands are more clearly separated; grip pose is used only for climbing/zipline. First-person keeps the original camera-viewmodel hands.
+
+
+Version 1.07: relaxed open hands, subtle idle arm and wrist movement, and matching remote-player motion to make the avatar feel less rigid.

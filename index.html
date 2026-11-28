@@ -64,7 +64,7 @@ canvas{display:block}
 </div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.06';
+const GAME_VERSION='1.07';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -412,10 +412,14 @@ function makeAvatarFakeHand(parent,side){
   const g=new THREE.Group(),ink=new THREE.MeshBasicMaterial({color:0x111111,fog:false});
   const line=(a,b,r,target=g)=>stick(target,a,b,r,ink,70);
   const open=new THREE.Group(),grip=new THREE.Group();g.add(open,grip);
-  line([0,-.01,.25],[0,-.02,.03],.03,open);
-  line([-.045,0,-.03],[.045,0,-.03],.016,open);line([0,-.02,.05],[0,0,-.03],.024,open);
-  [-.045,-.015,.015,.045].forEach((x,i)=>line([x,0,-.03],[x,-.02,-.03-(i===1||i===2?.1:.085)],.013,open));
-  line([-side*.045,0,0],[-side*.095,.01,-.06],.014,open);
+  // Relaxed open palm: short wrist, compact palm and separated fingers.
+  line([0,0,.13],[0,0,.015],.025,open);
+  line([-.045,0,.015],[.045,0,.015],.025,open);
+  line([-.04,0,.015],[-.055,-.005,-.045],.012,open);
+  line([-.014,0,.005],[-.018,.002,-.075],.012,open);
+  line([.014,0,.005],[.018,.002,-.082],.012,open);
+  line([.04,0,.015],[.055,-.005,-.055],.012,open);
+  line([-side*.035,0,.055],[-side*.085,.005,.005],.014,open);
   // Curled fingers and thumb for a visible closed grip while climbing or holding the zipline.
   [-.045,-.015,.015,.045].forEach((x,i)=>{const ex=x*(i===0||i===3?.82:.92);line([x,0,-.03],[x*.98,-.025,.005],.013,grip);line([x*.98,-.025,.005],[ex,-.045,.035],.013,grip);line([ex,-.045,.035],[ex*.9,-.025,.065],.012,grip);});
   line([-side*.045,0,0],[-side*.075,-.025,.02],.016,grip);line([-side*.075,-.025,.02],[-side*.055,-.045,.055],.014,grip);
@@ -433,13 +437,13 @@ function bodyUpd(mv){
   legL.rotation.x=P.zip?lz:(P.lad||P.climb)?ld-.3:P.slide?-1.3:P.ground?w:-.4;legR.rotation.x=P.zip?lz*.8:(P.lad||P.climb)?-ld-.3:P.slide?-1.3:P.ground?-w:.3;
   // Minecraft-style body arms: independent of camera pitch/yaw; swing opposite the legs.
   // Climbing alternates reach/grip poses, while ziplining keeps both hands raised to the rope.
-  const climbPhase=Math.sin(ph2);
-  bodyArmL.rotation.x=P.zip?-1.34:(P.lad||P.climb)?-.92-climbPhase*.62:P.slide?-.28:-w*.72;
-  bodyArmR.rotation.x=P.zip?-1.34:(P.lad||P.climb)?-.92+climbPhase*.62:P.slide?-.28:w*.72;
-  bodyArmL.rotation.z=P.zip?.34:(P.lad||P.climb)?-.12:.10;
-  bodyArmR.rotation.z=P.zip?-.34:(P.lad||P.climb)?.12:-.10;
+  const climbPhase=Math.sin(ph2),idle=Math.sin(gt*1.65)*.035,breath=Math.sin(gt*2.1)*.012;
+  bodyArmL.rotation.x=P.zip?-1.34:(P.lad||P.climb)?-.92-climbPhase*.62:P.slide?-.28:-w*.72+idle;
+  bodyArmR.rotation.x=P.zip?-1.34:(P.lad||P.climb)?-.92+climbPhase*.62:P.slide?-.28:w*.72-idle;
+  bodyArmL.rotation.z=P.zip?.34:(P.lad||P.climb)?-.12:.10+breath;
+  bodyArmR.rotation.z=P.zip?-.34:(P.lad||P.climb)?.12:-.10-breath;
   const bodyGrip=!!(P.zip||P.climb||P.lad),thirdPerson=cameraDistanceCurrent>.6;
-  [bodyHandL,bodyHandR].forEach(h=>{h.fo.visible=!bodyGrip;h.fg.visible=bodyGrip;});
+  [bodyHandL,bodyHandR].forEach((h,i)=>{h.fo.visible=!bodyGrip;h.fg.visible=bodyGrip;h.rotation.x=bodyGrip?0:Math.sin(gt*2+i*Math.PI)*.045;h.rotation.z=bodyGrip?0:Math.sin(gt*1.7+i*Math.PI)*.035;});
   bodyArmL.visible=bodyArmR.visible=thirdPerson; // Hide real avatar arms/hands in first-person; camera hands remain the old viewmodel.
   bodyHead.visible=thirdPerson;
   body.position.y=P.y+Math.sin(ph*2)*.018*Math.min(1,mv/5);
@@ -643,11 +647,12 @@ function updateRemotePlayers(dt){
       else if(air){limbs.legs[0].rotation.x=-.55;limbs.legs[1].rotation.x=.4;}
       else{limbs.legs[0].rotation.x=swing;limbs.legs[1].rotation.x=-swing;}
       // Remote avatars use the same body-driven swing; camera pitch is deliberately ignored.
-      limbs.arms[0].rotation.x=zip?-1.34:climb?-.92-Math.sin(phase)*.62:slide?-.28:-swing*.72;
-      limbs.arms[1].rotation.x=zip?-1.34:climb?-.92+Math.sin(phase)*.62:slide?-.28:attacking?-1.15:swing*.72;
-      limbs.arms[0].rotation.z=zip?.34:climb?-.12:.10;limbs.arms[1].rotation.z=zip?-.34:climb?.12:attacking?-.55:-.10;
+      const idle=Math.sin(phase*.42)*.025;
+      limbs.arms[0].rotation.x=zip?-1.34:climb?-.92-Math.sin(phase)*.62:slide?-.28:-swing*.72+idle;
+      limbs.arms[1].rotation.x=zip?-1.34:climb?-.92+Math.sin(phase)*.62:slide?-.28:attacking?-1.15:swing*.72-idle;
+      limbs.arms[0].rotation.z=zip?.34:climb?-.12:.10+idle*.5;limbs.arms[1].rotation.z=zip?-.34:climb?.12:attacking?-.55:-.10-idle*.5;
       const gripping=zip||climb;
-      (limbs.hands||[]).forEach(h=>{if(h?.userData?.grip){h.userData.grip.visible=gripping;h.userData.open.visible=!gripping;}});
+      (limbs.hands||[]).forEach((h,i)=>{if(h?.userData?.grip){h.userData.grip.visible=gripping;h.userData.open.visible=!gripping;}h.rotation.x=gripping?0:Math.sin(phase*.8+i*Math.PI)*.04;});
     }
     if(r.g.userData.blaster)r.g.userData.blaster.visible=false;
     if(r.g.userData.sword)r.g.userData.sword.visible=false;
