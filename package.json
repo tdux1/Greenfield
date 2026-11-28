@@ -1,9 +1,10 @@
 {
-  "name": "pen-parkour-multiplayer",
-  "version": "1.0.0",
+  "name": "pen-parkour",
+  "version": "1.1.0",
   "private": true,
-  "description": "Multiplayer server for Pen Parkour",
+  "description": "Pen Parkour multiplayer browser game",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
   "dependencies": { "ws": "^8.18.0" }
 }
