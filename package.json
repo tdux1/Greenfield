@@ -1,10 +1,17 @@
 {
   "name": "pen-parkour",
-  "version": "1.2.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Pen Parkour multiplayer browser game",
+  "description": "Co-op parkour game with server-authoritative player push, full runner bodies and smooth first/third-person camera",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "gameVersion": "1.01"
 }
