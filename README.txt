@@ -1,28 +1,33 @@
-PEN PARKOUR — MULTIPLAYER UPDATE
+PEN PARKOUR — ONLINE MULTIPLAYER + ROOM-BASED ARENA
 
-Files:
-- index.html: game client
-- server.js: HTTP + WebSocket multiplayer server and 1v1 tag-arena matchmaking
-- package.json: server dependency and start command
+Requirements:
+- Node.js 18 or newer
 
-Local run:
-1. Install Node.js 18 or newer.
+RUN LOCALLY:
+1. Extract this folder.
 2. Open a terminal in this folder.
 3. Run: npm install
 4. Run: npm start
-5. Visit http://localhost:8000
+5. Open http://localhost:8000
 
-Render:
-- Build Command: npm install
-- Start Command: npm start
-- Keep the existing Web Service and URL. Push/commit these updated files to GitHub; Render can redeploy the latest commit.
+DEPLOY:
+- Upload the contents of this folder to your existing Node.js host.
+- Keep package.json and package-lock.json if your host already uses them.
+- The host must support persistent WebSocket connections.
 
-Modes:
-- PARKOUR: existing endless sketchbook course.
-- PVP ARENA: two players queue; when a second player joins, both enter a wide arena. Left click performs a non-weapon tag attempt. The server checks distance, facing and cooldown, then awards a point and respawns the tagged player. Press M to return to the menu.
+PARKOUR:
+- Existing parkour movement and local game systems are retained.
+- Connected players can see one another moving.
 
-Multiplayer:
-- Remote runner positions are relayed by the server.
-- Remote arms and legs animate while moving.
-- PVP score and tag validation run on the server.
-- Free hosting may sleep when idle; the first connection can take time to wake.
+ARENA ROOMS:
+- Open PVP ROOMS from the menu.
+- Create a room, choose Sketch Yard, Neon Plaza, or Rooftop Grid, then wait for players.
+- Other players can join from the room list.
+- The room owner starts the match; at least two players are required.
+- All players in a room receive the same selected map.
+- Use 1 / 2 to switch between the close-range pen blade and long-range ink blaster.
+- Click to attack. M leaves the room and returns to the menu.
+
+NOTES:
+- Arena scoring and hit validation run on the server. Arena attacks use stylized, fictional game effects.
+- This is an initial room-based arena implementation, not a ranked matchmaking system.

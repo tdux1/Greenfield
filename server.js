@@ -1,118 +1,31 @@
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const { WebSocketServer, WebSocket } = require('ws');
-
-const PORT = Number(process.env.PORT) || 8000;
-const ROOT = __dirname;
-const server = http.createServer((req, res) => {
-  const pathname = decodeURIComponent((req.url || '/').split('?')[0]);
-  const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  const file = path.resolve(ROOT, relative);
-  if (!file.startsWith(ROOT + path.sep) && file !== path.join(ROOT, 'index.html')) {
-    res.writeHead(403); return res.end('Forbidden');
-  }
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); return res.end('Not found'); }
-    const ext = path.extname(file).toLowerCase();
-    const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml' };
-    res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(data);
-  });
-});
-
-const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
-const clients = new Map();
-const queue = [];
-const matches = new Map();
-let nextId = 1, nextMatch = 1;
-const send = (ws, data) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); };
-const broadcast = (data, except = null) => { for (const ws of clients.keys()) if (ws !== except) send(ws, data); };
-const publicPlayer = (ws) => { const p = clients.get(ws); return p ? { id:p.id, name:p.name, state:p.state } : null; };
-const matchOf = (ws) => { const p = clients.get(ws); return p?.matchId ? matches.get(p.matchId) : null; };
-function endMatch(match, reason) {
-  if (!match || !matches.has(match.id)) return;
-  matches.delete(match.id);
-  for (const ws of match.players) {
-    const p = clients.get(ws); if (p) p.matchId = null;
-    send(ws, { type:'match_end', reason });
-  }
-}
-function leaveQueue(ws) { const i = queue.indexOf(ws); if (i >= 0) queue.splice(i, 1); }
-function startMatch(a, b) {
-  const id = String(nextMatch++);
-  const match = { id, players:[a,b], scores:new Map(), lastTag:new Map() };
-  matches.set(id, match);
-  const pa = clients.get(a), pb = clients.get(b);
-  pa.matchId = id; pb.matchId = id;
-  match.scores.set(pa.id, 0); match.scores.set(pb.id, 0);
-  send(a, { type:'match_start', matchId:id, opponent:pb.name, spawn:{x:65,y:0,z:0,yaw:-Math.PI/2} });
-  send(b, { type:'match_start', matchId:id, opponent:pa.name, spawn:{x:95,y:0,z:0,yaw:Math.PI/2} });
-}
-function tryTag(ws, msg) {
-  const attacker = clients.get(ws), match = matchOf(ws);
-  if (!attacker || !match || msg.matchId !== match.id) return;
-  const now = Date.now(), last = match.lastTag.get(attacker.id) || 0;
-  if (now - last < 500) return;
-  match.lastTag.set(attacker.id, now);
-  const targetWs = match.players.find(other => other !== ws);
-  const target = clients.get(targetWs);
-  if (!target || !attacker.state || !target.state) return;
-  const dx = target.state.x - attacker.state.x;
-  const dz = target.state.z - attacker.state.z;
-  const distance = Math.hypot(dx, dz);
-  if (distance > 3.8 || distance < 0.01) return;
-  const fx = -Math.sin(Number(attacker.state.yaw) || 0);
-  const fz = -Math.cos(Number(attacker.state.yaw) || 0);
-  const facing = (dx * fx + dz * fz) / distance;
-  if (facing < 0.25 || Math.abs((target.state.y || 0) - (attacker.state.y || 0)) > 2.4) return;
-  match.scores.set(attacker.id, (match.scores.get(attacker.id) || 0) + 1);
-  const scores = Object.fromEntries(match.scores);
-  const spawns = new Map([[attacker.id,{x:65,y:0,z:0,yaw:-Math.PI/2}],[target.id,{x:95,y:0,z:0,yaw:Math.PI/2}]]);
-  for (const playerWs of match.players) {
-    const player = clients.get(playerWs);
-    send(playerWs, { type:'pvp_tag', matchId:match.id, attackerId:attacker.id, targetId:target.id, opponentId:playerWs===ws?target.id:attacker.id, scores, spawn:spawns.get(player.id) });
-  }
-}
-
-wss.on('connection', ws => {
-  const player = { id:String(nextId++), name:'Runner', state:{x:0,y:0,z:0,yaw:0}, matchId:null };
-  clients.set(ws, player);
-  send(ws, { type:'welcome', id:player.id, players:[...clients.keys()].filter(other=>other!==ws).map(publicPlayer) });
-  broadcast({ type:'player_join', player:publicPlayer(ws) }, ws);
-
-  ws.on('message', raw => {
-    let msg; try { msg = JSON.parse(raw.toString()); } catch { return; }
-    if (!msg || typeof msg.type !== 'string') return;
-    if (msg.type === 'join') {
-      player.name = String(msg.name || 'Runner').replace(/[<>\u0000-\u001f]/g,'').slice(0,16) || 'Runner';
-      broadcast({ type:'player_state', player:publicPlayer(ws) }, ws);
-    } else if (msg.type === 'state' && msg.state && typeof msg.state === 'object') {
-      const s = msg.state;
-      const n = v => Number.isFinite(Number(v)) ? Math.max(-10000, Math.min(10000, Number(v))) : 0;
-      player.state = { x:n(s.x), y:n(s.y), z:n(s.z), yaw:n(s.yaw), pitch:n(s.pitch), slide:!!s.slide, zip:!!s.zip, climb:!!s.climb, weapon:0, mode:s.mode === 'pvp' ? 'pvp' : 'parkour' };
-      broadcast({ type:'player_state', player:publicPlayer(ws) }, ws);
-    } else if (msg.type === 'pvp_queue') {
-      if (player.matchId) return;
-      if (!queue.includes(ws)) queue.push(ws);
-      if (queue.length >= 2) {
-        const a = queue.shift(), b = queue.shift();
-        if (clients.has(a) && clients.has(b)) startMatch(a,b);
-      } else send(ws, { type:'pvp_waiting' });
-    } else if (msg.type === 'pvp_cancel') {
-      leaveQueue(ws);
-    } else if (msg.type === 'pvp_leave') {
-      leaveQueue(ws); const match = matchOf(ws); if (match) endMatch(match, 'Opponent left · match ended.');
-    } else if (msg.type === 'tag') {
-      tryTag(ws, msg);
-    }
-  });
-  ws.on('close', () => {
-    leaveQueue(ws);
-    const match = matchOf(ws); if (match) endMatch(match, 'Opponent disconnected · match ended.');
-    clients.delete(ws);
-    broadcast({ type:'player_leave', id:player.id });
-  });
-});
-
-server.listen(PORT, '0.0.0.0', () => console.log(`Pen Parkour server listening on ${PORT}`));
+const http=require('http'),fs=require('fs'),path=require('path');
+const {WebSocketServer,WebSocket}=require('ws');
+const PORT=Number(process.env.PORT)||8000,ROOT=__dirname;
+const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
+const wss=new WebSocketServer({server,maxPayload:16*1024}),clients=new Map(),rooms=new Map();let nextId=1,nextRoom=1;
+const send=(ws,d)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(d));};
+const playerOf=ws=>clients.get(ws),roomOf=ws=>{const p=playerOf(ws);return p?.roomId?rooms.get(p.roomId):null;};
+const pub=p=>({id:p.id,name:p.name,state:p.state});
+function roomList(){return [...rooms.values()].filter(r=>r.status==='waiting').map(r=>({id:r.id,name:r.name,map:r.map,players:r.players.length,max:8,ownerName:playerOf(r.owner)?.name||'Host'}));}
+function updateRooms(){for(const ws of clients.keys())send(ws,{type:'room_list',rooms:roomList()});}
+function sendRoom(r,d){for(const ws of r.players)send(ws,d);}
+function leaveRoom(ws){const p=playerOf(ws),r=roomOf(ws);if(!p||!r)return;const wasOwner=r.owner===ws;r.players=r.players.filter(x=>x!==ws);p.roomId=null;if(!r.players.length){rooms.delete(r.id);}else{if(wasOwner)r.owner=r.players[0];if(r.status==='playing'){sendRoom(r,{type:'room_end',reason:'A player left. The match has ended.'});for(const x of r.players){const q=playerOf(x);if(q)q.roomId=null;}rooms.delete(r.id);}else sendRoom(r,{type:'room_update',room:roomInfo(r)});}updateRooms();}
+function roomInfo(r){return{id:r.id,name:r.name,map:r.map,status:r.status,ownerId:playerOf(r.owner)?.id,players:r.players.map(ws=>pub(playerOf(ws))),max:8};}
+function createRoom(ws,msg){const p=playerOf(ws);if(!p||p.roomId)return;const map=['sketch-yard','neon-plaza','rooftop-grid'].includes(msg.map)?msg.map:'sketch-yard';const id=String(nextRoom++);const r={id,name:String(msg.name||`${p.name}'s room`).replace(/[<>\u0000-\u001f]/g,'').slice(0,24)||'New room',map,owner:ws,players:[ws],status:'waiting',scores:new Map(),lastShot:new Map()};rooms.set(id,r);p.roomId=id;send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});updateRooms();}
+function joinRoom(ws,msg){const p=playerOf(ws),r=rooms.get(String(msg.roomId));if(!p||p.roomId||!r||r.status!=='waiting'||r.players.length>=8){send(ws,{type:'error',message:'That room is unavailable.'});return;}r.players.push(ws);p.roomId=r.id;sendRoom(r,{type:'room_update',room:roomInfo(r)});send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});updateRooms();}
+function startRoom(ws){const r=roomOf(ws);if(!r||r.owner!==ws||r.status!=='waiting'||r.players.length<2){send(ws,{type:'error',message:'Only the room owner can start, and at least 2 players are required.'});return;}r.status='playing';r.startedAt=Date.now();r.players.forEach((x,i)=>{const p=playerOf(x);r.scores.set(p.id,0);send(x,{type:'match_start',room:roomInfo(r),you:p.id,spawn:{x:i%2?94:66,y:0,z:(i-1)*4,yaw:i%2?Math.PI/2:-Math.PI/2}});});updateRooms();}
+function shoot(ws,msg){const p=playerOf(ws),r=roomOf(ws);if(!p||!r||r.status!=='playing'||msg.roomId!==r.id)return;const now=Date.now();if(now-(r.lastShot.get(p.id)||0)<180)return;r.lastShot.set(p.id,now);const s=p.state;if(!s)return;const yaw=Number(s.yaw)||0,pitch=Number(s.pitch)||0,c=Math.cos(pitch),dx=-Math.sin(yaw)*c,dy=Math.sin(pitch),dz=-Math.cos(yaw)*c;const melee=Number(msg.weapon)===0;let best=null,bestT=melee?3.2:42;
+for(const other of r.players){if(other===ws)continue;const q=playerOf(other);if(!q?.state)continue;const tx=q.state.x-s.x,ty=(q.state.y||0)+1.05-((s.y||0)+1.45),tz=q.state.z-s.z;const along=tx*dx+ty*dy+tz*dz;if(along<0||along>bestT)continue;const side=Math.hypot(tx-dx*along,ty-dy*along,tz-dz*along);if(side<(melee?1.35:.9)){best=q;bestT=along;}}
+if(best){r.scores.set(p.id,(r.scores.get(p.id)||0)+1);const scores=Object.fromEntries(r.scores);const targetWs=r.players.find(x=>playerOf(x)?.id===best.id);const idx=r.players.indexOf(targetWs);const spawn={x:idx%2?94:66,y:0,z:(idx-1)*4,yaw:idx%2?Math.PI/2:-Math.PI/2};sendRoom(r,{type:'score_update',scores,scorer:p.id,target:best.id,respawn:{[best.id]:spawn}});}}
+wss.on('connection',ws=>{const p={id:String(nextId++),name:'Runner',state:{x:0,y:0,z:0,yaw:0,pitch:0},roomId:null};clients.set(ws,p);send(ws,{type:'welcome',id:p.id,players:[...clients].filter(([x])=>x!==ws).map(([,q])=>pub(q)),rooms:roomList()});for(const [other,q] of clients)if(other!==ws)send(other,{type:'player_join',player:pub(p)});
+ws.on('message',raw=>{let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m.type!=='string')return;
+if(m.type==='join'){p.name=String(m.name||'Runner').replace(/[<>\u0000-\u001f]/g,'').slice(0,16)||'Runner';for(const [other] of clients)if(other!==ws)send(other,{type:'player_state',player:pub(p)});}
+else if(m.type==='state'&&m.state&&typeof m.state==='object'){const s=m.state,n=v=>Number.isFinite(Number(v))?Math.max(-10000,Math.min(10000,Number(v))):0;p.state={x:n(s.x),y:n(s.y),z:n(s.z),yaw:n(s.yaw),pitch:n(s.pitch),slide:!!s.slide,zip:!!s.zip,climb:!!s.climb,weapon:0,mode:s.mode==='pvp'?'pvp':'parkour'};for(const [other] of clients)if(other!==ws)send(other,{type:'player_state',player:pub(p)});}
+else if(m.type==='get_rooms')send(ws,{type:'room_list',rooms:roomList()});
+else if(m.type==='create_room')createRoom(ws,m);
+else if(m.type==='join_room')joinRoom(ws,m);
+else if(m.type==='start_room')startRoom(ws);
+else if(m.type==='leave_room')leaveRoom(ws);
+else if(m.type==='shoot')shoot(ws,m);
+});ws.on('close',()=>{leaveRoom(ws);clients.delete(ws);for(const [other] of clients)send(other,{type:'player_leave',id:p.id});updateRooms();});});
+server.listen(PORT,'0.0.0.0',()=>console.log(`Pen Parkour server listening on ${PORT}`));
