@@ -106,7 +106,7 @@ canvas{display:block;touch-action:none}
 <div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.19';
+const GAME_VERSION='1.20';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -455,6 +455,30 @@ function weave(c){let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<5;i++){const side=i%
  return cpPlat(x,y,e-2,6);}
 function bridge(c){let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<6;i++){const z=e-3.0;x=Math.max(-12,Math.min(12,x+(rnd()-.5)*1.1));box(x,y,z,2.8,1,3.4,0x477c9b);e=z-1.8;}
  return cpPlat(x,y,e-2.5,6);}
+// Squid-game-inspired glass bridge: choose one of two matching-looking panes on every row.
+function glassBridge(c){
+  let e=c.z-c.d/2-1;const x=c.x,y=c.y,rows=8,step=4.15,pw=2.55,pd=3.25,gap=.34;
+  const frameMat=new THREE.LineBasicMaterial({color:0x617b83,transparent:true,opacity:.9});
+  for(let i=0;i<rows;i++){
+    const z=e-1.7-i*step,side=rnd()<.5?-1:1;
+    for(const lane of[-1,1]){
+      const px=x+lane*(pw/2+gap/2);
+      const pane=boxT(px,y,z,pw,.22,pd,0x719ba5,0xbfeaf0,true);
+      pane.g.children[0].material.transparent=true;pane.g.children[0].material.opacity=.72;
+      pane.g.children[0].material.depthWrite=false;
+      // Hand-drawn white reflection strokes make the glass readable in the sketchbook art style.
+      const shine=lineG([[px-pw*.36,y+.13,z-pd*.25],[px-pw*.12,y+.13,z-pd*.38],[px-pw*.12,y+.13,z-pd*.38],[px+pw*.22,y+.13,z-pd*.38]],0xf7ffff);
+      const rim=lineG([[px-pw/2,y+.12,z-pd/2],[px+pw/2,y+.12,z-pd/2],[px+pw/2,y+.12,z-pd/2],[px+pw/2,y+.12,z+pd/2],[px+pw/2,y+.12,z+pd/2],[px-pw/2,y+.12,z+pd/2],[px-pw/2,y+.12,z+pd/2],[px-pw/2,y+.12,z-pd/2]],0x557984);
+      reg(shine,z);reg(rim,z);
+      if(lane!==side){plats=plats.filter(q=>q!==pane);hz.push({x0:px-pw/2,x1:px+pw/2,y,z0:z-pd/2,z1:z+pd/2});}
+    }
+    // Side rails and a little animated-looking ink stripe down the center.
+    const railZ=z;for(const rx of[x-3.15,x+3.15]){
+      const rail=lineG([[rx,y+.15,railZ-pd/2],[rx,y+.75,railZ-pd/2],[rx,y+.75,railZ-pd/2],[rx,y+.75,railZ+pd/2],[rx,y+.75,railZ+pd/2],[rx,y+.15,railZ+pd/2]],0x78949b);reg(rail,z);
+    }
+  }
+  return cpPlat(x,y,e-rows*step-3,7);
+}
 function tower(c){const e=c.z-c.d/2,x=c.x,y=c.y;box(x-4,y+3,e-5,2,6,7,0x477c9b);box(x+4,y+6,e-12,2,12,7,0x477c9b);box(x,y+9,e-20,3,1,3);return cpPlat(x,y+9,e-25,6);}
 function levelGate(c){
  const z=c.z-c.d/2-1,x=c.x,y=c.y;const g=new THREE.Group();
@@ -573,7 +597,9 @@ function boostSeg(c){
 }
 // ---- insta-kill hazards ----
 const sawFillM=new THREE.MeshBasicMaterial({color:0xffd9d4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
-const laserOnM=new THREE.MeshBasicMaterial({color:0xff3b30,fog:false});
+const laserOnM=new THREE.MeshBasicMaterial({color:0xff365f,fog:false});
+const laserGlowM=new THREE.MeshBasicMaterial({color:0xff4f86,transparent:true,opacity:.2,depthWrite:false,fog:false});
+const laserCoreM=new THREE.MeshBasicMaterial({color:0xfff4d9,transparent:true,opacity:.95,fog:false});
 function sawObj(x0,y,z,amp,sp,ph){
   const r=.85,root=new THREE.Group();root.position.set(x0,y,z);
   root.add(lineG([[-amp-r,.03,0],[amp+r,.03,0]],0xd08a82));
@@ -585,10 +611,18 @@ function sawObj(x0,y,z,amp,sp,ph){
 }
 function laserObj(x,y,z,w,kind,T,onD,ph){
   const band=kind==='low'?[.2,.6]:kind==='high'?[1.15,1.55]:[.05,2.4],h=band[1]-band[0],yc=(band[0]+band[1])/2,root=new THREE.Group();root.position.set(x,y,z);
-  const on=new THREE.Mesh(new THREE.BoxGeometry(w-.5,h,.12),laserOnM);on.position.y=yc;
-  const warn=lineG([[-(w-.5)/2,yc,0],[(w-.5)/2,yc,0]],0xe59b94);root.add(on,warn);
-  for(const sd of[-1,1]){const eg=new THREE.BoxGeometry(.5,band[1]+.3,.5),em=new THREE.Group();em.position.set(sd*(w/2-.25),(band[1]+.3)/2,0);em.add(new THREE.Mesh(eg,fillM));sketch(eg,em,INK,1);root.add(em);}
-  reg(root,z);killers.push({k:'laser',g:root,on,warn,x,y,z,hw:w/2,y0:y+band[0],y1:y+band[1],T,onD,ph});
+  // Layered neon marker stroke: hot pink edge, bright core and deliberately rough ink outline.
+  const beamGeo=new THREE.BoxGeometry(w-.5,h,.12),glow=new THREE.Mesh(beamGeo,laserGlowM);glow.position.y=yc;glow.scale.set(1.06,1.28,2.2);
+  const on=new THREE.Mesh(beamGeo,laserOnM);on.position.y=yc;
+  const core=new THREE.Mesh(new THREE.BoxGeometry(w-.8,Math.max(.045,h*.13),.16),laserCoreM);core.position.set(0,yc,.015);
+  const warn=lineG([[-(w-.5)/2,yc,0],[(w-.5)/2,yc,0]],0x9a526a);
+  root.add(glow,on,core,warn);
+  for(const sd of[-1,1]){
+    const eg=new THREE.BoxGeometry(.5,band[1]+.3,.5),em=new THREE.Group();em.position.set(sd*(w/2-.25),(band[1]+.3)/2,0);em.add(new THREE.Mesh(eg,fillMat(0xffd5df)));sketch(eg,em,INK,2);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.19,8,6),new THREE.MeshBasicMaterial({color:0xff4f86}));cap.position.set(0,band[1]/2+.18,.28);em.add(cap);
+    const bolts=lineG([[-.18,.18,.27],[.18,.18,.27],[-.18,.18,.27],[0,.35,.27],[0,.35,.27],[.18,.18,.27]],0x9a526a);em.add(bolts);root.add(em);
+  }
+  reg(root,z);killers.push({k:'laser',g:root,on,glow,core,warn,x,y,z,hw:w/2,y0:y+band[0],y1:y+band[1],T,onD,ph});
 }
 function crushObj(x,y,z,w,T,ph){
   const bw=w-.4,bd=2.6,bh=1.4,root=new THREE.Group();root.position.set(x,y,z);
@@ -620,7 +654,7 @@ const CHUNK_TYPES={
   zigzag:{n:'Zig Zag',f:zigzagSeg,min:2},pads:{n:'Launch Pads',f:padSeg,min:2,maxY:6},zip:{n:'Zip Run',f:zipSeg,min:2},boost:{n:'Speed Strip',f:boostSeg,min:2},
   sweeper:{n:'Sweepers',f:sweeperSeg,min:3},saws:{n:'Saw Alley',f:sawSeg,min:3},ladder:{n:'Tower Climb',f:ladderRun,min:3,maxY:3},
   lasers:{n:'Laser Grid',f:laserSeg,min:4},chim:{n:'Chimney',f:chimRun,min:4,maxY:6},
-  crush:{n:'Crusher Hall',f:crushSeg,min:5},tunnel:{n:'Laser Tunnel',f:tunnelRun,min:6},gauntlet:{n:'Gauntlet',f:gauntletSeg,min:8}
+  crush:{n:'Crusher Hall',f:crushSeg,min:5},tunnel:{n:'Laser Tunnel',f:tunnelRun,min:6},glass:{n:'Glass Bridge',f:glassBridge,min:7},gauntlet:{n:'Gauntlet',f:gauntletSeg,min:8}
 };
 // Never the same type twice in a row (nor the one before). High/low entries are steered back toward the ground.
 function pickType(prev,prev2,i,y){
@@ -686,8 +720,10 @@ function updKillers(dt){
       if(P.inv<=0&&Math.abs(P.z-k.z)<.5+R){const cy=k.y+.1,yn=Math.max(P.y+.1,Math.min(cy,P.y+H-.1));if(Math.hypot(P.x-(k.x0+sx),cy-yn)<k.r+.2){killPlayer('SAWED!','saw');return;}}
     }else if(k.k==='laser'){
       const u=((gt+k.ph)%k.T+k.T)%k.T,on=u<k.onD,warn=!on&&u>k.T-.55;
-      k.on.visible=on;k.warn.visible=warn&&(Math.floor(gt*14)%2===0);
-      if(on&&P.inv<=0&&Math.abs(P.z-k.z)<.1+R&&Math.abs(P.x-k.x)<k.hw+.1&&P.y<k.y1&&P.y+H>k.y0){killPlayer('ZAPPED!','laser');return;}
+      const drift=Math.sin(gt*1.35+k.ph)*.48;k.g.position.x=k.x+drift;
+      k.on.visible=on;k.glow.visible=on;k.core.visible=on;k.warn.visible=warn&&(Math.floor(gt*14)%2===0);
+      if(on){const pulse=.88+.12*Math.sin(gt*18+k.ph);k.glow.scale.y=1.18+.16*Math.sin(gt*13+k.ph);k.glow.material.opacity=.14+.12*pulse;k.core.scale.x=.98+.02*Math.sin(gt*24+k.ph);k.g.rotation.z=Math.sin(gt*2.8+k.ph)*.012;}
+      if(on&&P.inv<=0&&Math.abs(P.z-k.z)<.1+R&&Math.abs(P.x-(k.x+drift))<k.hw+.1&&P.y<k.y1&&P.y+H>k.y0){killPlayer('ZAPPED!','laser');return;}
     }else if(k.k==='fire'){
       const u=((gt+k.ph)%k.T+k.T)%k.T,on=u<k.onD,h=on?Math.min(1,u/.15)*2.6:0;
       k.flame.visible=on;if(on){k.flame.scale.set(.9+.15*Math.sin(gt*40),h,.9+.15*Math.sin(gt*37));k.flame.position.y=h/2;}
@@ -1236,7 +1272,7 @@ function requestLandscapeOnMobile(){
   try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen){const p=document.documentElement.requestFullscreen();if(p&&typeof p.then==='function')p.then(lock).catch(()=>{});else lock();}else lock();}catch(e){}
 }
 function menuOpen(){if(document.pointerLockElement)document.exitPointerLock();ov.style.display="flex";playing=false;document.getElementById('menuControls').style.display='block';document.getElementById('matchReady').style.display='none';document.getElementById('matchTimer').style.display='none';matchStartedAt=0;}
-function startParkour(){requestLandscapeOnMobile();cameraDistanceTarget=S.thirdPerson?3.4:0;clearRemotePlayers();if(currentRoom&&netReady&&netSocket&&netSocket.readyState===WebSocket.OPEN)netSocket.send(JSON.stringify({type:"leave_room"}));document.getElementById("createRoom").disabled=false;document.getElementById("startRoom").style.display="none";document.getElementById("leaveRoom").style.display="none";clearArena();currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
+function startParkour(){requestLandscapeOnMobile();cameraDistanceTarget=S.thirdPerson?3.4:0;if(currentRoom&&netReady)netSocket.send(JSON.stringify({type:"leave_room"}));document.getElementById("createRoom").disabled=false;document.getElementById("startRoom").style.display="none";document.getElementById("leaveRoom").style.display="none";clearArena();currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
 function clearArena(){for(const p of arenaPieces){scene.remove(p.g);plats=plats.filter(x=>x!==p);objs=objs.filter(o=>o.g!==p.g);}for(const g of arenaDecor){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.map)o.material.map.dispose();});objs=objs.filter(o=>o.g!==g);}zips=zips.filter(z=>!arenaZipRefs.includes(z));ladders=ladders.filter(l=>!arenaLadderRefs.includes(l));pads=pads.filter(d=>!arenaPadRefs.includes(d));movers=movers.filter(m=>!arenaMoverRefs.includes(m));arenaPieces=[];arenaDecor=[];arenaZipRefs=[];arenaLadderRefs=[];arenaPadRefs=[];arenaMoverRefs=[];}
 function arenaLine(points,color=INK){const g=new THREE.Group();g.add(lineG(points,color));reg(g,0);arenaDecor.push(g);return g;}
 function arenaSign(x,y,z,label,color=INK){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.clearRect(0,0,512,128);ctx.strokeStyle='#1d1d1f';ctx.lineWidth=7;ctx.strokeRect(8,8,496,112);ctx.font='bold 48px Segoe Print, Comic Sans MS, cursive';ctx.textAlign='center';ctx.fillStyle='#1d1d1f';ctx.fillText(label,256,82);const tex=new THREE.CanvasTexture(c),m=new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false});const q=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),m);q.position.set(x,y,z);q.rotation.y=0;scene.add(q);arenaDecor.push(q);}
@@ -1271,7 +1307,7 @@ function buildArena(map="sketch-yard"){clearArena();arenaBuilding=true;arenaMap=
 function openRooms(){document.getElementById("roomPanel").style.display="block";if(netReady)netSocket.send(JSON.stringify({type:"get_rooms"}));}
 function queuePvp(){if(!netReady){setNetStatus("Connect to the server before opening co-op rooms.","#c0392b");return;}openRooms();setNetStatus("Choose a co-op room or create one.","#1a8f4d");}
 function leavePvp(keepRoomBrowser=false){
- parkourRoom=false;clearRemotePlayers();if(netReady&&netSocket&&netSocket.readyState===WebSocket.OPEN)netSocket.send(JSON.stringify({type:"leave_room"}));
+ parkourRoom=false;if(netReady&&netSocket&&netSocket.readyState===WebSocket.OPEN)netSocket.send(JSON.stringify({type:"leave_room"}));
  pvpWaiting=false;pvpMatch=null;matchStartedAt=0;currentRoom=null;roomOwner=false;gameMode="parkour";
  const create=document.getElementById("createRoom"),start=document.getElementById("startRoom"),leave=document.getElementById("leaveRoom");
  create.disabled=false;start.style.display="none";leave.style.display="none";document.getElementById("myRoom").textContent="";
@@ -1387,8 +1423,6 @@ function upsertRemote(p){
   if(p.state){const now=performance.now();r.target=p.state;r.samples=r.samples||[];r.samples.push({t:now,s:{...p.state}});if(r.samples.length>8)r.samples.shift();r.last=now;}
 }
 function removeRemote(id){const r=remotePlayers.get(id);if(r){scene.remove(r.g);r.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});remotePlayers.delete(id);}}
-function clearRemotePlayers(){for(const id of [...remotePlayers.keys()])removeRemote(id);}
-function syncRoomPlayers(room){if(!room||!Array.isArray(room.players))return;const ids=new Set(room.players.map(p=>String(p.id)));for(const id of [...remotePlayers.keys()])if(!ids.has(String(id)))removeRemote(id);for(const p of room.players)upsertRemote(p); }
 function requestPush(){
  if(!playing||!pvpMatch||!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN||pushCooldown>0)return;
  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null,bestD=4.1;
@@ -1409,15 +1443,16 @@ function connectMultiplayer(){
   netSocket.addEventListener('message',ev=>{
     let m;try{m=JSON.parse(ev.data);}catch{return;}
     if(m.type==='welcome'){
-      netId=m.id;clearRemotePlayers();renderRooms(m.rooms||[]);
+      netId=m.id;(m.players||[]).forEach(upsertRemote);renderRooms(m.rooms||[]);
       setNetStatus('Online · '+(m.players.length+1)+' runner(s)','#1a8f4d');
-    }else if(m.type==='player_join'){/* Global online users are not rendered in solo mode. */}
-    else if(m.type==='player_state'){if(currentRoom&&pvpMatch&&m.player?.id!==netId)upsertRemote(m.player);}
-    else if(m.type==='player_leave'){removeRemote(m.id);if(currentRoom&&Array.isArray(currentRoom.players)){currentRoom.players=currentRoom.players.filter(p=>String(p.id)!==String(m.id));}setNetStatus(currentRoom?'Co-op room · '+(remotePlayers.size+1)+' runner(s)':'Connected','#1a8f4d');}
+    }else if(m.type==='player_join'){upsertRemote(m.player);setNetStatus('Online · '+(remotePlayers.size+1)+' runner(s)','#1a8f4d');}
+    else if(m.type==='player_state'){upsertRemote(m.player);}
+    else if(m.type==='player_leave'){removeRemote(m.id);setNetStatus('Online · '+(remotePlayers.size+1)+' runner(s)','#1a8f4d');}
     else if(m.type==='room_list'){renderRooms(m.rooms||[]);}
-    else if(m.type==='room_joined'){document.getElementById('createRoom').disabled=true;currentRoom=m.room;syncRoomPlayers(m.room);updateRoomPanel(m.room,m.you);setNetStatus('Room joined · waiting for players.','#1a8f4d');}
-    else if(m.type==='room_update'){if(currentRoom&&m.room.id===currentRoom.id){currentRoom=m.room;syncRoomPlayers(m.room);updateRoomPanel(m.room,netId);}}
-    else if(m.type==='match_start'){currentRoom=m.room;syncRoomPlayers(m.room);parkourRoom=m.mode==='parkour';roomOwner=m.room.ownerId===netId;sharedWorldSeed=(Number(m.seed)||0x51a7c0de)>>>0;rngState=sharedWorldSeed;resetSharedCourse();gameMode='parkour';gt=0;pvpWaiting=false;pvpMatch=m.room.id;pvpSpawn={...m.spawn};matchStartedAt=m.startedAt||Date.now();serverClockOffset=(m.serverNow||Date.now())-Date.now();gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;cameraDistanceTarget=0;pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=parkourRoom?cp.y:0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;P.slide=false;P.zip=null;P.climb=false;document.getElementById('menuControls').style.display='none';document.getElementById('matchReady').style.display='block';document.getElementById('matchReadyTitle').textContent=parkourRoom?'CO-OP PARKOUR READY':'CO-OP PARKOUR READY';document.getElementById('matchReadyText').textContent=parkourRoom?'Shared course · one life · no healing. Falling or losing all HP ends your run.':'Parkour movement is enabled in this arena. Use your traversal skills and fictional tools.';document.getElementById('enterMatch').textContent='▶ ENTER MATCH';document.getElementById('matchTimer').style.display='block';ov.style.display='flex';setNetStatus(parkourRoom?'CO-OP PARKOUR · shared course · ONE LIFE':'CO-OP PARKOUR · M menu','#1a8f4d');}
+    else if(m.type==='room_joined'){document.getElementById('createRoom').disabled=true;currentRoom=m.room;(m.room.players||[]).forEach(upsertRemote);updateRoomPanel(m.room,m.you);setNetStatus('Room joined · waiting for players.','#1a8f4d');}
+    else if(m.type==='room_update'){if(currentRoom&&m.room.id===currentRoom.id)updateRoomPanel(m.room,netId);}
+    else if(m.type==='match_start'){currentRoom=m.room;(m.room.players||[]).forEach(upsertRemote);parkourRoom=m.mode==='parkour';roomOwner=m.room.ownerId===netId;sharedWorldSeed=(Number(m.seed)||0x51a7c0de)>>>0;rngState=sharedWorldSeed;resetSharedCourse();gameMode='parkour';gt=0;pvpWaiting=false;pvpMatch=m.room.id;pvpSpawn={...m.spawn};matchStartedAt=m.startedAt||Date.now();serverClockOffset=(m.serverNow||Date.now())-Date.now();gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;cameraDistanceTarget=0;pvpTags=0;pvpOpponentTags=0;pvpDeaths=0;pvpHp=100;pvpKillFeed='';P.x=m.spawn.x;P.y=parkourRoom?cp.y:0;P.z=m.spawn.z;P.vx=P.vy=P.vz=0;P.hp=100;P.yaw=m.spawn.yaw;P.slide=false;P.zip=null;P.climb=false;document.getElementById('menuControls').style.display='none';document.getElementById('matchReady').style.display='block';document.getElementById('matchReadyTitle').textContent=parkourRoom?'CO-OP PARKOUR READY':'CO-OP PARKOUR READY';document.getElementById('matchReadyText').textContent=parkourRoom?'Shared course · one life · no healing. Falling or losing all HP ends your run.':'Parkour movement is enabled in this arena. Use your traversal skills and fictional tools.';document.getElementById('enterMatch').textContent='▶ ENTER MATCH';document.getElementById('matchTimer').style.display='block';ov.style.display='flex';setNetStatus(parkourRoom?'CO-OP PARKOUR · shared course · ONE LIFE':'CO-OP PARKOUR · M menu','#1a8f4d');}
+    else if(m.type==='world_snapshot'){if(pvpMatch&&m.roomId===pvpMatch)applyWorldSnapshot(m);}
     else if(m.type==='death_msg'){announceDeath(String(m.name||'Runner').slice(0,16),m.cause,m.v,{x:Number(m.x)||0,y:Number(m.y)||0,z:Number(m.z)||0,yaw:Number(m.yaw)||0,vx:Number(m.vx)||0,vy:Number(m.vy)||0,vz:Number(m.vz)||0});}
     else if(m.type==='push_hit'){P.vx+=Number(m.vx)||0;P.vz+=Number(m.vz)||0;P.vy=Math.max(P.vy,Number(m.vy)||0);P.ground=false;P.slide=false;P.zip=null;P.climb=false;shk=Math.min(1,shk+.55);P.dip=Math.max(P.dip,.22);pop.textContent='PUSHED BY '+String(m.fromName||'RUNNER').toUpperCase();popA=1;}
     else if(m.type==='push_result'){if(m.ok){pushCooldown=5;pop.textContent='PUSHED '+String(m.targetName||'RUNNER').toUpperCase();popA=.8;}else{pushCooldown=Math.max(0,(Number(m.remaining)||0)/1000);pop.textContent=m.message||'PUSH NOT READY';popA=.8;}}
@@ -1425,15 +1460,18 @@ function connectMultiplayer(){
     else if(m.type==='host_changed'){roomOwner=m.hostId===netId;}
     else if(m.type==='npc_damage'&&m.roomId===pvpMatch){hurt(Math.max(0,Math.min(40,Number(m.damage)||0)));}
     else if(m.type==='score_update'){pvpTags=m.scores?.[netId]||0;pvpDeaths=m.deaths?.[netId]||0;const others=Object.entries(m.scores||{}).filter(([id])=>id!==netId);pvpOpponentTags=others.reduce((a,[,v])=>a+v,0);pvpHp=m.hp?.[netId]??100;if(m.target===netId&&!m.eliminated){pop.textContent='-'+(m.damage||0);popA=.8;shk=Math.min(1,shk+.12);}if(m.eliminated){pvpKillFeed=m.scorer===netId?'ELIMINATION!':(m.target===netId?'YOU WERE ELIMINATED':(m.killerName+' eliminated '+m.targetName));if(m.respawn?.[netId]){const q=m.respawn[netId];P.x=q.x;P.y=q.y;P.z=q.z;P.vx=P.vy=P.vz=0;P.inv=1.2;flash=.25;}if(m.scorer===netId){pop.textContent='ELIMINATION +1';popA=1;}}setNetStatus('ARENA · KILLS '+pvpTags+' · DEATHS '+pvpDeaths+' · HP '+pvpHp+' · '+pvpKillFeed,'#1a8f4d');}
-    else if(m.type==='parkour_dead'){clearRemotePlayers();document.getElementById('createRoom').disabled=false;document.getElementById('startRoom').style.display='none';document.getElementById('leaveRoom').style.display='none';parkourRoom=false;pvpMatch=null;currentRoom=null;roomOwner=false;gameMode='parkour';setNetStatus('RUN OVER · you were returned to the menu.','#c0392b');menuOpen();}
-    else if(m.type==='room_end'){clearRemotePlayers();document.getElementById('createRoom').disabled=false;document.getElementById('startRoom').style.display='none';document.getElementById('leaveRoom').style.display='none';currentRoom=null;roomOwner=false;pvpMatch=null;pvpWaiting=false;parkourRoom=false;gameMode='parkour';setNetStatus(m.reason||'Match ended.','#8a5a00');menuOpen();}
+    else if(m.type==='parkour_dead'){document.getElementById('createRoom').disabled=false;document.getElementById('startRoom').style.display='none';document.getElementById('leaveRoom').style.display='none';parkourRoom=false;pvpMatch=null;currentRoom=null;roomOwner=false;gameMode='parkour';setNetStatus('RUN OVER · you were returned to the menu.','#c0392b');menuOpen();}
+    else if(m.type==='room_end'){document.getElementById('createRoom').disabled=false;document.getElementById('startRoom').style.display='none';document.getElementById('leaveRoom').style.display='none';currentRoom=null;roomOwner=false;pvpMatch=null;pvpWaiting=false;parkourRoom=false;gameMode='parkour';setNetStatus(m.reason||'Match ended.','#8a5a00');menuOpen();}
     else if(m.type==='match_end'){pvpMatch=null;pvpWaiting=false;setNetStatus(m.reason||'PVP match ended · press M for menu','#8a5a00');}
-    else if(m.type==='room_left'){clearRemotePlayers();document.getElementById('createRoom').disabled=false;document.getElementById('startRoom').style.display='none';document.getElementById('leaveRoom').style.display='none';currentRoom=null;roomOwner=false;}
+    else if(m.type==='room_left'){document.getElementById('createRoom').disabled=false;document.getElementById('startRoom').style.display='none';document.getElementById('leaveRoom').style.display='none';currentRoom=null;roomOwner=false;}
     else if(m.type==='error'){setNetStatus(m.message||'Multiplayer server error.','#c0392b');}
   });
   netSocket.addEventListener('close',()=>{netReady=false;setNetStatus('Disconnected · restart the server to play online.','#c0392b');});
   netSocket.addEventListener('error',()=>setNetStatus('Could not reach the multiplayer server.','#c0392b'));
 }
+let worldSyncClock=0;
+function sendWorldSnapshot(dt){if(!pvpMatch||!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN)return;worldSyncClock-=dt;if(worldSyncClock>0)return;worldSyncClock=.12;if(parkourRoom){let farthest=P.z;for(const r of remotePlayers.values())if(r.target)farthest=Math.min(farthest,r.target.z);while(cur.z>farthest-150)cur=next(cur);}const enemies=foes.slice(-60).map(e=>({id:e.id,x:e.x,y:e.y,z:e.z,hp:e.hp,dead:!!e.dead,yaw:e.g.rotation.y,st:e.st,t:e.t,dir:e.dir,ph:e.ph,legL:e.lL.rotation.x,legR:e.lR.rotation.x,armL:e.aL.rotation.x,armR:e.aR.rotation.x}));netSocket.send(JSON.stringify({type:'world_snapshot',roomId:pvpMatch,clock:(Date.now()+serverClockOffset-matchStartedAt)/1000,enemies}));}
+function applyWorldSnapshot(m){gt=Number(m.clock)||gt;const states=new Map((m.enemies||[]).map(e=>[e.id,e]));for(const e of foes){const q=states.get(e.id);if(!q)continue;e.x=q.x;e.y=q.y;e.z=q.z;e.hp=q.hp;e.dead=!!q.dead;e.g.position.set(e.x,e.y,e.z);e.g.rotation.y=q.yaw||0;e.st=q.st||e.st;e.t=q.t||0;e.dir=q.dir||e.dir;e.ph=q.ph||0;e.lL.rotation.x=q.legL||0;e.lR.rotation.x=q.legR||0;e.aL.rotation.x=q.armL||0;e.aR.rotation.x=q.armR||0;e.bar.visible=!e.dead;e.g.visible=!e.dead;e.bar.position.set(e.x,e.y+2.1,e.z);e.bar.scale.x=Math.max(.001,e.hp/150);if(e.dead)e.g.visible=false;}}
 function sendNetState(dt){
   if(!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN)return;
   netClock-=dt;if(netClock>0)return;netClock=1/30;
@@ -1624,7 +1662,7 @@ function fmtTime(ms){const sec=Math.max(0,Math.floor(ms/1000)),m=String(Math.flo
 function loop(now){
   
   const rd=Math.min(.033,(now-last)/1000);last=now;if(pvpMatch)gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;slow-=rd;const dt=rd*(slow>0?slowS:1);
-  if(playing){step(dt);if(!pvpMatch)updFoes(dt);updArrows(dt);sendNetState(rd);}updateRemotePlayers(rd);updRag(dt);updParts(dt);updCorpses(dt);updSky(dt);
+  if(playing){step(dt);if(!pvpMatch)updFoes(dt);updArrows(dt);sendNetState(rd);sendWorldSnapshot(rd);}updateRemotePlayers(rd);updRag(dt);updParts(dt);updCorpses(dt);updSky(dt);
   P.eye+=((P.slide?.6:H-.1)-P.eye)*Math.min(1,dt*12);
   P.roll+=((P.slide?.07:0)+(P.zip?Math.sin(gt*2.5)*.05:0)-(P.vx*Math.cos(P.yaw)-P.vz*Math.sin(P.yaw))*.004-P.roll)*Math.min(1,dt*10);
   P.dip*=Math.exp(-dt*6);flash=Math.max(0,flash-dt*1.5);
