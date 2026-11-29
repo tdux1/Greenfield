@@ -11,58 +11,89 @@
 html,body{margin:0;height:100%;background:repeating-linear-gradient(transparent 0 31px,rgba(70,110,180,.22) 31px 32px),linear-gradient(90deg,transparent 80px,rgba(200,60,60,.35) 80px 82px,transparent 82px),var(--paper);overflow:hidden;font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive;color:var(--ink)}
 canvas{display:block;touch-action:none}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(244,241,230,.92);cursor:default;padding:20px;overflow:auto}
-.card{width:min(760px,94vw);max-height:92vh;overflow:auto;max-width:760px;background:#fffdf5;border:4px solid #111;border-radius:255px 18px 225px 18px/18px 225px 18px 255px;padding:22px 34px 26px;box-shadow:8px 8px 0 #111;transform:rotate(-1deg);text-align:center}
-#ov h1{font-size:50px;margin:0;text-decoration:underline wavy #c0392b;text-underline-offset:8px}
-.sub{color:#555;margin:10px 0 14px;font-size:16px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;text-align:left;font-size:15px}
-.k{display:inline-block;border:2px solid #111;border-radius:8px 3px 9px 3px;padding:0 7px;margin-right:5px;background:#fff;box-shadow:2px 2px 0 #111;font-weight:normal}
-.tips{margin:16px 0 14px;font-size:14px;color:#c0392b}
-.btn{display:inline-block;border:3px solid #111;border-radius:30px 8px 28px 8px;padding:8px 26px;font-size:22px;background:#f2d94e;box-shadow:4px 4px 0 #111;transform:rotate(1deg)}
-#ov:hover .btn{background:#111;color:#f4f1e6}
 #hud{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:16px;font-size:22px;pointer-events:none}
 #cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border:2px solid var(--ink);border-radius:50%;pointer-events:none}
 #flash{position:fixed;inset:0;background:#c0392b;opacity:0;pointer-events:none}
-.menuActions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0 8px}.menuActions button{font:inherit;font-size:19px;border:3px solid #111;border-radius:18px 6px 16px 6px;padding:8px 18px;background:#f2d94e;box-shadow:3px 3px 0 #111;cursor:pointer}.menuActions button.alt{background:#d8e9ff}.menuHint{font-size:13px;color:#555;margin-top:8px}#roomPanel{display:none;text-align:left;margin:12px auto 0;max-width:520px;border:2px dashed #333;border-radius:12px;padding:10px;background:#f7f4e9}#roomPanel select,#roomPanel input{font:inherit;border:2px solid #222;border-radius:7px;padding:5px;background:white;max-width:100%}#roomPanel button{font:inherit;border:2px solid #222;border-radius:8px;padding:5px 10px;background:#f2d94e;cursor:pointer;margin:3px}#roomList{max-height:125px;overflow:auto;margin:8px 0;font-size:13px}#roomList button{display:block;width:100%;text-align:left;background:#fffdf5}#roomControls{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
-.menuActions button{min-width:190px;padding:11px 18px;font-weight:bold;transition:transform .12s,box-shadow .12s}
-.menuActions button:hover,#roomPanel button:hover{transform:translateY(-2px);box-shadow:4px 5px 0 #111}
-.menuHint{max-width:520px;margin:10px auto;color:#5e5a50;line-height:1.5}
-#roomPanel{max-width:640px;box-shadow:3px 3px 0 #b8b1a1}
-#roomList{max-height:190px}
-#roomList button{padding:9px 10px;margin:5px 0;border-radius:8px}
-#roomControls input{flex:1;min-width:130px}
 #matchReady{display:none;margin:24px auto 8px;padding:20px;border:3px dashed #222;border-radius:14px;background:#f2edda;max-width:460px}
 #enterMatch{font:inherit;font-weight:bold;font-size:22px;border:3px solid #111;border-radius:14px 5px 14px 5px;padding:11px 28px;background:#f2d94e;box-shadow:4px 4px 0 #111;cursor:pointer}
 #matchReady small{display:block;color:#555;margin-top:10px}
 #matchTimer{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;font: bold 20px/1.2 "Segoe Print","Comic Sans MS",cursive;color:#1d1d1f;background:#fffdf0d9;border:2px solid #1d1d1f;border-radius:8px;padding:5px 10px;box-shadow:2px 2px 0 #1d1d1f;display:none;pointer-events:none}
-@media(max-width:600px){.card{padding:18px 14px;transform:none}#ov h1{font-size:38px}.grid{font-size:13px;gap:8px}.menuActions button{width:100%}#roomControls>*{width:100%}#hud{font-size:15px;max-width:70vw}#matchTimer{font-size:16px;right:8px}}
+@media(max-width:600px){#hud{font-size:15px;max-width:70vw}#matchTimer{font-size:16px;right:8px}}
 
+/* ---- v1.14 menu ---- */
+.card{width:min(480px,94vw);max-height:94vh;overflow:auto;background:#fffdf5;border:3px solid #111;border-radius:22px 8px 20px 8px/8px 20px 8px 22px;padding:24px 26px 22px;box-shadow:6px 6px 0 #111;transform:rotate(-.5deg);text-align:center;scrollbar-width:thin}
+.top{display:flex;align-items:baseline;justify-content:center;gap:10px;margin-bottom:4px}
+#ov h1{font-size:44px;margin:0;font-weight:normal;letter-spacing:.5px;text-decoration:underline wavy #c0392b;text-decoration-thickness:2px;text-underline-offset:9px}
+.ver{font-size:12px;border:2px solid #111;border-radius:10px;padding:0 7px;background:#f2d94e;transform:rotate(3deg)}
+.nameRow{display:flex;justify-content:center;margin:18px 0 6px}
+#playerName{font:inherit;font-size:17px;width:100%;max-width:260px;text-align:center;padding:8px 12px;border:2px solid #111;border-radius:12px;background:#fff;color:#111;outline:none}
+#playerName:focus{box-shadow:3px 3px 0 #111}
+#netStatus{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#8a5a00;margin:0 0 16px;line-height:1.3}
+#netStatus::before{content:'';flex:0 0 8px;height:8px;border-radius:50%;background:currentColor}
+.card button{font:inherit;cursor:pointer;color:#111;transition:transform .12s,box-shadow .12s,background .12s}
+.menuActions{display:flex;flex-direction:column;gap:10px;margin:0 0 12px}
+.menuActions button{font-size:20px;font-weight:bold;border:3px solid #111;border-radius:16px 6px 14px 6px;padding:12px 18px;background:#fff;box-shadow:4px 4px 0 #111}
+.menuActions button.primary{background:#f2d94e;font-size:23px;padding:14px 18px}
+.menuActions button:hover{transform:translate(-1px,-2px);box-shadow:5px 6px 0 #111}
+.menuActions button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
+.subActions{display:flex;gap:8px;justify-content:center}
+.subActions button{flex:1;font-size:15px;border:2px solid #111;border-radius:12px;padding:8px 10px;background:transparent}
+.subActions button:hover,.subActions button.on{background:#111;color:#f4f1e6}
+.panel{display:block;text-align:left;margin:12px 0 0;padding:12px 14px;border:2px solid #111;border-radius:14px;background:#f7f4e9;font-size:14px}
+.panel h2{margin:0 0 6px;font-size:15px;font-weight:normal;color:#555;text-transform:uppercase;letter-spacing:1.5px;display:flex;justify-content:space-between;align-items:center}
+.sec{margin:10px 0 2px;font-size:11.5px;color:#8a8576;text-transform:uppercase;letter-spacing:1.5px}
+.sec:first-child{margin-top:0}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #cfc9b6;cursor:pointer}
+.sec+.srow{border-top:0}
+.rng{display:flex;align-items:center;gap:8px}
+.rng input{width:120px;accent-color:#c0392b;cursor:pointer}
+.rng output{min-width:44px;text-align:right;font-size:13px;color:#444}
+.sw{position:relative;width:42px;height:24px;flex:0 0 42px}
+.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border:2px solid #111;border-radius:14px;background:#fff;transition:background .15s}
+.sw i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#111;transition:transform .15s}
+.sw input:checked+i{background:#f2d94e}.sw input:checked+i::after{transform:translateX(18px)}
+.sw input:focus-visible+i{outline:2px solid #2f5f9f;outline-offset:2px}
+.linkBtn{font-size:12.5px!important;border:0!important;background:none!important;text-decoration:underline;color:#8a5a00!important;padding:0!important;text-transform:none;letter-spacing:0}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13.5px}
+.k{display:inline-block;min-width:22px;text-align:center;border:2px solid #111;border-radius:7px 3px 8px 3px;padding:0 6px;margin-right:6px;background:#fff;box-shadow:2px 2px 0 #111;font-size:12.5px}
+.legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:10px;padding-top:9px;border-top:1px dashed #cfc9b6;font-size:12px;color:#555}
+.legend span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--c)}
+#roomControls{display:flex;gap:8px;margin:6px 0 8px}
+#roomControls input{flex:1;min-width:0;font:inherit;font-size:14px;padding:7px 10px;border:2px solid #111;border-radius:10px;background:#fff}
+#roomPanel button,.panel>div button{font-size:14px;border:2px solid #111;border-radius:10px;padding:7px 12px;background:#f2d94e}
+#roomPanel button:hover{box-shadow:2px 2px 0 #111;transform:translateY(-1px)}
+#roomPanel button:disabled{opacity:.45;cursor:default;box-shadow:none;transform:none}
+#roomList{max-height:170px;overflow:auto;margin:4px 0;font-size:13px;color:#555}
+.roomRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;margin:5px 0;border:2px solid #111;border-radius:10px;background:#fffdf5}
+.roomRow b{display:block;font-weight:normal;color:#111;font-size:14px}.roomRow small{color:#777;font-size:12px}
+#myRoom{font-size:13px;color:#444;margin:6px 0 2px}
+#ownerControls{display:flex;gap:8px;margin-top:6px}
+#ownerControls button{flex:1}
+#ownerControls #leaveRoom{background:#fff}
+@media(max-width:600px){.card{padding:18px 16px;transform:none}#ov h1{font-size:36px}.keys{grid-template-columns:1fr}.rng input{width:96px}}
 </style>
 </head>
 <body>
 <div id="hud"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<h1>✎ Pen Parkour</h1>
-<div class="sub">an endless sketchbook run · online parkour · v1.14</div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.14</span></div>
 <div id="menuControls">
-<div style="margin:0 auto 12px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap">
-  <label for="playerName">Runner name</label>
-  <input id="playerName" maxlength="16" value="Runner" autocomplete="off" style="font:inherit;font-size:16px;width:145px;padding:6px 10px;border:2px solid #111;border-radius:8px;background:#fffdf5;color:#111">
+<div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
+<div id="netStatus">Connecting…</div>
+<div class="menuActions"><button id="runMode" class="primary">▶ Solo run</button><button id="pvpMode">⚑ Co-op rooms</button></div>
+<div class="subActions"><button id="settingsToggle">⚙ Settings</button><button id="controlsToggle">⌨ Controls</button></div>
+<div id="settingsPanel" class="panel" style="display:none"><h2><span>Settings</span><button id="resetSettings" class="linkBtn">Reset</button></h2><div id="settingsBody"></div></div>
+<div id="controlsPanel" class="panel" style="display:none"><div class="keys">
+<div><span class="k">WASD</span>Move</div><div><span class="k">Space</span>Jump</div>
+<div><span class="k">Shift</span>Sprint</div><div><span class="k">C</span>Slide</div>
+<div><span class="k">E</span>Zipline</div><div><span class="k">F</span>Push runner</div>
+<div><span class="k">W / S</span>Climb</div><div><span class="k">V</span>Camera</div>
 </div>
-<div id="netStatus" style="font-size:13px;color:#8a5a00;margin-bottom:8px">Connecting to multiplayer server…</div>
-<div class="menuActions"><button id="runMode">▶ START SOLO PARKOUR</button><button id="pvpMode" class="alt">🌐 CO-OP ROOMS</button><button id="settingsToggle" class="alt">⚙ SETTINGS</button></div><div id="settingsPanel" style="display:none;text-align:left;max-width:460px;margin:10px auto;padding:12px;border:2px dashed #333;border-radius:12px;background:#f7f4e9"><b>PERFORMANCE</b><p style="margin:7px 0;font-size:14px">Lower quality reduces rendering cost on slower devices.</p><label style="display:flex;gap:8px;align-items:center"><input id="lowGraphics" type="checkbox"> Performance mode (lower resolution, hide distant doodles)</label><div style="font-size:12px;color:#666;margin-top:6px">Changes apply immediately and are saved on this device.</div></div>
-<div class="menuHint">Choose a mode below. You will only enter a room after pressing its Join button. Room hosts start matches when everyone is ready.</div>
-<div id="roomPanel"><b>ONLINE MULTIPLAYER ROOMS</b><div id="roomControls"><input id="roomName" maxlength="24" placeholder="Room name" value="Parkour room"><select id="roomMode"><option value="parkour">Co-op Parkour</option></select><select id="mapChoice" style="display:none"><option value="sketch-yard">Sketch Yard</option><option value="neon-plaza">Neon Plaza</option><option value="rooftop-grid">Rooftop Grid</option></select><button id="createRoom">＋ Create room</button></div><div id="roomList">Connecting to room list…</div><div id="myRoom" style="font-size:13px;margin:5px 0"></div><div id="ownerControls"><button id="startRoom" style="display:none">▶ Start match</button><button id="leaveRoom" style="display:none">Leave room</button></div></div>
-<div class="grid">
-<div><b class="k">W A S D</b>move</div><div><b class="k">Space</b>jump / wall hop</div>
-<div><b class="k">Shift</b>sprint</div><div><b class="k">C</b>slide / crouch</div>
-<div><b class="k">Mouse</b>look / rotate camera</div><div><b class="k">Scroll / V</b>zoom / toggle view</div>
-
-<div><b class="k">E</b>grab zipline</div><div><b class="k">F</b>push nearby runner · 5s cooldown</div>
-<div><b class="k">F</b>push nearby runner · 5s cooldown</div>
-<div><b class="k">W</b>climb walls / ladders</div><div><b class="k">S</b>ladder down</div>
+<div class="legend"><span style="--c:#c0392b">Spikes, red bars hurt</span><span style="--c:#1a8f4d">Green pad launches</span><span style="--c:#2f5f9f">Blue moves</span><span style="--c:#7fae6a">Green tile crumbles</span><span style="--c:#e0b400">Yellow boosts</span><span style="--c:#6ab8d8">Ice slides</span></div></div>
+<div id="roomPanel" class="panel" style="display:none"><h2><span>Co-op rooms</span></h2><div id="roomControls"><input id="roomName" maxlength="24" placeholder="Room name" value="Parkour room"><select id="roomMode" style="display:none"><option value="parkour">Co-op Parkour</option></select><select id="mapChoice" style="display:none"><option value="sketch-yard">Sketch Yard</option><option value="neon-plaza">Neon Plaza</option><option value="rooftop-grid">Rooftop Grid</option></select><button id="createRoom">＋ Create</button></div><div id="roomList">Connecting…</div><div id="myRoom"></div><div id="ownerControls"><button id="startRoom" style="display:none">▶ Start</button><button id="leaveRoom" style="display:none">Leave</button></div></div>
 </div>
-<div class="tips">spikes hurt · green pads launch · blue platforms move · big falls hurt<br>green-tinted tiles crumble · red sweeper bars knock you off · yellow strips boost, ice slides</div>
-</div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
+<div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const GAME_VERSION='1.14';
@@ -750,7 +781,7 @@ function requestLandscapeOnMobile(){
   try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen){const p=document.documentElement.requestFullscreen();if(p&&typeof p.then==='function')p.then(lock).catch(()=>{});else lock();}else lock();}catch(e){}
 }
 function menuOpen(){if(document.pointerLockElement)document.exitPointerLock();ov.style.display="flex";playing=false;document.getElementById('menuControls').style.display='block';document.getElementById('matchReady').style.display='none';document.getElementById('matchTimer').style.display='none';matchStartedAt=0;}
-function startParkour(){requestLandscapeOnMobile();cameraDistanceTarget=0;if(currentRoom&&netReady)netSocket.send(JSON.stringify({type:"leave_room"}));document.getElementById("createRoom").disabled=false;document.getElementById("startRoom").style.display="none";document.getElementById("leaveRoom").style.display="none";clearArena();currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
+function startParkour(){requestLandscapeOnMobile();cameraDistanceTarget=S.thirdPerson?3.4:0;if(currentRoom&&netReady)netSocket.send(JSON.stringify({type:"leave_room"}));document.getElementById("createRoom").disabled=false;document.getElementById("startRoom").style.display="none";document.getElementById("leaveRoom").style.display="none";clearArena();currentRoom=null;roomOwner=false;document.getElementById("roomPanel").style.display="none";document.getElementById("createRoom").disabled=false;fillM.color.set(PAPER);scene.fog.color.set(PAPER);pvpWaiting=false;pvpMatch=null;gameMode="parkour";setW(0);P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;ov.style.display="none";renderer.domElement.requestPointerLock();}
 function clearArena(){for(const p of arenaPieces){scene.remove(p.g);plats=plats.filter(x=>x!==p);objs=objs.filter(o=>o.g!==p.g);}for(const g of arenaDecor){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.map)o.material.map.dispose();});objs=objs.filter(o=>o.g!==g);}zips=zips.filter(z=>!arenaZipRefs.includes(z));ladders=ladders.filter(l=>!arenaLadderRefs.includes(l));pads=pads.filter(d=>!arenaPadRefs.includes(d));movers=movers.filter(m=>!arenaMoverRefs.includes(m));arenaPieces=[];arenaDecor=[];arenaZipRefs=[];arenaLadderRefs=[];arenaPadRefs=[];arenaMoverRefs=[];}
 function arenaLine(points,color=INK){const g=new THREE.Group();g.add(lineG(points,color));reg(g,0);arenaDecor.push(g);return g;}
 function arenaSign(x,y,z,label,color=INK){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.clearRect(0,0,512,128);ctx.strokeStyle='#1d1d1f';ctx.lineWidth=7;ctx.strokeRect(8,8,496,112);ctx.font='bold 48px Segoe Print, Comic Sans MS, cursive';ctx.textAlign='center';ctx.fillStyle='#1d1d1f';ctx.fillText(label,256,82);const tex=new THREE.CanvasTexture(c),m=new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false});const q=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),m);q.position.set(x,y,z);q.rotation.y=0;scene.add(q);arenaDecor.push(q);}
@@ -793,20 +824,77 @@ function leavePvp(keepRoomBrowser=false){
  if(keepRoomBrowser&&netReady)netSocket.send(JSON.stringify({type:"get_rooms"}));
  setNetStatus("Left room · you can create or join another co-op room.","#1a8f4d");
 }
-function renderRooms(rooms=[]){const el=document.getElementById("roomList");if(!rooms.length){el.textContent="No open rooms yet. Create one to host a match.";return;}el.innerHTML="";for(const r of rooms){const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;margin:5px 0;border:1px solid #777;border-radius:8px;background:#fffdf5";const info=document.createElement("span");info.style.cssText="min-width:0;line-height:1.4";const maps={"sketch-yard":"Sketch Yard","neon-plaza":"Neon Plaza","rooftop-grid":"Rooftop Grid"};info.textContent=`${r.name} · Co-op Parkour · ${maps[r.map]||r.map} · ${r.players}/${r.max} · Host: ${r.ownerName}`;const join=document.createElement("button");join.textContent="JOIN";join.style.flex="0 0 auto";join.onclick=e=>{e.stopPropagation();if(netReady)netSocket.send(JSON.stringify({type:"join_room",roomId:r.id}));};row.append(info,join);el.appendChild(row);}}
-function updateRoomPanel(room,you){currentRoom=room;roomOwner=room.ownerId===you;const maps={"sketch-yard":"Sketch Yard","neon-plaza":"Neon Plaza","rooftop-grid":"Rooftop Grid"};document.getElementById("myRoom").textContent=`Room: ${room.name} · ${'Co-op Parkour'} · Map: ${maps[room.map]} · Players: ${room.players.length}/8 · ${roomOwner?"You are host":"Waiting for host"}`;document.getElementById("startRoom").style.display=roomOwner&&room.players.length>=2?"inline-block":"none";document.getElementById("leaveRoom").style.display="inline-block";document.getElementById("createRoom").disabled=true;}
+function renderRooms(rooms=[]){const el=document.getElementById("roomList");if(!rooms.length){el.textContent="No open rooms yet.";return;}el.innerHTML="";for(const r of rooms){const row=document.createElement("div");row.className="roomRow";const info=document.createElement("span");info.style.minWidth="0";const nm=document.createElement("b");nm.textContent=r.name;const sm=document.createElement("small");sm.textContent=`${r.players}/${r.max} · ${r.ownerName}`;info.append(nm,sm);const join=document.createElement("button");join.textContent="Join";join.style.flex="0 0 auto";join.onclick=e=>{e.stopPropagation();if(netReady)netSocket.send(JSON.stringify({type:"join_room",roomId:r.id}));};row.append(info,join);el.appendChild(row);}}
+function updateRoomPanel(room,you){currentRoom=room;roomOwner=room.ownerId===you;document.getElementById("myRoom").textContent=`${room.name} · ${room.players.length}/8 · ${roomOwner?(room.players.length<2?"You host · need 2+ players":"You host"):"Waiting for host"}`;document.getElementById("startRoom").style.display=roomOwner&&room.players.length>=2?"inline-block":"none";document.getElementById("leaveRoom").style.display="inline-block";document.getElementById("createRoom").disabled=true;}
 document.getElementById("createRoom").onclick=e=>{e.stopPropagation();if(netReady)netSocket.send(JSON.stringify({type:"create_room",name:document.getElementById("roomName").value,map:document.getElementById("mapChoice").value,mode:document.getElementById("roomMode").value}));};
 document.getElementById('roomMode').onchange=()=>document.getElementById('mapChoice').style.display=document.getElementById('roomMode').value==='parkour'?'none':'inline-block';
 document.getElementById("startRoom").onclick=e=>{e.stopPropagation();if(netReady)netSocket.send(JSON.stringify({type:"start_room"}));};
 document.getElementById("leaveRoom").onclick=e=>{e.stopPropagation();leavePvp(true);};
 runModeBtn.onclick=e=>{e.stopPropagation();startParkour();};pvpModeBtn.onclick=e=>{e.stopPropagation();queuePvp();};
-const settingsToggle=document.getElementById('settingsToggle'),settingsPanel=document.getElementById('settingsPanel'),lowGraphics=document.getElementById('lowGraphics');
 let performanceMode=false;
-function applyPerformanceMode(low){performanceMode=!!low;lowGraphics.checked=performanceMode;renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5));bg.visible=!performanceMode;renderer.setSize(innerWidth,innerHeight,false);}
-try{applyPerformanceMode(localStorage.getItem('penParkourLowGraphics')==='1');}catch(e){applyPerformanceMode(false);}
-settingsToggle.onclick=e=>{e.stopPropagation();settingsPanel.style.display=settingsPanel.style.display==='none'?'block':'none';};
-settingsPanel.addEventListener('click',e=>e.stopPropagation());
-lowGraphics.onchange=()=>{applyPerformanceMode(lowGraphics.checked);try{localStorage.setItem('penParkourLowGraphics',performanceMode?'1':'0');}catch(e){}};
+const SETTINGS_KEY='penParkourSettings';
+const SETTINGS_DEF=[
+ {sec:'Controls'},
+ {k:'sens',t:'range',l:'Mouse sensitivity',min:.3,max:2.5,step:.05,d:1,fmt:v=>v.toFixed(2)+'×'},
+ {k:'invertY',t:'toggle',l:'Invert Y axis',d:false},
+ {k:'thirdPerson',t:'toggle',l:'Start in third person',d:false},
+ {sec:'Camera'},
+ {k:'fov',t:'range',l:'Field of view',min:60,max:110,step:1,d:75,fmt:v=>v+'°'},
+ {k:'bob',t:'toggle',l:'Head bob',d:true},
+ {k:'shake',t:'range',l:'Screen shake',min:0,max:1.5,step:.1,d:1,fmt:v=>Math.round(v*100)+'%'},
+ {k:'flash',t:'toggle',l:'Damage flash',d:true},
+ {sec:'Graphics'},
+ {k:'perf',t:'toggle',l:'Performance mode',d:false},
+ {k:'doodles',t:'toggle',l:'Sketch background',d:true},
+ {k:'draw',t:'range',l:'Draw distance',min:40,max:120,step:5,d:70,fmt:v=>v+' m'},
+ {sec:'Interface'},
+ {k:'hud',t:'toggle',l:'Show HUD',d:true}
+];
+const S={};for(const d of SETTINGS_DEF)if(d.k)S[d.k]=d.d;
+function applySettings(){
+  performanceMode=!!S.perf;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5));
+  renderer.setSize(innerWidth,innerHeight,false);
+  bg.visible=!performanceMode&&!!S.doodles;
+  scene.fog.far=S.draw;
+  document.getElementById('hud').style.display=S.hud?'':'none';
+}
+function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(S));}catch(e){}}
+try{
+  const raw=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');
+  if(raw&&typeof raw==='object'){for(const d of SETTINGS_DEF){if(!d.k||typeof raw[d.k]!==typeof d.d)continue;
+    S[d.k]=d.t==='range'?(Number.isFinite(raw[d.k])?Math.max(d.min,Math.min(d.max,raw[d.k])):d.d):raw[d.k];}}
+  else if(localStorage.getItem('penParkourLowGraphics')==='1')S.perf=true;
+}catch(e){}
+const settingsToggle=document.getElementById('settingsToggle'),settingsPanel=document.getElementById('settingsPanel'),
+  controlsToggle=document.getElementById('controlsToggle'),controlsPanel=document.getElementById('controlsPanel'),settingsBody=document.getElementById('settingsBody'),settingCtl={};
+function syncSettingsUI(){for(const k in settingCtl){const{input,d,out}=settingCtl[k];if(d.t==='toggle')input.checked=!!S[k];else{input.value=S[k];out.textContent=d.fmt(S[k]);}}}
+function buildSettingsUI(){
+  for(const d of SETTINGS_DEF){
+    if(d.sec){const h=document.createElement('div');h.className='sec';h.textContent=d.sec;settingsBody.appendChild(h);continue;}
+    const row=document.createElement('label'),name=document.createElement('span'),input=document.createElement('input');
+    row.className='srow';name.textContent=d.l;row.appendChild(name);let out=null;
+    if(d.t==='toggle'){
+      const w=document.createElement('span');w.className='sw';input.type='checkbox';w.append(input,document.createElement('i'));row.appendChild(w);
+      input.onchange=()=>{S[d.k]=input.checked;applySettings();saveSettings();};
+    }else{
+      const box=document.createElement('span');box.className='rng';out=document.createElement('output');
+      input.type='range';input.min=d.min;input.max=d.max;input.step=d.step;box.append(input,out);row.appendChild(box);
+      input.oninput=()=>{S[d.k]=Number(input.value);out.textContent=d.fmt(S[d.k]);applySettings();};input.onchange=saveSettings;
+    }
+    settingCtl[d.k]={input,d,out};settingsBody.appendChild(row);
+  }
+  syncSettingsUI();
+}
+function togglePanel(panel,btn,otherPanel,otherBtn){
+  const open=panel.style.display==='none';panel.style.display=open?'block':'none';btn.classList.toggle('on',open);
+  if(open){otherPanel.style.display='none';otherBtn.classList.remove('on');panel.scrollIntoView({block:'nearest',behavior:'smooth'});}
+}
+buildSettingsUI();applySettings();
+settingsToggle.onclick=e=>{e.stopPropagation();togglePanel(settingsPanel,settingsToggle,controlsPanel,controlsToggle);};
+controlsToggle.onclick=e=>{e.stopPropagation();togglePanel(controlsPanel,controlsToggle,settingsPanel,settingsToggle);};
+document.getElementById('resetSettings').onclick=e=>{e.stopPropagation();for(const d of SETTINGS_DEF)if(d.k)S[d.k]=d.d;applySettings();saveSettings();syncSettingsUI();};
+settingsPanel.addEventListener('click',e=>e.stopPropagation());controlsPanel.addEventListener('click',e=>e.stopPropagation());
 
 // ---- online multiplayer: remote runners are visual replicas, local physics stays responsive ----
 const remotePlayers=new Map();
@@ -814,6 +902,8 @@ let netSocket=null,netId=null,netReady=false,netClock=0;
 const netStatus=document.getElementById('netStatus');
 const nameInput=document.getElementById('playerName');
 nameInput.addEventListener('click',e=>e.stopPropagation());
+try{const savedName=localStorage.getItem('penParkourName');if(savedName)nameInput.value=savedName.slice(0,16);}catch(e){}
+nameInput.addEventListener('change',()=>{const n=(nameInput.value||'Runner').trim().slice(0,16)||'Runner';nameInput.value=n;try{localStorage.setItem('penParkourName',n);}catch(e){}if(netReady&&netSocket&&netSocket.readyState===1)netSocket.send(JSON.stringify({type:'join',name:n}));});
 function setNetStatus(t,color='#8a5a00'){if(netStatus){netStatus.textContent=t;netStatus.style.color=color;}}
 function makeRemoteRunner(name){
   const g=createRunnerRig();
@@ -963,11 +1053,11 @@ const R=.3;let H=1.7,cp={x:0,y:0,z:0},dist=0,flash=0,atk=0,atkHit=false,ePress=f
 function respawn(){P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;P.yaw=0;P.slide=false;H=1.7;P.eye=1.6;P.roll=0;P.dip=0;P.zip=null;P.climb=false;}
 respawn();
 const keys={};let playing=false,cPress=false,jPress=false;
-addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
+addEventListener("keydown",e=>{if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
 addEventListener("keyup",e=>keys[e.code]=false);
 addEventListener("mousemove",e=>{
   if(document.pointerLockElement!==renderer.domElement)return;
-  P.yaw-=e.movementX*.0022;P.pitch=Math.max(-1.30,Math.min(1.30,P.pitch-e.movementY*.0022));
+  const sm=.0022*S.sens;P.yaw-=e.movementX*sm;P.pitch=Math.max(-1.30,Math.min(1.30,P.pitch-e.movementY*sm*(S.invertY?-1:1)));
   hd.vx+=e.movementX*.012;hd.vy+=e.movementY*.008;msx=msx*.7+e.movementX*.3;msy=msy*.7+e.movementY*.3;
 });
 const ov=document.getElementById("ov"),hud=document.getElementById("hud"),fl=document.getElementById("flash");
@@ -1063,7 +1153,7 @@ function loop(now){
   P.dip*=Math.exp(-dt*6);flash=Math.max(0,flash-dt*1.5);
   const hv=P.ground&&!P.slide?Math.min(1,Math.hypot(P.vx,P.vz)/6):0;
   const q=shk*shk;shk=Math.max(0,shk-dt*2);
-  const headY=P.y+P.eye-P.dip+Math.sin(ph*2)*.045*hv+(P.lad&&P.vy?Math.sin(ph2)*.025:0);
+  const headY=P.y+P.eye-P.dip+Math.sin(ph*2)*.045*hv*(S.bob?1:0)+(P.lad&&P.vy?Math.sin(ph2)*.025:0);
   const cameraBlend=1-Math.exp(-dt*28);
   cameraDistanceCurrent+=(cameraDistanceTarget-cameraDistanceCurrent)*(1-Math.exp(-dt*7.5));
   if(cameraDistanceCurrent<.04)cameraDistanceCurrent=0;
@@ -1083,14 +1173,15 @@ function loop(now){
     camera.position.copy(cameraDesiredPosition);
     camera.quaternion.slerp(cameraDesiredQuaternion,cameraBlend);
   }
+  if(S.shake>0&&q>.001){const a=q*.22*S.shake;camera.position.x+=(Math.random()-.5)*a;camera.position.y+=(Math.random()-.5)*a;camera.position.z+=(Math.random()-.5)*a;}
   // Original camera-facing sketch hands; matching articulated hands stay attached to the world avatar.
   hands.visible=cameraDistanceCurrent<.6;
-  const tf=75-ads*8; // Stable FOV: movement must not create an unwanted zoom effect.
+  const tf=S.fov-ads*8; // Stable FOV: movement must not create an unwanted zoom effect.
   camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix();
   bg.position.copy(camera.position);bg.rotation.y+=dt*.004;
   const bf=Math.floor(now/170)%3;if(bf!==bgF){bgF=bf;bg.children.forEach(g=>g.children.forEach((q,i)=>q.visible=i===bf));}
   const mv=Math.hypot(P.vx,P.vz);animate(dt,mv);bodyUpd(mv,dt);
-  fl.style.opacity=flash;popA=Math.max(0,popA-dt*1.5);pop.style.opacity=popA;hitT=Math.max(0,hitT-dt);cr.style.borderColor=hitT>0?'#c0392b':'';cr.style.transform=hitT>0?'scale(1.8)':'';
+  fl.style.opacity=S.flash?flash:0;popA=Math.max(0,popA-dt*1.5);pop.style.opacity=popA;hitT=Math.max(0,hitT-dt);cr.style.borderColor=hitT>0?'#c0392b':'';cr.style.transform=hitT>0?'scale(1.8)':'';
   if(matchStartedAt>0)document.getElementById('matchTimer').textContent=fmtTime(Date.now()+serverClockOffset-matchStartedAt);
   const levelIndex=Math.min(LEVEL_COUNT-1,Math.floor(seg/6));hud.textContent='PARKOUR v'+GAME_VERSION+' · '+dist+' m · LEVEL '+(levelIndex+1)+' / '+LEVEL_COUNT+' · STAMINA '+Math.ceil(stam*10)/10+' · CAM '+(cameraDistanceTarget<.1?'1P':Math.round(cameraDistanceTarget*10)/10+'m')+' · F PUSH '+(pushCooldown>0?pushCooldown.toFixed(1)+'s':'READY');
   renderer.render(scene,camera);
