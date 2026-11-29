@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.21">
+<meta name="game-version" content="1.22">
 <title>Pen Parkour v1.17</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -89,13 +89,14 @@ canvas{display:block;touch-action:none}
 #adminCard button{border:2px solid #171717;border-radius:10px;padding:9px 13px;background:#f2d94e;font-weight:bold;cursor:pointer;box-shadow:2px 2px 0 #171717}
 #adminCard button:active{transform:translate(2px,2px);box-shadow:none}#adminActions{display:flex;gap:9px}#adminActions button{flex:1}
 #adminStatus{min-height:18px;font:12px Arial,sans-serif;color:#b3261e;margin:0 0 8px}#adminClose{background:#fff!important}
+#adminOpenBtn{position:fixed;right:14px;bottom:14px;z-index:29;padding:9px 12px;border:2px solid #171717;border-radius:10px;background:#f2d94e;color:#171717;font-weight:800;box-shadow:3px 3px 0 #171717;cursor:pointer}#adminOpenBtn:hover{filter:brightness(1.06)}
 
 </style>
 </head>
 <body>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.21</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.25</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -114,15 +115,16 @@ canvas{display:block;touch-action:none}
 </div>
 <div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 
+<button id="adminOpenBtn" type="button" title="Open admin console">ADMIN · `</button>
 <div id="adminOverlay" aria-hidden="true"><div id="adminCard">
-  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.21</small></h2>
+  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.25</small></h2>
   <p id="adminHint">ADMIN ACCESS · Enter the server password.</p>
-  <div id="adminAuthPane"><input id="adminPassword" type="password" placeholder="Admin password" autocomplete="off"><div id="adminAuthActions"><button id="adminLogin">Unlock</button> <button id="adminClose">Close</button></div></div>
-  <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><p style="margin-top:12px">Flight: WASD to move · Space up · Ctrl down.</p></div>
+  <div id="adminAuthPane"><input id="adminPassword" type="password" placeholder="Admin password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" maxlength="64"><div id="adminAuthActions"><button id="adminLogin">Unlock</button> <button id="adminClose">Close</button></div></div>
+  <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><div id="adminFlyControls" style="margin-top:12px;padding:10px;border:2px dashed #171717;border-radius:10px;background:#fff8d8"><label for="adminFlySpeed" style="display:block;font: bold 13px Arial,sans-serif">Fly speed: <output id="adminFlySpeedValue">16</output></label><input id="adminFlySpeed" type="range" min="2" max="60" step="1" value="16" style="width:100%;margin:8px 0"><small style="font:12px Arial,sans-serif">WASD move · Space rise · Ctrl descend · Speed applies instantly while flying.</small></div></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.21';
+const GAME_VERSION='1.25';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -859,8 +861,9 @@ function danceUpd(dt){
   body.rotation.y+=Math.PI*danceW;dancePose(danceT,dpL);applyPose(bodyRig,dpL,Math.min(1,danceW*1.4));
   bodyRig.torso.position.x+=dpL.pel.x*.82*danceW;bodyRig.torso.position.y+=dpL.pel.y*.82*danceW;bodyRig.torso.position.z+=dpL.pel.z*.82*danceW;
 }
+function isTypingTarget(e){const t=e?.target;return !!(t&&(t.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)||t.closest?.('[contenteditable="true"]')));}
 addEventListener('keydown',e=>{
-  if(e.repeat||(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)))return;
+  if(e.repeat||isTypingTarget(e))return;
   if(e.code==='KeyG'&&playing&&!dying&&P.ground&&!P.zip&&!P.climb&&!P.lad)setDance(!danceOn);
   else if(e.code==='KeyQ'&&playing)xdPress=true;
 });
@@ -1464,7 +1467,7 @@ function connectMultiplayer(){
     }else if(m.type==='player_join'){upsertRemote(m.player);setNetStatus('Online · '+(remotePlayers.size+1)+' runner(s)','#1a8f4d');}
     else if(m.type==='admin_auth_result'){if(m.ok){adminUnlocked=true;adminAuthPane.style.display='none';adminCommandPane.style.display='block';document.getElementById('adminHint').textContent='ADMIN ACCESS GRANTED';adminStatus.style.color='#18733b';adminStatus.textContent='Unlocked. Commands are server-validated.';}else{adminUnlocked=false;adminStatus.style.color='#b3261e';adminStatus.textContent=m.message||'Incorrect password.';document.getElementById('adminPassword').value='';}}
     else if(m.type==='admin_result'){adminStatus.style.color=m.ok?'#18733b':'#b3261e';adminStatus.textContent=m.message|| (m.ok?'Command complete.':'Command failed.');}
-    else if(m.type==='admin_fly'){adminFly=!!m.enabled;adminStatus.style.color='#18733b';adminStatus.textContent=adminFly?'Flight enabled · Space up / Ctrl down.':'Flight disabled.';pop.textContent=adminFly?'FLIGHT ON':'FLIGHT OFF';popA=.8;}
+    else if(m.type==='admin_fly'){adminFly=!!m.enabled;adminStatus.style.color='#18733b';adminStatus.textContent=adminFly?`Flight enabled · speed ${adminFlySpeed} · Space up / Ctrl down.`:'Flight disabled.';pop.textContent=adminFly?'FLIGHT ON':'FLIGHT OFF';popA=.8;}
     else if(m.type==='admin_kill'){if(typeof killPlayer==='function')killPlayer('ADMIN ELIMINATED','hurt');}
     else if(m.type==='admin_kicked'){adminFly=false;adminUnlocked=false;setNetStatus(m.message||'Removed by administrator.','#c0392b');if(netSocket&&netSocket.readyState===WebSocket.OPEN)netSocket.close();menuOpen();}
     else if(m.type==='player_state'){upsertRemote(m.player);}
@@ -1582,9 +1585,19 @@ function respawn(){P.x=cp.x;P.y=cp.y;P.z=cp.z;P.vx=P.vy=P.vz=0;P.yaw=0;P.slide=f
 respawn();
 const keys={};let playing=false,cPress=false,jPress=false;
 // Admin authentication is checked by the game server; the password is never stored in browser code.
-let adminUnlocked=false,adminFly=false,adminHoldTimer=null;
+let adminUnlocked=false,adminFly=false,adminFlySpeed=16,adminHoldTimer=null;
 const adminOverlay=document.getElementById('adminOverlay'),adminAuthPane=document.getElementById('adminAuthPane'),adminCommandPane=document.getElementById('adminCommandPane'),adminStatus=document.getElementById('adminStatus');
-function openAdmin(){if(!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN){adminOverlay.style.display='flex';adminAuthPane.style.display='block';adminCommandPane.style.display='none';adminStatus.textContent='Connect to the game server first.';document.getElementById('adminHint').textContent='ADMIN ACCESS · Server connection required.';return;}adminOverlay.style.display='flex';adminOverlay.setAttribute('aria-hidden','false');adminAuthPane.style.display=adminUnlocked?'none':'block';adminCommandPane.style.display=adminUnlocked?'block':'none';adminStatus.textContent='';document.getElementById('adminHint').textContent=adminUnlocked?'ADMIN ACCESS GRANTED':'ADMIN ACCESS · Enter the server password.';if(!adminUnlocked)document.getElementById('adminPassword').focus();}
+function openAdmin(){
+  // Release pointer lock before opening the form so keyboard input goes to the fields.
+  if(document.pointerLockElement)document.exitPointerLock();
+  adminOverlay.style.display='flex';adminOverlay.setAttribute('aria-hidden','false');
+  adminAuthPane.style.display=adminUnlocked?'none':'block';adminCommandPane.style.display=adminUnlocked?'block':'none';
+  adminStatus.textContent='';
+  const connected=!!(netReady&&netSocket&&netSocket.readyState===WebSocket.OPEN);
+  document.getElementById('adminHint').textContent=connected?(adminUnlocked?'ADMIN ACCESS GRANTED':'ADMIN ACCESS · Enter the server password.'):'ADMIN ACCESS · Server connection required.';
+  if(!connected)adminStatus.textContent='Connect to the game server first.';
+  if(!adminUnlocked&&connected){const field=document.getElementById('adminPassword');field.value='';requestAnimationFrame(()=>{field.focus();field.select();});}
+}
 function closeAdmin(){adminOverlay.style.display='none';adminOverlay.setAttribute('aria-hidden','true');}
 function adminSend(type,data={}){if(netReady&&netSocket?.readyState===WebSocket.OPEN)netSocket.send(JSON.stringify({type,...data}));else adminStatus.textContent='Not connected to server.';}
 document.getElementById('adminLogin').onclick=()=>{const password=document.getElementById('adminPassword').value;adminSend('admin_auth',{password});};
@@ -1593,10 +1606,17 @@ document.getElementById('adminCommand').onchange=e=>{document.getElementById('ad
 document.getElementById('adminCommandText').addEventListener('input',e=>{const parts=e.target.value.trim().split(/\s+/),cmd=parts[0]||'',target=parts.slice(1).join(' ');if(['/kick','/kill','/fly'].includes(cmd))document.getElementById('adminCommand').value=cmd;document.getElementById('adminTarget').style.display=cmd==='/kick'?'block':'none';if(cmd==='/kick'&&target)document.getElementById('adminTarget').value=target;});
 document.getElementById('adminRun').onclick=()=>{const raw=document.getElementById('adminCommandText').value.trim(),parts=raw.split(/\s+/),command=raw.startsWith('/')?parts[0]:document.getElementById('adminCommand').value;let target=parts.slice(1).join(' ')||document.getElementById('adminTarget').value.trim();if(!['/kick','/kill','/fly'].includes(command)){adminStatus.textContent='Unknown command. Use /kick, /kill or /fly.';return;}if(command==='/kick'&&!target){adminStatus.textContent='Enter the exact player name.';return;}adminSend('admin_cmd',{command,target});};
 document.getElementById('adminPassword').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('adminLogin').click();});
+const adminFlySpeedInput=document.getElementById('adminFlySpeed'),adminFlySpeedValue=document.getElementById('adminFlySpeedValue');
+adminFlySpeedInput.addEventListener('input',()=>{adminFlySpeed=Math.max(2,Math.min(60,Number(adminFlySpeedInput.value)||16));adminFlySpeedValue.textContent=String(adminFlySpeed);});
+// Keyboard handlers independently ignore editable fields; do not stop propagation here,
+// because that would also block input-specific handlers such as Enter-to-submit.
 document.getElementById('adminOverlay').addEventListener('click',e=>{if(e.target===adminOverlay)closeAdmin();});
 
-addEventListener("keydown",e=>{if(e.code==="Backquote"){e.preventDefault();if(!e.repeat&&!adminHoldTimer)adminHoldTimer=setTimeout(()=>{adminHoldTimer=null;openAdmin();},450);return;}if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
-addEventListener("keyup",e=>{if(e.code==="Backquote"){if(adminHoldTimer){clearTimeout(adminHoldTimer);adminHoldTimer=null;}return;}keys[e.code]=false;});
+// Admin shortcut: open on a single press (Backquote is often Shift+` on non-US layouts).
+function isAdminShortcut(e){return e.code==="Backquote"||e.key==="`"||e.key==="~"||e.keyCode===192;}
+addEventListener("keydown",e=>{if(isTypingTarget(e))return;if(isAdminShortcut(e)){e.preventDefault();if(!e.repeat)openAdmin();return;}keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
+addEventListener("keyup",e=>{if(isAdminShortcut(e)||isTypingTarget(e))return;keys[e.code]=false;});
+document.getElementById('adminOpenBtn').addEventListener('click',openAdmin);
 addEventListener("mousemove",e=>{
   if(document.pointerLockElement!==renderer.domElement)return;
   const sm=.0022*S.sens;P.yaw-=e.movementX*sm;P.pitch=Math.max(-1.30,Math.min(1.30,P.pitch-e.movementY*sm*(S.invertY?-1:1)));
@@ -1612,6 +1632,7 @@ addEventListener('mousedown',e=>{if(playing&&e.button===2&&gameMode!=="pvp")aimO
   hd.x=dx*.8;hd.y=dy*1.1;hd.vx=-dx*20;hd.vy=-dy*24;swingFx(dx,dy);P.vx-=Math.sin(P.yaw)*3.5;P.vz-=Math.cos(P.yaw)*3.5;}});
 document.addEventListener("pointerlockchange",()=>{
   const locked=document.pointerLockElement===renderer.domElement;
+  if(!locked&&adminOverlay.style.display==='flex'&&!adminUnlocked){const field=document.getElementById('adminPassword');requestAnimationFrame(()=>field.focus());}
   const inOnlineMatch=matchStartedAt>0&&!!currentRoom;
   // Escape only releases the mouse. It must not pause or terminate the shared server match.
   playing=locked||inOnlineMatch;
@@ -1645,7 +1666,7 @@ function step(dt){
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),wantC=!!keys.KeyC;
   if(cPress){cPress=false;const m=Math.hypot(P.vx,P.vz);if(wantC&&P.ground&&!P.slide&&m>7.5){P.slide=true;P.sx=P.vx/m;P.sz=P.vz/m;P.ss=Math.max(m,11.5);}}
   if(wantC){H=1.0;}else if(H<1.7){H=1.7;if(plats.some(hit))H=1.0;}
-  const sp=P.slide?0:(H<1.7?3:(keys.ShiftLeft||keys.ShiftRight?8.5:6));
+  const sp=adminFly?adminFlySpeed:(P.slide?0:(H<1.7?3:(keys.ShiftLeft||keys.ShiftRight?8.5:6)));
   const sin=Math.sin(P.yaw),cos=Math.cos(P.yaw);gunStep(dt);
   if(atk>0){atk-=dt;if(Math.hypot(hd.vx,hd.vy)>6){const fx=-sin,fz=-cos;
     for(const e of foes){if(e.dead)continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
@@ -1664,7 +1685,7 @@ function step(dt){
   }
   const wasC=P.climb;let lad=null;for(const L of ladders)if(P.x>L.x0&&P.x<L.x1&&P.z>L.z0&&P.z<L.z1&&P.y>L.y0-.3&&P.y<L.y1-.2)lad=L;
   P.lad=!!lad&&(keys.KeyW||keys.KeyS||P.lad);P.climb=!P.lad&&P.cw>0&&P.wt>0&&keys.KeyW&&stam>0&&H>1.5;
-  if(adminFly){P.climb=false;P.lad=false;P.zip=null;P.ground=false;P.vy=(keys.Space?8:keys.ControlLeft||keys.ControlRight?-8:0);}
+  if(adminFly){P.climb=false;P.lad=false;P.zip=null;P.ground=false;P.vy=(keys.Space?adminFlySpeed:keys.ControlLeft||keys.ControlRight?-adminFlySpeed:0);}
   else if(P.climb){stam-=dt;P.vy=3;P.vx=-P.wnx*1.5;P.vz=-P.wnz*1.5;}
   else if(P.lad){P.vy=keys.KeyW?3.6:keys.KeyS?-3.6:0;P.vx=P.vz=0;if(P.y>lad.y1-.45){P.lad=false;P.vy=5;P.vz=-3.5;}if(jp){P.lad=false;P.vy=6;P.vz=4;}}
   else P.vy=Math.max(-45,P.vy-22*dt);
@@ -1744,7 +1765,11 @@ foe=()=>{};updFoes=()=>{};updArrows=()=>{};dmgFoe=()=>{};gunStep=()=>{};gunAnim=
 if(swordG)swordG.visible=false;if(gunG)gunG.visible=false;
 const combatCss=document.createElement('style');combatCss.textContent='#cross,#slash{display:none!important}';document.head.appendChild(combatCss);
 addEventListener('mousedown',e=>{if(playing&&(e.button===0||e.button===2)){e.stopImmediatePropagation();e.preventDefault();}},true);
-addEventListener('keydown',e=>{if(['Digit1','Digit2','KeyR'].includes(e.code)){e.stopImmediatePropagation();e.preventDefault();}},true);
+addEventListener('keydown',e=>{if(isTypingTarget(e))return;/* No global key suppression: gameplay bindings must not interfere with text entry. */},true);
+addEventListener('keyup',e=>{if(isTypingTarget(e))return;},true);
+addEventListener('focusin',e=>{if(isTypingTarget(e)){for(const k of Object.keys(keys))keys[k]=false;cPress=false;jPress=false;ePress=false;}});
+addEventListener('blur',()=>{for(const k of Object.keys(keys))keys[k]=false;cPress=false;jPress=false;ePress=false;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const k of Object.keys(keys))keys[k]=false;cPress=false;jPress=false;ePress=false;}});
 initCourse();cp.p=plats[0];
 requestAnimationFrame(loop);
 function resizeGameViewport(){
