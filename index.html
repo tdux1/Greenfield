@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.13">
-<title>Pen Parkour v1.13</title>
+<meta name="game-version" content="1.14">
+<title>Pen Parkour v1.14</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -42,7 +42,7 @@ canvas{display:block;touch-action:none}
 <div id="hud"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
 <h1>✎ Pen Parkour</h1>
-<div class="sub">an endless sketchbook run · online parkour · v1.13</div>
+<div class="sub">an endless sketchbook run · online parkour · v1.14</div>
 <div id="menuControls">
 <div style="margin:0 auto 12px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap">
   <label for="playerName">Runner name</label>
@@ -61,11 +61,11 @@ canvas{display:block;touch-action:none}
 <div><b class="k">F</b>push nearby runner · 5s cooldown</div>
 <div><b class="k">W</b>climb walls / ladders</div><div><b class="k">S</b>ladder down</div>
 </div>
-<div class="tips">spikes hurt · green pads launch · blue platforms move · big falls hurt</div>
+<div class="tips">spikes hurt · green pads launch · blue platforms move · big falls hurt<br>green-tinted tiles crumble · red sweeper bars knock you off · yellow strips boost, ice slides</div>
 </div><div id="matchReady"><b id="matchReadyTitle">MATCH READY</b><p id="matchReadyText">The room is ready. Press below when you want to enter.</p><button id="enterMatch">▶ ENTER MATCH</button><small>Press M to leave your session. Other players keep playing.</small></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.13';
+const GAME_VERSION='1.14';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -326,6 +326,88 @@ function arena(c){const e=c.z-c.d/2,x=c.x,z=e-9,n={x,z,d:18};box(x,c.y,z,6,1,18)
 function zig(c){let e=c.z-c.d/2,x=c.x,y=c.y;
   for(let i=0;i<6;i++){const s=1.5,gp=2.8+rnd()*.6,z=e-gp-s/2;x=Math.max(-14,Math.min(14,x+(i%2?-1:1)*(2.5+rnd())));y+=.4;box(x,y,z,s,1,s);e=z-s/2;}
   return cpPlat(x,y,e-5.6,6);}
+
+// ---- v1.14: fading platforms, sweeper bars, boost / ice strips ----
+let fades=[],sweepers=[];
+const fillCache={};
+const fillMat=c=>fillCache[c]||(fillCache[c]=new THREE.MeshBasicMaterial({color:c,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
+// Tinted platform. own=true gives the platform private materials so its colour can change at runtime.
+function boxT(x,top,z,w,h,d,lineC,fillC,own){
+  const g=new THREE.Group(),geo=new THREE.BoxGeometry(w,h,d);
+  const fm=own?new THREE.MeshBasicMaterial({color:fillC,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}):fillMat(fillC);
+  const lm=own?new THREE.LineBasicMaterial({color:lineC}):mat(lineC);
+  g.position.set(x,top-h/2,z);g.add(new THREE.Mesh(geo,fm));
+  const e=new THREE.EdgesGeometry(geo);
+  for(let i=0;i<2;i++){const q=e.clone(),a=q.attributes.position.array;for(let k=0;k<a.length;k++)a[k]+=(rnd()-.5)*(i?.09:.04);g.add(new THREE.LineSegments(q,lm));}
+  reg(g,z);
+  const p={x0:x-w/2,x1:x+w/2,y0:top-h,y1:top,z0:z-d/2,z1:z+d/2,g,fm,lm};plats.push(p);return p;
+}
+const FADE_FILL=new THREE.Color(0xe6f0dc),FADE_FILL_W=new THREE.Color(0xff9a4d),FADE_LINE=new THREE.Color(0x3a7d5c),FADE_LINE_W=new THREE.Color(0xc0392b);
+function fadeSeg(c){
+  let e=c.z-c.d/2,x=c.x,y=c.y;
+  for(let i=0;i<7;i++){
+    const s=2.7,gp=1.6+rnd()*.5,z=e-gp-s/2;
+    x=Math.max(-11,Math.min(11,x+(rnd()-.5)*4));y+=Math.max(-.2,Math.min(.2,(rnd()-.5)*.4));
+    const p=boxT(x,y,z,s,1,s,0x3a7d5c,0xe6f0dc,true);
+    p.fade={s:0,t:0,dur:1+rnd()*.5,bx:p.g.position.x,by:p.g.position.y,bz:p.g.position.z};fades.push(p);
+    e=z-s/2;
+  }
+  return cpPlat(x,y,e-4.2,6);
+}
+function updFades(dt){
+  fades=fades.filter(p=>p.g.parent);
+  for(const p of fades){
+    const f=p.fade;
+    if(f.s===0){
+      if(P.ground&&Math.abs(P.y-p.y1)<.06&&P.x+R>p.x0&&P.x-R<p.x1&&P.z+R>p.z0&&P.z-R<p.z1){f.s=1;f.t=0;}
+    }else if(f.s===1){
+      f.t+=dt;const k=Math.min(1,f.t/f.dur),sh=.02+.09*k;
+      p.fm.color.copy(FADE_FILL).lerp(FADE_FILL_W,k);p.lm.color.copy(FADE_LINE).lerp(FADE_LINE_W,k);
+      p.g.position.set(f.bx+Math.sin(f.t*70)*sh,f.by+Math.sin(f.t*53)*sh*.5,f.bz+Math.cos(f.t*61)*sh);
+      if(f.t>=f.dur){f.s=2;f.t=0;p.g.visible=false;plats=plats.filter(q=>q!==p);}
+    }else{
+      f.t+=dt;
+      if(f.t>=3&&!hit(p)){f.s=0;f.t=0;plats.push(p);p.g.visible=true;p.g.position.set(f.bx,f.by,f.bz);p.fm.color.copy(FADE_FILL);p.lm.color.copy(FADE_LINE);}
+    }
+  }
+}
+function sweeperSeg(c){
+  const e=c.z-c.d/2,x=c.x,y=c.y,S=13,cz=e-1.6-S/2,L=6.4;
+  box(x,y,cz,S,1,S,0x2f5f9f);
+  const root=new THREE.Group();root.position.set(x,y,cz);
+  const arm=new THREE.Group();arm.position.y=.5;
+  const ag=new THREE.BoxGeometry(L*2,.6,.45);arm.add(new THREE.Mesh(ag,fillMat(0xffd5cc)));sketch(ag,arm,RED,2);
+  const hg=new THREE.CylinderGeometry(.55,.55,1.1,10),hub=new THREE.Group();hub.position.y=.55;hub.add(new THREE.Mesh(hg,fillM));sketch(hg,hub,INK,1);
+  const ring=[];for(let i=0;i<28;i++){const a=i/28*TAU,b=(i+1)/28*TAU;if(i%2===0)ring.push([Math.cos(a)*L,.03,Math.sin(a)*L],[Math.cos(b)*L,.03,Math.sin(b)*L]);}
+  root.add(arm,hub,lineG(ring,RED));reg(root,cz);
+  sweepers.push({g:root,arm,x,y,z:cz,len:L,hw:.225,w:(rnd()<.5?-1:1)*(1.35+rnd()*.35),th0:rnd()*TAU});
+  return cpPlat(x,y,cz-S/2-4.2,6);
+}
+function updSweepers(dt){
+  sweepers=sweepers.filter(s=>s.g.parent);
+  P.swCd=(P.swCd||0)-dt;
+  for(const s of sweepers){
+    const th=s.th0+s.w*gt;s.arm.rotation.y=-th;
+    if(P.swCd>0)continue;
+    const dx=Math.cos(th),dz=Math.sin(th),rx=P.x-s.x,rz=P.z-s.z,along=rx*dx+rz*dz,perp=rx*dz-rz*dx;
+    if(Math.abs(along)<s.len+R&&Math.abs(perp)<s.hw+R&&P.y<s.y+.8&&P.y+H>s.y+.2){
+      const sg=(s.w<0?-1:1)*(along<0?-1:1);
+      P.vx=-dz*sg*16;P.vz=dx*sg*16;P.vy=Math.max(P.vy,6.5);P.ground=false;P.slide=false;P.swCd=.8;
+      shk=Math.min(1,shk+.5);flash=Math.max(flash,.2);pop.textContent='SWEPT!';popA=1;
+    }
+  }
+}
+function boostSeg(c){
+  const e=c.z-c.d/2,x=c.x,y=c.y,zA=e-1.5-10;
+  const A=boxT(x,y,zA,5,1,20,0xc99a00,0xfff3a6);A.surf='boost';
+  const cg=[];for(let i=0;i<8;i++){const zz=e-3.2-i*2.4;for(const o of[0,.7])cg.push([x-1.3,y+.03,zz+o],[x,y+.03,zz-1+o],[x,y+.03,zz-1+o],[x+1.3,y+.03,zz+o]);}
+  const g=new THREE.Group();g.add(lineG(cg,0xc99a00));reg(g,zA);
+  const zi=e-1.5-20-4.2-4;
+  const I=boxT(x,y,zi,3.6,1,8,0x3b9bc4,0xe3f6ff);I.surf='ice';
+  const sh=[];for(let i=0;i<4;i++){const zz=zi+3-i*2;sh.push([x-1.2,y+.03,zz],[x-.4,y+.03,zz-.8]);}
+  const g2=new THREE.Group();g2.add(lineG(sh,0x3b9bc4));reg(g2,zi);
+  return cpPlat(x,y,zi-4-4.2-6,12);
+}
 const LEVEL_COUNT=16;
 function stair(c){let e=c.z-c.d/2,x=c.x,y=c.y;const count=5+(rnd()*2|0);
  for(let i=0;i<count;i++){const h=.3+rnd()*.28;y+=h;x=Math.max(-12,Math.min(12,x+(rnd()-.5)*1.8));const z=e-2.8;box(x,y,z,3.2,1.1,3.0,0x477c9b);e=z-1.3;}
@@ -348,7 +430,7 @@ function nextGenerated(c){
  seg++;diff=Math.min(.35,seg/120);if(seg%6===1)levelGate(c);
  // Keep progression varied, but never roll the non-climbable tower or the narrow weave.
  // All selected obstacles use jumpable gaps, climbable ladders/walls, or broad platforms.
- const pool=[gap,spike,pad,zip,chim,ladder,tunnel,mover,beam,zig,stair,bridge];
+ const pool=[gap,spike,pad,zip,chim,ladder,tunnel,mover,beam,zig,stair,bridge,fadeSeg,sweeperSeg,boostSeg];
  let pick=pool[(rnd()*pool.length)|0];
  if(c.y>16 && (pick===chim || pick===ladder || pick===pad))pick=[gap,zip,tunnel,bridge][(rnd()*4)|0];
  return pick(c);
@@ -356,7 +438,7 @@ function nextGenerated(c){
 // Each course segment gets its own deterministic seed, so every runner sees identical geometry even at different speeds.
 function next(c){const previous=rngState;rngState=(sharedWorldSeed+Math.imul(seg+1,0x9e3779b1))>>>0;const result=nextGenerated(c);rngState=previous;return result;}
 let cur=cpPlat(0,0,0,6);
-function resetSharedCourse(){clearArena();for(const o of objs){scene.remove(o.g);o.g.traverse?.(q=>{if(q.geometry)q.geometry.dispose();});}objs=[];plats=[];hz=[];pads=[];zips=[];foes=[];ladders=[];arrows=[];rag=[];movers=[];seg=0;diff=0;rngState=sharedWorldSeed;cur=cpPlat(0,0,0,6);cp={x:0,y:0,z:0,p:plats[0]};dist=0;P.x=0;P.y=0;P.z=0;P.vx=P.vy=P.vz=0;P.hp=100;P.ground=true;}
+function resetSharedCourse(){clearArena();for(const o of objs){scene.remove(o.g);o.g.traverse?.(q=>{if(q.geometry)q.geometry.dispose();});}objs=[];plats=[];hz=[];pads=[];zips=[];foes=[];ladders=[];arrows=[];rag=[];movers=[];fades=[];sweepers=[];seg=0;diff=0;rngState=sharedWorldSeed;cur=cpPlat(0,0,0,6);cp={x:0,y:0,z:0,p:plats[0]};dist=0;P.x=0;P.y=0;P.z=0;P.vx=P.vy=P.vz=0;P.hp=100;P.ground=true;}
 function prune(zl){
   objs=objs.filter(o=>{if(o.z>zl){scene.remove(o.g);o.g.traverse(m=>m.geometry&&m.geometry.dispose());return false;}return true;});
   plats=plats.filter(p=>p.z0<zl);hz=hz.filter(h=>h.z0<zl);pads=pads.filter(h=>h.z0<zl);foes=foes.filter(e=>e.z<zl);zips=zips.filter(z=>z.az<zl);ladders=ladders.filter(l=>l.z0<zl);
@@ -931,11 +1013,11 @@ function step(dt){
       if(!hitSet.has(e)&&d<2.6&&Math.abs(e.y-P.y)<2.5&&(dx*fx+dz*fz)/(d||1)>.3){hitSet.add(e);dmgFoe(e,Math.min(25,Math.hypot(hd.vx,hd.vy)));}}}}
   let tx=-sin*f+cos*s,tz=-cos*f-sin*s;const l=Math.hypot(tx,tz)||1;
   tx=tx/l*sp*(f||s?1:0);tz=tz/l*sp*(f||s?1:0);
-  const k=Math.min(1,dt*(P.ground?14:2));
+  const surf=P.ground?P.surf:null;const k=Math.min(1,dt*(P.ground?(surf==='ice'?.7:surf==='boost'?2.2:14):2));
   if(P.slide){P.ss-=13*dt;if(P.ss<3.5||!wantC||!P.ground){P.slide=false;}else{P.vx=P.sx*P.ss;P.vz=P.sz*P.ss;}}
   dashP=false;
   
-  if(!P.slide){P.vx+=(tx-P.vx)*k;P.vz+=(tz-P.vz)*k;}
+  if(!P.slide){P.vx+=(tx-P.vx)*k;P.vz+=(tz-P.vz)*k;if(surf==='boost')P.vz=Math.max(-15,P.vz-26*dt);}
   if(jp&&!P.ground&&P.wt>0&&P.wj<=0){P.vy=9.5;P.vx=P.wnx*5.5-sin*2;P.vz=P.wnz*5.5-cos*2;P.wt=0;P.wj=.3;P.jumpBuffer=0;stam=Math.min(1.8,stam+.5);}
   else if(P.jumpBuffer>0&&(P.ground||P.coyote>0)){
     if(P.slide){const momentum=Math.max(P.ss,8.5);P.vx=P.sx*momentum;P.vz=P.sz*momentum;P.slide=false;P.ss=0;H=1.7;}
@@ -952,15 +1034,16 @@ function step(dt){
   P.z+=P.vz*dt;
   for(const p of plats)if(hit(p)){const lf=P.z<(p.z0+p.z1)/2;P.z=lf?p.z0-R-.001:p.z1+R+.001;P.vz=0;if(!P.ground&&p.y1-p.y0>2.5){P.wt=.12;P.touch=true;P.wnz=lf?-1:1;P.wnx=0;if(p.cl)P.cw=.12;}}
   if(wasC&&P.climb&&!P.touch){P.vy=5;P.vx=-P.wnx*3;P.vz=-P.wnz*3;P.climb=false;P.wt=0;}
-  P.y+=P.vy*dt;P.ground=false;
+  P.y+=P.vy*dt;P.ground=false;P.surf=null;
   for(const p of plats)if(hit(p)){
     if(P.vy<=0){
-      const im=-P.vy;P.y=p.y1;P.ground=true;P.coyote=.15;P.vy=0;
+      const im=-P.vy;P.y=p.y1;P.ground=true;P.coyote=.15;P.vy=0;if(p.surf)P.surf=p.surf;
       if(im>6)P.dip=Math.max(P.dip,Math.min(.6,im*.03));if(im>10)shk=Math.min(1,shk+im*.015);
       if(im>14)hurt((im-14)*5.5);
       if(p.cp&&cp.p!==p){cp={x:(p.x0+p.x1)/2,y:p.y1,z:(p.z0+p.z1)/2,p};prune(cp.z+50);}
     }else{P.y=p.y0-H-.001;P.vy=0;}
   }
+  updFades(dt);updSweepers(dt);
   for(const h of hz)if(P.x+R>h.x0&&P.x-R<h.x1&&P.z+R>h.z0&&P.z-R<h.z1&&P.y<h.y+.6&&P.y>h.y-1.8&&P.inv<=0){
     hurt(35);P.vy=9;P.inv=1;P.ground=false;
   }
