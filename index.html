@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.40">
-<title>Pen Parkour v1.40 · Admin Fix</title>
+<meta name="game-version" content="1.41">
+<title>Pen Parkour v1.41</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#f4f1e6;--ink:#1d1d1f}}
-html,body{margin:0;height:100%;background:repeating-linear-gradient(transparent 0 31px,rgba(70,110,180,.22) 31px 32px),linear-gradient(90deg,transparent 80px,rgba(200,60,60,.35) 80px 82px,transparent 82px),var(--paper);overflow:hidden;font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive;color:var(--ink)}
+html,body{margin:0;height:100%;background:radial-gradient(rgba(40,35,20,.07) 1px,transparent 1.3px) 0 0/26px 26px,linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%,rgba(60,50,20,.05)),var(--paper);overflow:hidden;font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive;color:var(--ink)}
 canvas{display:block;touch-action:none}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(244,241,230,.92);cursor:default;padding:20px;overflow:auto}
 #hud{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:16px;font-size:22px;pointer-events:none}
@@ -116,12 +116,64 @@ canvas{display:block;touch-action:none}
 @media(max-width:600px){#hud{left:8px;max-width:calc(100vw - 16px);font-size:11px;padding:5px 7px}#matchTimer{right:8px;font-size:14px;padding:5px 7px}}
 
 
+/* v1.41 clean UI */
+:root{--ui-line:rgba(23,23,23,.12);--ui-ink:#1b1b1d;--ui-mute:#6d6a61;--ui-acc:#f2c94c;--ui-glass:rgba(255,253,246,.86);--ui-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+html,body,#ov,#hud,#matchTimer,#feed div,#cpmsg,#pop,#chatPanel,#chatHint,#adminCard,#adminOpenBtn,.card button,button,input,select{font-family:var(--ui-font)!important}
+#ov{background:radial-gradient(1200px 700px at 50% -10%,rgba(255,255,255,.9),rgba(244,241,230,.94));backdrop-filter:blur(8px)}
+.card{background:#fffdf8;border:1px solid var(--ui-line);border-radius:24px;box-shadow:0 24px 60px rgba(40,32,10,.16),0 2px 6px rgba(40,32,10,.06);transform:none;padding:30px 28px 24px}
+#ov h1{font-size:36px;font-weight:800;letter-spacing:-.02em;text-decoration:none}
+.ver{border:0;border-radius:999px;background:var(--ui-ink);color:#fff;transform:none;padding:2px 9px;font-size:11px;font-weight:600}
+#playerName{border:1px solid var(--ui-line);border-radius:12px;background:#f6f3ea;font-weight:600}
+#playerName:focus{border-color:#c9a227;box-shadow:0 0 0 3px rgba(242,201,76,.45)}
+#netStatus{padding:4px 12px;border-radius:999px;background:#f6f3ea;font-weight:600}
+.menuActions button{border:1px solid var(--ui-line);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06);font-size:17px;font-weight:700;padding:14px 18px}
+.menuActions button.primary{background:linear-gradient(#f7d964,#efc43a);border-color:#d6a921;font-size:19px;padding:15px 18px}
+.menuActions button:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(40,32,10,.14)}
+.menuActions button:active{transform:translateY(1px);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.subActions button{border:1px solid var(--ui-line);border-radius:12px;background:#f6f3ea;font-size:14px;font-weight:600}
+.subActions button:hover,.subActions button.on{background:var(--ui-ink);color:#fff}
+.panel{border:1px solid var(--ui-line);border-radius:16px;background:#faf7ee}
+.panel h2{font-weight:700;font-size:12px}
+.srow{border-bottom:1px solid rgba(0,0,0,.06)}
+.rng input{accent-color:var(--ui-ink)}
+.sw i{border:0;background:#d9d5c8}.sw i::after{top:3px;left:3px;width:18px;height:18px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw input:checked+i{background:var(--ui-ink)}.sw input:checked+i::after{transform:translateX(18px)}
+.k{border:1px solid var(--ui-line);border-bottom-width:2px;border-radius:6px;box-shadow:none;background:#fff;font-weight:600}
+.legend{border-top:1px solid rgba(0,0,0,.08)}
+#roomControls input,#roomControls select{border:1px solid var(--ui-line);border-radius:10px}
+#roomPanel button,.panel>div button{border:1px solid #d6a921;border-radius:10px;background:var(--ui-acc);font-weight:600}
+#roomPanel button:hover{box-shadow:0 4px 10px rgba(40,32,10,.15)}
+.roomRow{border:1px solid var(--ui-line);border-radius:12px;background:#fff}
+#matchReady{border:1px solid var(--ui-line);border-radius:18px;background:#fffdf8;box-shadow:0 12px 30px rgba(40,32,10,.12)}
+#enterMatch{border:1px solid #d6a921;border-radius:14px;background:linear-gradient(#f7d964,#efc43a);box-shadow:none;font-size:20px}
+#hud,#matchTimer{background:var(--ui-glass);backdrop-filter:blur(8px);border:1px solid var(--ui-line);border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.08);color:var(--ui-ink)}
+#hud{font-size:14px;font-weight:600;padding:8px 13px;letter-spacing:.01em}
+#matchTimer{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;padding:7px 12px}
+#feed div{border:1px solid var(--ui-line);border-radius:999px;background:var(--ui-glass);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.1);font-weight:600;font-size:14px;padding:5px 14px}
+#cpmsg{font-weight:800;font-size:24px;text-decoration:none;letter-spacing:.02em;text-shadow:0 2px 12px rgba(255,255,255,.95)}
+#pop{font-weight:800;text-shadow:0 2px 12px rgba(255,255,255,.95)}
+#chatPanel{border:1px solid var(--ui-line);border-radius:16px;background:rgba(255,253,246,.94);backdrop-filter:blur(10px);box-shadow:0 12px 36px rgba(0,0,0,.16)}
+#chatTop button,#chatSend{border:1px solid var(--ui-line);border-radius:8px;font-weight:600}
+#chatTop button.active,#chatSend{background:var(--ui-acc);border-color:#d6a921}
+#chatLog{background:#f6f3ea;border:0;border-radius:10px}
+#chatInput{border:1px solid var(--ui-line);border-radius:10px}
+#chatHint{border:0;border-radius:999px;background:var(--ui-glass);box-shadow:0 2px 8px rgba(0,0,0,.1);font-weight:500}
+#adminOverlay{background:rgba(20,18,12,.45);backdrop-filter:blur(8px)}
+#adminCard{border:1px solid var(--ui-line);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.3);background:#fffdf8}
+#adminCard h2{font-weight:800;letter-spacing:-.01em}
+#adminCard input,#adminCard select{border:1px solid var(--ui-line);border-radius:10px;font-family:var(--ui-font)}
+#adminCard input:focus,#adminCard select:focus{border-color:#c9a227;box-shadow:0 0 0 3px rgba(242,201,76,.45)}
+#adminCard button{border:1px solid #d6a921;border-radius:10px;background:var(--ui-acc);box-shadow:none;font-weight:700}
+#adminClose,#adminClose2{background:#fff!important;border-color:var(--ui-line)!important}
+#adminOpenBtn{border:0;border-radius:999px;background:rgba(27,27,29,.78);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.2);font-size:12px;font-weight:600;padding:7px 13px;opacity:.65;transition:opacity .15s}
+#adminOpenBtn:hover{opacity:1;filter:none}
+@media(max-width:600px){#hud{font-size:11.5px;padding:6px 9px}#matchTimer{font-size:14px;padding:5px 8px}.card{padding:22px 16px}}
 </style>
 </head>
 <body>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.40</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.41</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -150,7 +202,7 @@ canvas{display:block;touch-action:none}
 
 <button id="adminOpenBtn" type="button" title="Open admin console">ADMIN · `</button>
 <div id="adminOverlay" aria-hidden="true"><div id="adminCard">
-  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.40</small></h2>
+  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.41</small></h2>
   <p id="adminHint">ADMIN ACCESS · Enter the server password.</p>
   <div id="adminAuthPane"><input id="adminPassword" type="password" placeholder="Admin password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" maxlength="64"><div id="adminAuthActions"><button id="adminLogin">Unlock</button> <button id="adminClose">Close</button></div></div>
   <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><button id="adminHudToggle" type="button" style="width:100%;margin:0 0 10px;background:#dce8f7">Show advanced HUD</button><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><div id="adminFlyControls" style="margin-top:12px;padding:10px;border:2px dashed #171717;border-radius:10px;background:#fff8d8"><label for="adminFlySpeed" style="display:block;font: bold 13px Arial,sans-serif">Fly speed: <output id="adminFlySpeedValue">16</output></label><input id="adminFlySpeed" type="range" min="2" max="60" step="1" value="16" style="width:100%;margin:8px 0"><small style="font:12px Arial,sans-serif">WASD fly toward camera aim · Space rise · X descend · Smooth acceleration · Speed applies instantly.</small></div></div>
@@ -211,17 +263,20 @@ function doodle(lines,m,a,h,s){
   g.position.set(Math.cos(a)*160,h,Math.sin(a)*160);g.rotation.y=Math.atan2(-Math.cos(a),-Math.sin(a));bg.add(g);
 }
 (function(){
-  const kinds=['cloud','cloud','bird','bird','star','house','tree'];
-  for(let i=0;i<14;i++)doodle(SH.mountain(),bgMs[0],i/14*TAU+rqz()*.2,-45,4);
-  doodle(SH.sun(),bgMs[3],rqz()*TAU,50,3);
-  for(let i=0;i<70;i++){const k=kinds[rqz()*kinds.length|0];
-    doodle(SH[k](),bgMs[rqz()*4|0],rqz()*TAU,k==='house'||k==='tree'?-30+rqz()*10:-10+rqz()*80,1.5+rqz()*2);}
+  const far=new THREE.LineBasicMaterial({color:0xb9bfca,fog:false}),cl=new THREE.LineBasicMaterial({color:0x8fa3c4,fog:false});
+  for(let i=0;i<16;i++)doodle(SH.mountain(),far,i/16*TAU+.1,-52,6);
+  for(let i=0;i<14;i++)doodle(SH.mountain(),bgMs[0],i/14*TAU,-45,4);
+  for(let i=0;i<8;i++)doodle(SH.cloud(),cl,i/8*TAU+.2,22+(i%3)*9,2.2);
+  for(let i=0;i<6;i++)doodle(SH.bird(),bgMs[0],i/6*TAU+.5,40+(i%2)*8,1.6);
+  doodle(SH.sun(),bgMs[3],2.4,48,3);
 })();
 function reg(g,z){scene.add(g);objs.push({g,z});}
 function sketch(geo,g,c,n){const e=new THREE.EdgesGeometry(geo);for(let i=0;i<n;i++){const q=e.clone(),a=q.attributes.position.array;for(let k=0;k<a.length;k++)a[k]+=(rqz()-.5)*(i?.09:.04);g.add(new THREE.LineSegments(q,mat(c)));}}
+const fillVC=new THREE.MeshBasicMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}),_sc=new THREE.Color();
+function shadedGeo(geo,c){_sc.set(c);const a=new Float32Array(geo.attributes.position.count*3),k=[.9,.9,1.03,.7,.82,.82];for(let f=0;f<6;f++)for(let v=0;v<4;v++){const i=(f*4+v)*3,m=k[f];a[i]=Math.min(1,_sc.r*m);a[i+1]=Math.min(1,_sc.g*m);a[i+2]=Math.min(1,_sc.b*m);}geo.setAttribute('color',new THREE.BufferAttribute(a,3));return geo;}
 function box(x,top,z,w,h,d,c=INK){
   const g=new THREE.Group(),geo=new THREE.BoxGeometry(w,h,d);
-  g.position.set(x,top-h/2,z);g.add(new THREE.Mesh(geo,fillMat(curFill)));sketch(geo,g,c,2);hatchBox(g,w,h,d);reg(g,z);
+  g.position.set(x,top-h/2,z);g.add(new THREE.Mesh(shadedGeo(geo,curFill),fillVC));sketch(geo,g,c,2);reg(g,z);
   const p={x0:x-w/2,x1:x+w/2,y0:top-h,y1:top,z0:z-d/2,z1:z+d/2};p.g=g;plats.push(p);if(arenaBuilding)arenaPieces.push(p);return p;
 }
 let flags=[],flagFx=[];const cpDone=new Set(),FLAG_RED=new THREE.Color(RED),FLAG_GRN=new THREE.Color(GRN),FILL_RED=new THREE.Color(0xf3c9c4),FILL_GRN=new THREE.Color(0xbfe8cf);
@@ -1066,6 +1121,7 @@ let curFill=0xf4f1e6,score=0,bestScore=0,maxChunk=0,completedLevels=0;
 try{bestScore=Math.max(0,Number(localStorage.getItem('penParkourBestScore'))||0);}catch(e){}
 const hatchMat=new THREE.LineBasicMaterial({color:0x8d8776,transparent:true,opacity:.7});
 function hatchBox(g,w,h,d){
+  return; // v1.42: /// fill removed, faces are shaded instead
   if(w<1.2||d<1.2||h<.6)return;
   const pts=[],y0=-h/2+.08,y1=-h/2+h*.82;
   for(let u=-w/2+.3;u<w/2-.1;u+=.6)pts.push(new THREE.Vector3(u,y0,d/2+.01),new THREE.Vector3(u+.25,y1-rnd()*.15,d/2+.01));
