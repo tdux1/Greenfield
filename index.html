@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.41">
-<title>Pen Parkour v1.41</title>
+<meta name="game-version" content="1.42">
+<title>Pen Parkour v1.42</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -116,7 +116,7 @@ canvas{display:block;touch-action:none}
 @media(max-width:600px){#hud{left:8px;max-width:calc(100vw - 16px);font-size:11px;padding:5px 7px}#matchTimer{right:8px;font-size:14px;padding:5px 7px}}
 
 
-/* v1.41 clean UI */
+/* v1.42 clean UI */
 :root{--ui-line:rgba(23,23,23,.12);--ui-ink:#1b1b1d;--ui-mute:#6d6a61;--ui-acc:#f2c94c;--ui-glass:rgba(255,253,246,.86);--ui-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 html,body,#ov,#hud,#matchTimer,#feed div,#cpmsg,#pop,#chatPanel,#chatHint,#adminCard,#adminOpenBtn,.card button,button,input,select{font-family:var(--ui-font)!important}
 #ov{background:radial-gradient(1200px 700px at 50% -10%,rgba(255,255,255,.9),rgba(244,241,230,.94));backdrop-filter:blur(8px)}
@@ -168,12 +168,25 @@ html,body,#ov,#hud,#matchTimer,#feed div,#cpmsg,#pop,#chatPanel,#chatHint,#admin
 #adminOpenBtn{border:0;border-radius:999px;background:rgba(27,27,29,.78);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.2);font-size:12px;font-weight:600;padding:7px 13px;opacity:.65;transition:opacity .15s}
 #adminOpenBtn:hover{opacity:1;filter:none}
 @media(max-width:600px){#hud{font-size:11.5px;padding:6px 9px}#matchTimer{font-size:14px;padding:5px 8px}.card{padding:22px 16px}}
+
+/* v1.42 messy animated sketch UI */
+:root{--hand:"Segoe Print","Bradley Hand","Comic Sans MS","Chalkboard SE",cursive}
+#ov h1,.menuActions button,.subActions button,#hud,#matchTimer,#feed div,#cpmsg,#pop,#enterMatch{font-family:var(--hand)!important}
+.card,.menuActions button,.subActions button,.panel,#hud,#matchTimer,#chatPanel,#adminCard,#matchReady,#feed div{position:relative}
+#hud,#matchTimer,#chatPanel,#feed div{position:fixed}#feed div{position:relative}
+:is(.card,.menuActions button,.subActions button,.panel,#hud,#matchTimer,#chatPanel,#adminCard,#matchReady,#feed div)::after,:is(.card,.menuActions button,.subActions button,.panel,#hud,#matchTimer,#chatPanel,#adminCard,#matchReady,#feed div)::before{content:'';position:absolute;pointer-events:none;border-radius:inherit;filter:url(#boil)}
+:is(.card,.menuActions button,.subActions button,.panel,#hud,#matchTimer,#chatPanel,#adminCard,#matchReady,#feed div)::after{inset:-3px;border:2px solid #1b1b1d}
+:is(.card,.menuActions button,.subActions button,.panel,#hud,#matchTimer,#chatPanel,#adminCard,#matchReady,#feed div)::before{inset:-6px 2px -5px -4px;border:1.5px solid rgba(47,95,159,.55);transform:rotate(.45deg)}
+.menuActions button::before,.subActions button::before{inset:-4px 1px -3px -3px}
+html.lowfx :is(.card,.menuActions button,.subActions button,.panel,#hud,#matchTimer,#chatPanel,#adminCard,#matchReady,#feed div)::after,html.lowfx :is(.card,.menuActions button,.subActions button,.panel,#hud,#matchTimer,#chatPanel,#adminCard,#matchReady,#feed div)::before{filter:none}
+html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="boil" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"><animate attributeName="seed" values="1;4;7;2;5;8" dur="0.7s" calcMode="discrete" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" scale="4"/></filter></svg>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.41</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.42</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -202,14 +215,14 @@ html,body,#ov,#hud,#matchTimer,#feed div,#cpmsg,#pop,#chatPanel,#chatHint,#admin
 
 <button id="adminOpenBtn" type="button" title="Open admin console">ADMIN · `</button>
 <div id="adminOverlay" aria-hidden="true"><div id="adminCard">
-  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.41</small></h2>
+  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.42</small></h2>
   <p id="adminHint">ADMIN ACCESS · Enter the server password.</p>
   <div id="adminAuthPane"><input id="adminPassword" type="password" placeholder="Admin password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" maxlength="64"><div id="adminAuthActions"><button id="adminLogin">Unlock</button> <button id="adminClose">Close</button></div></div>
   <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><button id="adminHudToggle" type="button" style="width:100%;margin:0 0 10px;background:#dce8f7">Show advanced HUD</button><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><div id="adminFlyControls" style="margin-top:12px;padding:10px;border:2px dashed #171717;border-radius:10px;background:#fff8d8"><label for="adminFlySpeed" style="display:block;font: bold 13px Arial,sans-serif">Fly speed: <output id="adminFlySpeedValue">16</output></label><input id="adminFlySpeed" type="range" min="2" max="60" step="1" value="16" style="width:100%;margin:8px 0"><small style="font:12px Arial,sans-serif">WASD fly toward camera aim · Space rise · X descend · Smooth acceleration · Speed applies instantly.</small></div></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.41';
+const GAME_VERSION='1.42';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -271,7 +284,11 @@ function doodle(lines,m,a,h,s){
   doodle(SH.sun(),bgMs[3],2.4,48,3);
 })();
 function reg(g,z){scene.add(g);objs.push({g,z});}
-function sketch(geo,g,c,n){const e=new THREE.EdgesGeometry(geo);for(let i=0;i<n;i++){const q=e.clone(),a=q.attributes.position.array;for(let k=0;k<a.length;k++)a[k]+=(rqz()-.5)*(i?.09:.04);g.add(new THREE.LineSegments(q,mat(c)));}}
+const boilMats=[{},{},{}];let boilPh=-1,boilAnim=true,boilN=3;
+function boilMat(c,p){return boilMats[p][c]||(boilMats[p][c]=new THREE.LineBasicMaterial({color:c,visible:p===0}));}
+function updBoil(now){const ph=boilAnim?Math.floor(now/110)%3:0;if(ph===boilPh)return;boilPh=ph;for(let p=0;p<3;p++)for(const k in boilMats[p])boilMats[p][k].visible=p===ph;}
+// Messy hand-drawn outline: one steady pass + redrawn wobbly passes that cycle ~9 times a second.
+function sketch(geo,g,c,n){const e=new THREE.EdgesGeometry(geo),mk=(j,m)=>{const q=e.clone(),a=q.attributes.position.array;for(let k=0;k<a.length;k++)a[k]+=(Math.random()-.5)*j;g.add(new THREE.LineSegments(q,m));};mk(.06,mat(c));for(let p=0;p<boilN;p++)mk(.24,boilMat(c,p));}
 const fillVC=new THREE.MeshBasicMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}),_sc=new THREE.Color();
 function shadedGeo(geo,c){_sc.set(c);const a=new Float32Array(geo.attributes.position.count*3),k=[.9,.9,1.03,.7,.82,.82];for(let f=0;f<6;f++)for(let v=0;v<4;v++){const i=(f*4+v)*3,m=k[f];a[i]=Math.min(1,_sc.r*m);a[i+1]=Math.min(1,_sc.g*m);a[i+2]=Math.min(1,_sc.b*m);}geo.setAttribute('color',new THREE.BufferAttribute(a,3));return geo;}
 function box(x,top,z,w,h,d,c=INK){
@@ -1682,6 +1699,7 @@ const SETTINGS_DEF=[
 ];
 const S={};for(const d of SETTINGS_DEF)if(d.k)S[d.k]=d.d;
 function applySettings(){
+  boilAnim=S.quality>1;boilN=S.quality>1?3:1;document.documentElement.classList.toggle('lowfx',S.quality<=1);
   if(lastQ!==null&&S.quality!==lastQ){Object.assign(S,QP[S.quality]);syncSettingsUI();}lastQ=S.quality;
   {const q=S.quality,hi=q>=3;dust.visible=hi&&!performanceMode;dust.geometry.setDrawRange(0,q>=4?260:120);sun.style.display=hi?'block':'none';renderer.domElement.style.filter=hi?'saturate(1.12) contrast(1.04)':'';scene.fog.near=Math.max(6,S.draw*(hi?.1:.15));}
   performanceMode=!!S.perf;
@@ -2098,7 +2116,7 @@ function loop(now){
   hands.visible=cameraDistanceCurrent<.6;
   const tf=S.fov-ads*8; // Stable FOV: movement must not create an unwanted zoom effect.
   {const nf=camera.fov+(tf-camera.fov)*Math.min(1,dt*8);if(Math.abs(nf-camera.fov)>.005){camera.fov=nf;camera.updateProjectionMatrix();}}
-  bg.position.copy(camera.position);updDust(dt,now/1000);bg.rotation.y+=dt*.004;
+  bg.position.copy(camera.position);updDust(dt,now/1000);updBoil(now);bg.rotation.y+=dt*.004;
   const bf=Math.floor(now/170)%3;if(bf!==bgF){bgF=bf;bg.children.forEach(g=>g.children.forEach((q,i)=>q.visible=i===bf));}
   const mv=Math.hypot(P.vx,P.vz);animate(dt,mv);if(danceW>0)resetRigJoints(bodyRig);bodyUpd(mv,dt);danceUpd(dt);
   fl.style.opacity=S.flash?flash:0;popA=Math.max(0,popA-dt*1.5);pop.style.opacity=popA;hitT=Math.max(0,hitT-dt);cr.style.borderColor=hitT>0?'#c0392b':'';cr.style.transform=hitT>0?'scale(1.8)':'';
