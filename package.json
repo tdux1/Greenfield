@@ -1,8 +1,8 @@
 {
   "name": "pen-parkour",
-  "version": "1.38.0",
+  "version": "1.39.0",
   "private": true,
-  "description": "Cinematic sketchbook parkour with multiplayer rooms and rolling hazards",
+  "description": "Sketchbook parkour with co-op rooms, soft sound effects and rolling hazards",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "gameVersion": "1.38"
+  "gameVersion": "1.39"
 }

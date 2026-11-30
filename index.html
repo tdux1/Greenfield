@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.38">
-<title>Pen Parkour v1.38 · Cinematic</title>
+<meta name="game-version" content="1.39">
+<title>Pen Parkour v1.39 · Sketchbook</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -107,31 +107,21 @@ canvas{display:block;touch-action:none}
 #adminOpenBtn{position:fixed;right:14px;bottom:14px;z-index:29;padding:9px 12px;border:2px solid #171717;border-radius:10px;background:#f2d94e;color:#171717;font-weight:800;box-shadow:3px 3px 0 #171717;cursor:pointer}#adminOpenBtn:hover{filter:brightness(1.06)}
 
 
-/* v1.35 cinematic presentation */
-#cinemaVignette,#cinemaGrain,#cinemaBars{display:none;position:fixed;inset:0;pointer-events:none}
-body.cinematic #cinemaVignette{display:block;z-index:2;background:radial-gradient(ellipse at 50% 46%,transparent 43%,rgba(9,12,20,.18) 76%,rgba(5,7,12,.68) 125%);}
-body.cinematic #cinemaGrain{display:block;z-index:3;opacity:.105;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");background-size:180px 180px;animation:filmGrain .22s steps(2) infinite}
-@keyframes filmGrain{0%{transform:translate(0,0)}25%{transform:translate(-1%,1%)}50%{transform:translate(1%,-1%)}75%{transform:translate(1%,1%)}100%{transform:translate(-1%,-1%)}}
-body.cinematic #cinemaBars{display:flex;z-index:8;flex-direction:column;justify-content:space-between}
-#cinemaBars i{display:block;height:clamp(18px,4.1vh,42px);background:linear-gradient(180deg,rgba(5,7,12,.96),rgba(5,7,12,.88));box-shadow:0 1px 0 rgba(255,255,255,.06)}
-#cinemaBars i:last-child{background:linear-gradient(0deg,rgba(5,7,12,.96),rgba(5,7,12,.88))}
-#cinemaBars b{position:absolute;top:clamp(24px,5.4vh,52px);left:24px;color:rgba(255,255,255,.78);font:700 10px/1.2 Arial,sans-serif;letter-spacing:2.8px;text-shadow:0 1px 8px #000}
-#cinemaBars b span{font-weight:400;color:rgba(255,255,255,.52);letter-spacing:1.8px}
-body.cinematic canvas{filter:saturate(1.12) contrast(1.055) brightness(.985)}
-body.cinematic #hud{top:clamp(52px,6.8vh,76px);left:22px;max-width:min(72vw,760px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 12px;border:1px solid rgba(255,255,255,.22);border-radius:5px;background:linear-gradient(110deg,rgba(13,18,28,.78),rgba(13,18,28,.42));backdrop-filter:blur(8px);color:#f6f2e8;font:600 10px/1.3 Arial,sans-serif;letter-spacing:1.1px;text-shadow:0 1px 3px #000;box-shadow:0 5px 22px #0002}
-body.cinematic #matchTimer{top:clamp(52px,6.8vh,76px);right:22px;border:1px solid #ffffff55;border-radius:5px;background:#101722cc;color:#fff;font:700 16px/1.2 Arial,sans-serif;letter-spacing:2px;box-shadow:0 5px 22px #0003;backdrop-filter:blur(8px)}
-body.cinematic #feed div{font:600 12px/1.25 Arial,sans-serif;letter-spacing:1px;color:#fff;background:#111c;border:1px solid #ffffff44;border-radius:4px;padding:8px 14px;box-shadow:0 5px 22px #0003;backdrop-filter:blur(8px)}
-body.cinematic #cpmsg{font:700 22px Arial,sans-serif;letter-spacing:4px;color:#fff;text-shadow:0 2px 18px #0b5,0 2px 4px #000}
-body.cinematic #flash{mix-blend-mode:screen}
-@media(max-width:600px){body.cinematic #hud{left:9px;max-width:calc(100vw - 18px);top:52px;font-size:9px;padding:6px 8px}#cinemaBars b{left:12px;font-size:8px;letter-spacing:2px}body.cinematic #matchTimer{top:52px;right:9px;font-size:13px}}
-@media(prefers-reduced-motion:reduce){body.cinematic #cinemaGrain{animation:none}}
+/* v1.39 hand-drawn HUD */
+#hud{top:calc(12px + env(safe-area-inset-top,0px));left:14px;max-width:min(78vw,720px);padding:7px 11px;border:2px dashed #292821;border-radius:4px 11px 5px 9px;background:repeating-linear-gradient(0deg,#fffdf0ed 0 22px,#d9dfd4aa 23px 24px);color:#24231f;font:600 13px/1.45 "Segoe Print","Comic Sans MS",cursive;letter-spacing:.1px;text-shadow:1px 1px 0 #fff;box-shadow:3px 3px 0 #292821;transform:rotate(-.35deg);overflow-wrap:anywhere}
+#matchTimer{top:calc(12px + env(safe-area-inset-top,0px));right:14px;padding:6px 10px;border:2px solid #292821;border-radius:9px 4px 8px 5px;background:#fffdf0ed;color:#24231f;font:700 17px/1.2 "Segoe Print","Comic Sans MS",cursive;letter-spacing:1px;box-shadow:2px 2px 0 #292821;transform:rotate(.6deg)}
+#feed div{border-style:dashed;border-radius:4px 10px 5px 9px;background:#fffdf0f2;color:#24231f;font-family:"Segoe Print","Comic Sans MS",cursive;box-shadow:2px 2px 0 #292821}
+#cpmsg{font-size:25px;letter-spacing:1px;text-decoration:underline wavy #1a8f4d;text-underline-offset:4px}
+#pop{font-family:"Segoe Print","Comic Sans MS",cursive!important;text-shadow:2px 2px 0 #fffdf0,-1px -1px 0 #fffdf0}
+@media(max-width:600px){#hud{left:8px;max-width:calc(100vw - 16px);font-size:11px;padding:5px 7px}#matchTimer{right:8px;font-size:14px;padding:5px 7px}}
+
 
 </style>
 </head>
 <body>
-<div id="cinemaVignette" aria-hidden="true"></div><div id="cinemaGrain" aria-hidden="true"></div><div id="cinemaBars" aria-hidden="true"><i></i><b>PEN PARKOUR <span>· RUN SEQUENCE</span></b><i></i></div><div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
+<div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.38</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.39</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -167,7 +157,7 @@ body.cinematic #flash{mix-blend-mode:screen}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.38';
+const GAME_VERSION='1.39';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -249,7 +239,7 @@ function flagActivate(p){
   puff(f.x,f.y+2.6,f.z,12,flagGreenM,3);
   const ring=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:40},(_,i)=>new THREE.Vector3(Math.cos(i/40*TAU),0,Math.sin(i/40*TAU)))),new THREE.LineBasicMaterial({color:GRN,transparent:true,opacity:1}));
   ring.position.set((p.x0+p.x1)/2,f.y+.04,(p.z0+p.z1)/2);scene.add(ring);flagFx.push({ring,t:0});
-  const el=document.getElementById('cpmsg');el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
+  const el=document.getElementById('cpmsg');el.classList.remove('show');void el.offsetWidth;el.classList.add('show');playSketchChime();
 }
 function updFlags(dt){
   flags=flags.filter(f=>f.g.parent);
@@ -744,9 +734,8 @@ function gauntletSeg(c){
 
 function boulderRun(c){
   const e=c.z-c.d/2,x=c.x,y=c.y,L=64,steps=10,step=L/steps,roadStart=e-8;
-  // A short descending approach puts the runner at the downhill end before the uphill road.
+  // Runner approaches the low end of a long rising /-shaped road.
   for(let j=0;j<4;j++){const rz=e-1.1-j*2.0,rt=y-(j+1)*1.755;box(x,rt,rz,7.4,1,1.9,0x77736a);}
-  // The runner starts low and climbs toward the far end of the road.
   for(let i=0;i<steps;i++){
     const z=roadStart-step*(i+.5),top=y-7.02+i*.78;
     box(x,top,z,7.4,1.1,step+.35,0x77736a);
@@ -762,17 +751,17 @@ function boulderRun(c){
       }
     }
   }
-  // A large, heavy sphere rolls uphill with momentum, then drops only after its rear edge clears the far end.
-  const radius=2.65,geo=new THREE.SphereGeometry(radius,32,24),stone=new THREE.MeshBasicMaterial({color:0x514b43});
+  // Heavy oversized stone starts uphill and rolls downhill toward the player.
+  const radius=3.35,geo=new THREE.SphereGeometry(radius,36,28),stone=new THREE.MeshBasicMaterial({color:0x514b43});
   const ball=new THREE.Group(),core=new THREE.Mesh(geo,stone);ball.add(core);
   const seams=new THREE.Group();
-  for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(radius*.82,.075,7,32),new THREE.MeshBasicMaterial({color:0x82786b}));ring.rotation.set(i*.9,i*1.1,i*.65);seams.add(ring);}
+  for(let i=0;i<4;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(radius*.82,.085,7,36),new THREE.MeshBasicMaterial({color:0x82786b}));ring.rotation.set(i*.72,i*1.07,i*.51);seams.add(ring);}
   ball.add(seams);
-  const startZ=roadStart-3.4,endZ=roadStart-L-radius-.55,travel=startZ-endZ,bottomY=y-7.02+radius+.08;
-  ball.position.set(x,bottomY,startZ);reg(ball,startZ);
+  const lowZ=roadStart+radius+.65,highZ=roadStart-L+radius+.65,travel=lowZ-highZ;
+  const lowCenterY=y-7.02+radius+.08;
+  ball.position.set(x,lowCenterY+7.02,highZ);reg(ball,highZ);
   const warning=new THREE.Group();warning.add(lineG([[x-2.8,y-6.8,roadStart-5],[x+2.8,y-6.8,roadStart-5]],RED));reg(warning,roadStart-5);
-  killers.push({k:'rollingBoulder',g:ball,ball,x,y,z:startZ,startZ,endZ,bottomY,travel,speed:12.2,initialSpeed:12.2,delay:1.2,elapsed:0,radius,rot:0,state:'rolling',fallVy:0,respawn:2.8});
-  // The exit checkpoint sits at the uphill end of the road.
+  killers.push({k:'rollingBoulder',g:ball,ball,x,y,z:highZ,startZ:highZ,endZ:lowZ,bottomY:lowCenterY,travel,speed:8.8,initialSpeed:8.8,delay:1.05,elapsed:0,radius,rot:0,state:'rolling',fallVy:0,respawn:2.8,bounceIndex:0});
   return cpPlat(x,y,roadStart-L-5,8);
 }
 
@@ -840,7 +829,7 @@ function streamChunks(z,maxBuild){
 }
 function initCourse(){
   curExit=null;curD=0;curChunkIdx=0;curChunkName='Start';loadedChunks=0;streamClock=0;maxChunk=0;completedLevels=0;score=0;cpDone.clear();flags=[];skyTarget.setHex(0xf4f1e6);
-  planNext();if(flags[0])flagDone(flags[0]);streamChunks(0,2);
+  planNext();if(flags[0])flagDone(flags[0]);
 }
 function unloadAllChunks(){for(const ch of chunks)unloadChunk(ch);}
 function updKillers(dt){
@@ -851,22 +840,26 @@ function updKillers(dt){
       if(k.state==='rolling'){
         k.elapsed+=dt;
         if(k.elapsed>k.delay){
-          // Uphill rolling loses speed to gravity; a solid-sphere inertia model keeps the motion weighty.
-          k.speed=Math.max(5.2,k.speed-.82*dt);
-          const oldZ=k.ball.position.z;k.ball.position.z=Math.max(k.endZ,k.ball.position.z-k.speed*dt);
-          const dz=oldZ-k.ball.position.z;k.rot-=dz/k.radius;k.ball.rotation.x=k.rot;k.ball.rotation.z=Math.sin(k.elapsed*1.7)*.025;
-          const progress=Math.max(0,Math.min(1,(k.startZ-k.ball.position.z)/k.travel));
-          k.ball.position.y=k.bottomY+progress*7.02;k.z=k.ball.position.z;
+          // Downhill acceleration and short arcs create a heavy stone bouncing over the road seams.
+          k.speed=Math.min(22,k.speed+2.7*dt);
+          const oldZ=k.ball.position.z;k.ball.position.z=Math.min(k.endZ,k.ball.position.z+k.speed*dt);
+          const dz=k.ball.position.z-oldZ,travelled=k.ball.position.z-k.startZ;
+          k.rot+=dz/k.radius;k.ball.rotation.x=k.rot;k.ball.rotation.z=Math.sin(k.elapsed*1.15)*.012;
+          const progress=Math.max(0,Math.min(1,travelled/k.travel));
+          const phase=(Math.max(0,travelled)/7.8)*Math.PI*2;
+          const bounce=Math.pow(Math.max(0,Math.sin(phase)),1.45)*.42;
+          k.ball.position.y=k.bottomY+(1-progress)*7.02+bounce;k.z=k.ball.position.z;
+          const bi=Math.floor(Math.max(0,travelled)/7.8);
+          if(bi>k.bounceIndex){k.bounceIndex=bi;playSoftThud();}
           if(P.inv<=0&&Math.abs(P.z-k.ball.position.z)<k.radius+R*.55&&Math.abs(P.x-k.x)<k.radius+R*.55&&P.y<k.ball.position.y+k.radius*.85&&P.y+H>k.ball.position.y-k.radius*.8){killPlayer('CRUSHED BY THE BOULDER!','crush');return;}
-          if(k.ball.position.z<=k.endZ){k.state='falling';k.fallVy=0;}
+          if(k.ball.position.z>=k.endZ){k.state='falling';k.fallVy=0;}
         }
       }else if(k.state==='falling'){
-        k.fallVy-=18*dt;k.ball.position.y+=k.fallVy*dt;k.ball.position.z-=Math.max(1.5,k.speed*.28)*dt;
-        k.ball.rotation.x-=dt*1.8;k.ball.rotation.z+=dt*.9;k.z=k.ball.position.z;
+        k.fallVy-=18*dt;k.ball.position.y+=k.fallVy*dt;k.ball.position.z+=Math.max(1.5,k.speed*.28)*dt;k.ball.rotation.x+=dt*1.8;k.ball.rotation.z-=dt*.9;k.z=k.ball.position.z;
         if(k.ball.position.y<k.bottomY-14){k.state='hidden';k.ball.visible=false;k.respawn=2.8;}
       }else if(k.state==='hidden'){
         k.respawn-=dt;
-        if(k.respawn<=0){k.state='rolling';k.elapsed=0;k.speed=k.initialSpeed;k.fallVy=0;k.rot=0;k.z=k.startZ;k.ball.position.set(k.x,k.bottomY,k.startZ);k.ball.rotation.set(0,0,0);k.ball.visible=true;}
+        if(k.respawn<=0){k.state='rolling';k.elapsed=0;k.speed=k.initialSpeed;k.fallVy=0;k.rot=0;k.bounceIndex=0;k.z=k.startZ;k.ball.position.set(k.x,k.bottomY+7.02,k.startZ);k.ball.rotation.set(0,0,0);k.ball.visible=true;}
       }
     }else if(k.k==='saw'){
       const sx=k.amp*Math.sin(gt*k.sp+k.ph);k.blade.position.x=sx;k.disc.rotation.z=-gt*9;
@@ -1596,6 +1589,11 @@ document.getElementById("startRoom").onclick=e=>{e.stopPropagation();if(netReady
 document.getElementById("leaveRoom").onclick=e=>{e.stopPropagation();leavePvp(true);};
 runModeBtn.onclick=e=>{e.stopPropagation();startParkour();};pvpModeBtn.onclick=e=>{e.stopPropagation();queuePvp();};
 let performanceMode=false;
+let sfxContext=null;
+function unlockSfx(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!sfxContext)sfxContext=new AC();if(sfxContext.state==='suspended')sfxContext.resume();}catch(e){}}
+function playSoftThud(){if(!S.sound)return;try{unlockSfx();if(!sfxContext)return;const t=sfxContext.currentTime,o=sfxContext.createOscillator(),g=sfxContext.createGain();o.type='sine';o.frequency.setValueAtTime(92,t);o.frequency.exponentialRampToValueAtTime(48,t+.11);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.075,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.connect(g);g.connect(sfxContext.destination);o.start(t);o.stop(t+.17);}catch(e){}}
+function playSketchChime(){if(!S.sound)return;try{unlockSfx();if(!sfxContext)return;const t=sfxContext.currentTime;[523.25,659.25].forEach((hz,i)=>{const o=sfxContext.createOscillator(),g=sfxContext.createGain(),at=t+i*.09;o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.035,at+.012);g.gain.exponentialRampToValueAtTime(.0001,at+.19);o.connect(g);g.connect(sfxContext.destination);o.start(at);o.stop(at+.2);});}catch(e){}}
+addEventListener('pointerdown',unlockSfx,{passive:true});
 const SETTINGS_KEY='penParkourSettings';
 const SETTINGS_DEF=[
  {sec:'Controls'},
@@ -1613,7 +1611,8 @@ const SETTINGS_DEF=[
  {k:'paper',t:'toggle',l:'Paper grain & vignette',d:true},
  {k:'draw',t:'range',l:'Draw distance',min:40,max:120,step:5,d:70,fmt:v=>v+' m'},
  {sec:'Interface'},
- {k:'hud',t:'toggle',l:'Show HUD',d:true}
+ {k:'hud',t:'toggle',l:'Show HUD',d:true},
+ {k:'sound',t:'toggle',l:'Soft sound effects',d:true}
 ];
 const S={};for(const d of SETTINGS_DEF)if(d.k)S[d.k]=d.d;
 function applySettings(){
@@ -1990,14 +1989,14 @@ function step(dt){
   updGlassBits(dt);
   if(P.ground)for(const d of pads)if(P.x>d.x0&&P.x<d.x1&&P.z>d.z0&&P.z<d.z1&&P.y<=d.y+.3){P.vy=16;P.ground=false;P.slide=false;}
   if(!adminFly&&P.y<cp.y-22){if(gameMode!=="pvp"){killPlayer("FELL OFF","void");return;}if(gameMode==='pvp')respawnArena();else respawn();}
-  if(gameMode!=="pvp"){streamClock-=dt;if(streamClock<=0){streamClock=.2;streamChunks(P.z,2);}}
+  if(gameMode!=="pvp"){streamClock-=dt;if(streamClock<=0){streamClock=.2;streamChunks(P.z,1);}}
   dist=Math.max(dist,Math.round(-P.z));
 }
-let last=performance.now(),cinemaWasPlaying=false;
+let last=performance.now();
 function fmtTime(ms){const sec=Math.max(0,Math.floor(ms/1000)),m=String(Math.floor(sec/60)).padStart(2,'0'),s=String(sec%60).padStart(2,'0');return m+':'+s;}
 function loop(now){
   
-  const rd=Math.min(.033,(now-last)/1000);last=now;if(cinemaWasPlaying!==playing){cinemaWasPlaying=playing;document.body.classList.toggle("cinematic",playing);}if(pvpMatch)gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;slow-=rd;const dt=rd*(slow>0?slowS:1);
+  const rd=Math.min(.033,(now-last)/1000);last=now;if(pvpMatch)gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;slow-=rd;const dt=rd*(slow>0?slowS:1);
   if(playing){step(dt);if(!pvpMatch)updFoes(dt);updArrows(dt);sendNetState(rd);sendWorldSnapshot(rd);}updateRemotePlayers(rd);updRag(dt);updParts(dt);updCorpses(dt);updSky(dt);
   P.eye+=((P.slide?.6:H-.1)-P.eye)*Math.min(1,dt*12);
   P.roll+=((P.slide?.07:0)+(P.zip?Math.sin(gt*2.5)*.05:0)-(P.vx*Math.cos(P.yaw)-P.vz*Math.sin(P.yaw))*.004-P.roll)*Math.min(1,dt*10);
