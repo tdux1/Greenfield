@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.28">
-<title>Pen Parkour v1.28</title>
+<meta name="game-version" content="1.29">
+<title>Pen Parkour v1.29</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -96,7 +96,7 @@ canvas{display:block;touch-action:none}
 <body>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.28</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.29</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -117,14 +117,14 @@ canvas{display:block;touch-action:none}
 
 <button id="adminOpenBtn" type="button" title="Open admin console">ADMIN · `</button>
 <div id="adminOverlay" aria-hidden="true"><div id="adminCard">
-  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.28</small></h2>
+  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.29</small></h2>
   <p id="adminHint">ADMIN ACCESS · Enter the server password.</p>
   <div id="adminAuthPane"><input id="adminPassword" type="password" placeholder="Admin password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" maxlength="64"><div id="adminAuthActions"><button id="adminLogin">Unlock</button> <button id="adminClose">Close</button></div></div>
   <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><div id="adminFlyControls" style="margin-top:12px;padding:10px;border:2px dashed #171717;border-radius:10px;background:#fff8d8"><label for="adminFlySpeed" style="display:block;font: bold 13px Arial,sans-serif">Fly speed: <output id="adminFlySpeedValue">16</output></label><input id="adminFlySpeed" type="range" min="2" max="60" step="1" value="16" style="width:100%;margin:8px 0"><small style="font:12px Arial,sans-serif">WASD move · Space rise · Ctrl descend · Speed applies instantly while flying.</small></div></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.28';
+const GAME_VERSION='1.29';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -785,6 +785,41 @@ function updKillers(dt){
       k.flame.visible=on;if(on){k.flame.scale.set(.9+.15*Math.sin(gt*40),h,.9+.15*Math.sin(gt*37));k.flame.position.y=h/2;}
       k.spark.visible=!on&&u>k.T-.7&&(Math.floor(gt*16)%2===0);
       if(on&&h>.5&&P.inv<=0&&Math.hypot(P.x-k.x,P.z-k.z)<.75+R*.6&&P.y<k.y+h&&P.y+H>k.y){killPlayer('BURNED!','fire');return;}
+    }else if(k.k==='micro'){
+      const near=Math.abs(P.z-k.z)<2.0+R&&Math.abs(P.x-k.x)<2.0+R;
+      if(k.kind==='fan'){
+        const active=Math.sin(gt*2.3+k.ph)>.12;k.blades.rotation.z=gt*5;
+        if(active&&Math.abs(P.z-k.z)<4.2&&Math.abs(P.x-k.x)<4.8&&Math.abs(P.y-(k.y+1.2))<2.5){P.vx+=(k.x<P.x?1:-1)*13*dt;P.vz-=2.8*dt;}
+      }else if(k.kind==='pendulum'){
+        const a=Math.sin(gt*1.9+k.ph)*.78;k.pivot.rotation.z=a;const bx=k.x+Math.sin(a)*k.len,by=k.y+4.1-Math.cos(a)*k.len;
+        if(P.inv<=0&&Math.abs(P.z-k.z)<.9+R&&Math.hypot(P.x-bx,P.y+H*.55-by)<1.05+R){killPlayer('SWUNG INTO A PENDULUM!','crush');return;}
+      }else if(k.kind==='boulder'){
+        const bx=k.x+Math.sin(gt*k.sp+k.ph)*k.amp;k.ball.position.x=bx-k.x;k.ball.rotation.x=gt*3.4;k.ball.rotation.z=gt*2.1;
+        if(P.inv<=0&&Math.abs(P.z-k.z)<1.15+R&&Math.abs(P.x-bx)<1.15+R&&P.y<k.y+2.2&&P.y+H>k.y){killPlayer('BOULDER BONK!','crush');return;}
+      }else if(k.kind==='slam'){
+        const u=((gt*1.1+k.ph)%2.8+2.8)%2.8,drop=u<.38?5.1-u/.38*4.4:u<1.0?.7:5.1;
+        k.slam.position.y=drop;k.spikes.position.y=drop-.48;
+        if(P.inv<=0&&near&&P.y+H>k.y+drop-.3&&P.y<k.y+drop+.35){killPlayer('SLAMMED!','crush');return;}
+      }else if(k.kind==='spikes'){
+        const u=((gt*1.05+k.ph)%3.1+3.1)%3.1,up=u<1.0?Math.sin(u/1.0*Math.PI)*1.0:0;
+        k.spikes.forEach(q=>q.position.y=.3+up);
+        if(up>.58&&P.inv<=0&&near&&P.y<k.y+up+1.1&&P.y+H>k.y+.05){killPlayer('POP-UP SPIKES!','spike');return;}
+      }else if(k.kind==='shock'){
+        const u=((gt*1.25+k.ph)%3.2+3.2)%3.2,rad=u<1.15?u*3.0:-1;k.ring.scale.setScalar(rad>0?Math.max(.1,rad):.1);k.ring.visible=rad>0;
+        const d=Math.hypot(P.x-k.x,P.z-k.z);
+        if(rad>0&&P.inv<=0&&Math.abs(d-rad)<.42+R&&P.ground&&P.y<k.y+1.5){killPlayer('CAUGHT BY THE SHOCKWAVE!','hurt');return;}
+      }else if(k.kind==='magnet'){
+        const pull=1-Math.min(1,Math.abs(P.x-k.x)/4.8);if(Math.abs(P.z-k.z)<3.3&&Math.abs(P.y-k.y)<3.2)P.vx+=(P.x<k.x?1:-1)*pull*10*dt;
+      }else if(k.kind==='bumper'){
+        const pulse=.72+.28*Math.sin(gt*5+k.ph);k.cap.scale.set(1,pulse,1);
+        if(P.ground&&near&&P.y<=k.y+.55&&P.vy<=0&&k.cd<=0){P.vy=12.5;P.vx+=(P.x-k.x)*1.3;P.ground=false;k.cd=.85;}
+        k.cd=Math.max(0,k.cd-dt);
+      }else if(k.kind==='ink'){
+        k.shine.rotation.z=gt*.6;
+      }else if(k.kind==='conveyor'){
+        k.stripes.forEach((q,i)=>q.position.z=-1.5+((i+gt*2.2)%5)*.72);
+        if(near&&P.ground){P.vz+=(k.idx===1?1:-1)*5.5*dt;}
+      }
     }else{
       const A=k.T-1.6,u=((gt+k.ph)%k.T+k.T)%k.T;let b=3.6,sh=0;
       if(u>=A+1)b=mixN(.05,3.6,Math.min(1,(u-A-1)/.6));else if(u>=A+.62)b=.05;else if(u>=A+.5)b=mixN(3.6,.05,(u-A-.5)/.12);else if(u>=A)sh=(u-A)/.5;
@@ -811,6 +846,63 @@ function fireSeg(c){return corridorSeg(c,addFire,28,44);}
 CHUNK_TYPES.fire={n:'Fire Jets',f:fireSeg,min:4};
 // Mixed challenge families reuse the existing tested obstacle builders while changing their order.
 function comboChunk(c,steps){let exit={...c};for(const step of steps)exit=step(exit);return exit;}
+// v1.29: compact interactive set-pieces. Each occupies one normal-sized chunk;
+// variety comes from changing player movement/timing, not chaining extra corridors.
+const microMat=(c,op=1)=>new THREE.MeshBasicMaterial({color:c,transparent:op<1,opacity:op,depthWrite:op>=1});
+function microPiece(x,y,z,kind,idx){
+  const root=new THREE.Group();root.position.set(x,y,z);
+  const add=(geo,color,px=0,py=0,pz=0)=>{const m=new THREE.Mesh(geo,microMat(color));m.position.set(px,py,pz);root.add(m);return m;};
+  let data={k:'micro',kind,g:root,x,y,z,idx,ph:rnd()*TAU,cd:0};
+  if(kind==='pendulum'){
+    const pivot=new THREE.Group();pivot.position.y=4.1;root.add(pivot);
+    const chain=add(new THREE.CylinderGeometry(.045,.045,3.1,6),0x49434a,0,2.55,0);chain.rotation.z=.08;
+    const ball=add(new THREE.SphereGeometry(.72,10,8),0x48444b,0,1.0,0);ball.add(new THREE.Mesh(new THREE.TorusGeometry(.73,.07,5,14),microMat(0xff6b65)));
+    data.pivot=pivot;data.ball=ball;data.chain=chain;data.len=3.1;
+  }else if(kind==='boulder'){
+    const ball=add(new THREE.IcosahedronGeometry(1.05,1),0x77716c,0,1.05,0);ball.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.06,1)),microMat(0x37333a)));
+    data.ball=ball;data.baseX=x;data.amp=2.35;data.sp=1.4+rnd()*.45;
+  }else if(kind==='slam'){
+    const frame=add(new THREE.BoxGeometry(2.6,.32,1.7),0x6b5961,0,5.1,0);const spikes=add(new THREE.ConeGeometry(.22,.65,5),0xf05d59,0,4.62,0);spikes.rotation.z=Math.PI;
+    data.slam=frame;data.spikes=spikes;
+  }else if(kind==='spikes'){
+    const plate=add(new THREE.BoxGeometry(2.5,.12,2.5),0x55505a,0,.08,0);const spikes=[];
+    for(let i=0;i<5;i++){const q=add(new THREE.ConeGeometry(.22,.95,5),0xe85a58,(i-2)*.43,.3,0);spikes.push(q);}data.spikes=spikes;data.plate=plate;
+  }else if(kind==='fan'){
+    const hub=add(new THREE.CylinderGeometry(.38,.38,.32,10),0x5b5863,0,2.1,0);hub.rotation.x=Math.PI/2;
+    const blades=new THREE.Group();blades.position.set(0,2.1,.22);root.add(blades);
+    for(let i=0;i<4;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(.18,1.55,.12),microMat(0x8b9ca8));b.rotation.z=i*Math.PI/2;blades.add(b);}data.blades=blades;
+  }else if(kind==='shock'){
+    const drum=add(new THREE.CylinderGeometry(.8,.8,.65,12),0x5a515a,0,.33,0);const ring=add(new THREE.TorusGeometry(1,.08,6,24),0xffbd58,0,.68,0);ring.rotation.x=Math.PI/2;data.ring=ring;data.drum=drum;
+  }else if(kind==='magnet'){
+    const u=add(new THREE.BoxGeometry(.35,2.8,.55),0x4d5a71,-1.1,1.4,0),v=add(new THREE.BoxGeometry(.35,2.8,.55),0x4d5a71,1.1,1.4,0);
+    add(new THREE.TorusGeometry(.8,.08,6,18),0x7dc5e8,0,1.5,0);data.poles=[u,v];
+  }else if(kind==='bumper'){
+    const base=add(new THREE.CylinderGeometry(.8,.95,.35,10),0x4f6e60,0,.18,0),cap=add(new THREE.SphereGeometry(.72,10,8),0x83d8a2,0,.58,0);data.cap=cap;data.base=base;
+  }else if(kind==='ink'){
+    const puddle=add(new THREE.CylinderGeometry(1.18,1.18,.035,20),0x333b61,0,.03,0);const shine=add(new THREE.TorusGeometry(.88,.035,5,20),0x9ab5f0,0,.06,0);shine.rotation.x=Math.PI/2;data.puddle=puddle;data.shine=shine;
+  }else if(kind==='conveyor'){
+    const belt=add(new THREE.BoxGeometry(4.8,.12,3.8),0x6e7078,0,.05,0),stripes=[];
+    for(let i=0;i<5;i++){const q=add(new THREE.BoxGeometry(4.5,.025,.09),0xf0c56d,0,.12,-1.5+i*.72);stripes.push(q);}data.stripes=stripes;data.belt=belt;
+  }
+  reg(root,z);killers.push(data);return data;
+}
+function compactChallenge(c,kinds){
+  if(!Array.isArray(kinds))kinds=[kinds];
+  const x=c.x,y=c.y,e=c.z-c.d/2,L=30;
+  box(x,y,e-L/2,6,1,L);
+  const stations=[e-6,e-15,e-24];
+  stations.forEach((z,i)=>{
+    const kind=kinds[i%kinds.length],side=(i===1?1:-1),ox=(kind==='fan'||kind==='magnet'||kind==='pendulum'||kind==='boulder'||kind==='slam'||kind==='spikes')?side*1.35:0;
+    const m=microPiece(x+ox,y,z,kind,i);
+    if(kind==='ink'){
+      const q=box(x,y+.08,z,2.6,.08,3.2,0x343b66);q.surf='ice';
+    }else if(kind==='conveyor'){
+      const q=box(x,y+.08,z,4.8,.08,3.8,0x6e7078);q.surf=i===1?'ice':'boost';
+    }
+  });
+  return cpPlat(x,y,e-L-4,6);
+}
+
 const EXTRA_CHUNKS={
   mix_hop_saw:{n:'Hop Saw Run',f:c=>comboChunk(c,[hopSeg,sawSeg]),min:5},
   crumble_laser:{n:'Crumble Laser',f:c=>comboChunk(c,[fadeSeg,laserSeg]),min:5},
@@ -841,7 +933,17 @@ const EXTRA_CHUNKS={
   spring_sawmill:{n:'Springboard Sawmill',f:c=>comboChunk(c,[padSeg,sawSeg,fadeSeg]),min:15,maxY:6},
   skyhook_gauntlet:{n:'Skyhook Gauntlet',f:c=>comboChunk(c,[climbSeg,zipSeg,gauntletSeg]),min:16,maxY:3},
   vanishing_maze:{n:'Vanishing Zigzag',f:c=>comboChunk(c,[zigzagSeg,fadeSeg,moverSeg]),min:17},
-  redline_relay:{n:'Redline Relay',f:c=>comboChunk(c,[boostSeg,laserSeg,sweeperSeg]),min:18}
+  redline_relay:{n:'Redline Relay',f:c=>comboChunk(c,[boostSeg,laserSeg,sweeperSeg]),min:18},
+  fan_pendulum_spikes:{n:'Fan-Pendulum Mix',f:c=>compactChallenge(c,['fan','pendulum','spikes']),min:5},
+  boulder_slam_shock:{n:'Boulder Shock Run',f:c=>compactChallenge(c,['boulder','slam','shock']),min:6},
+  ink_bumper_conveyor:{n:'Ink Bounce Switch',f:c=>compactChallenge(c,['ink','bumper','conveyor']),min:4},
+  magnet_fan_boulder:{n:'Magnet Storm',f:c=>compactChallenge(c,['magnet','fan','boulder']),min:7},
+  spikes_ink_pendulum:{n:'Trapfloor Swing',f:c=>compactChallenge(c,['spikes','ink','pendulum']),min:7},
+  shock_bumper_slam:{n:'Shock-Bounce Slam',f:c=>compactChallenge(c,['shock','bumper','slam']),min:8},
+  conveyor_boulder_fan:{n:'Moving Floor Mayhem',f:c=>compactChallenge(c,['conveyor','boulder','fan']),min:6},
+  magnet_spikes_slam:{n:'Magnetic Trapline',f:c=>compactChallenge(c,['magnet','spikes','slam']),min:9},
+  pendulum_ink_shock:{n:'Swing-Slick Shock',f:c=>compactChallenge(c,['pendulum','ink','shock']),min:8},
+  bumper_magnet_boulder:{n:'Bumper Magnet Run',f:c=>compactChallenge(c,['bumper','magnet','boulder']),min:10}
 };
 Object.assign(CHUNK_TYPES,EXTRA_CHUNKS);
 function groundYAt(x,y,z){let b=null;for(const p of plats)if(x>=p.x0-.1&&x<=p.x1+.1&&z>=p.z0-.1&&z<=p.z1+.1&&p.y1<=y+.5&&(b===null||p.y1>b))b=p.y1;return b;}
