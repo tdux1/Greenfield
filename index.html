@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.39">
-<title>Pen Parkour v1.39 · Sketchbook</title>
+<meta name="game-version" content="1.40">
+<title>Pen Parkour v1.40 · Admin Fix</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -97,14 +97,14 @@ canvas{display:block;touch-action:none}
 #chatHint{position:fixed;left:14px;bottom:14px;z-index:7;pointer-events:none;padding:5px 9px;border:1px solid #171717;border-radius:7px;background:#fffdf0dd;font:12px Arial,sans-serif;color:#333}
 @media(max-width:600px){#chatPanel{left:8px;bottom:8px;width:calc(100vw - 16px)}#chatLog{height:145px}#chatHint{left:8px;bottom:8px}}
 
-#adminOverlay{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:18px;background:#171717aa;backdrop-filter:blur(5px)}
+#adminOverlay{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;padding:18px;background:#171717aa;backdrop-filter:blur(5px);pointer-events:auto;overscroll-behavior:contain}#adminOverlay[aria-hidden="true"]{pointer-events:none}#adminCard{max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #adminCard{width:min(430px,94vw);padding:22px;background:#fffdf2;border:3px solid #171717;border-radius:18px 7px 16px 7px;box-shadow:7px 7px 0 #171717;font-family:"Segoe Print","Comic Sans MS",cursive;color:#171717}
 #adminCard h2{margin:0 0 5px;font-size:25px}#adminCard p{margin:0 0 14px;color:#68645a;font:13px Arial,sans-serif}
 #adminCard input,#adminCard select{box-sizing:border-box;width:100%;padding:11px 12px;border:2px solid #171717;border-radius:10px;background:white;font:15px Arial,sans-serif;margin:5px 0 10px;outline:none}
 #adminCard button{border:2px solid #171717;border-radius:10px;padding:9px 13px;background:#f2d94e;font-weight:bold;cursor:pointer;box-shadow:2px 2px 0 #171717}
 #adminCard button:active{transform:translate(2px,2px);box-shadow:none}#adminActions{display:flex;gap:9px}#adminActions button{flex:1}
 #adminStatus{min-height:18px;font:12px Arial,sans-serif;color:#b3261e;margin:0 0 8px}#adminClose{background:#fff!important}
-#adminOpenBtn{position:fixed;right:14px;bottom:14px;z-index:29;padding:9px 12px;border:2px solid #171717;border-radius:10px;background:#f2d94e;color:#171717;font-weight:800;box-shadow:3px 3px 0 #171717;cursor:pointer}#adminOpenBtn:hover{filter:brightness(1.06)}
+#adminOpenBtn{position:fixed;right:14px;bottom:14px;z-index:99999;padding:9px 12px;border:2px solid #171717;border-radius:10px;background:#f2d94e;color:#171717;font-weight:800;box-shadow:3px 3px 0 #171717;cursor:pointer}#adminOpenBtn:hover{filter:brightness(1.06)}
 
 
 /* v1.39 hand-drawn HUD */
@@ -121,7 +121,7 @@ canvas{display:block;touch-action:none}
 <body>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.39</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.40</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -150,14 +150,14 @@ canvas{display:block;touch-action:none}
 
 <button id="adminOpenBtn" type="button" title="Open admin console">ADMIN · `</button>
 <div id="adminOverlay" aria-hidden="true"><div id="adminCard">
-  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.36</small></h2>
+  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.40</small></h2>
   <p id="adminHint">ADMIN ACCESS · Enter the server password.</p>
   <div id="adminAuthPane"><input id="adminPassword" type="password" placeholder="Admin password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" maxlength="64"><div id="adminAuthActions"><button id="adminLogin">Unlock</button> <button id="adminClose">Close</button></div></div>
   <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><button id="adminHudToggle" type="button" style="width:100%;margin:0 0 10px;background:#dce8f7">Show advanced HUD</button><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><div id="adminFlyControls" style="margin-top:12px;padding:10px;border:2px dashed #171717;border-radius:10px;background:#fff8d8"><label for="adminFlySpeed" style="display:block;font: bold 13px Arial,sans-serif">Fly speed: <output id="adminFlySpeedValue">16</output></label><input id="adminFlySpeed" type="range" min="2" max="60" step="1" value="16" style="width:100%;margin:8px 0"><small style="font:12px Arial,sans-serif">WASD fly toward camera aim · Space rise · X descend · Smooth acceleration · Speed applies instantly.</small></div></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.39';
+const GAME_VERSION='1.40';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -1861,7 +1861,7 @@ function openAdmin(){
   const connected=!!(netReady&&netSocket&&netSocket.readyState===WebSocket.OPEN);
   document.getElementById('adminHint').textContent=connected?(adminUnlocked?'ADMIN ACCESS GRANTED':'ADMIN ACCESS · Enter the server password.'):'ADMIN ACCESS · Server connection required.';
   if(!connected)adminStatus.textContent='Connect to the game server first.';
-  if(!adminUnlocked&&connected){const field=document.getElementById('adminPassword');field.value='';requestAnimationFrame(()=>{field.focus();field.select();});}
+  if(!adminUnlocked&&connected){const field=document.getElementById('adminPassword');field.value='';requestAnimationFrame(()=>{field.focus({preventScroll:true});field.select();});}
 }
 function closeAdmin(){adminOverlay.style.display='none';adminOverlay.setAttribute('aria-hidden','true');}
 function adminSend(type,data={}){if(netReady&&netSocket?.readyState===WebSocket.OPEN)netSocket.send(JSON.stringify({type,...data}));else adminStatus.textContent='Not connected to server.';}
@@ -1880,7 +1880,7 @@ document.getElementById('adminOverlay').addEventListener('click',e=>{if(e.target
 
 // Admin shortcut: open on a single press (Backquote is often Shift+` on non-US layouts).
 function isAdminShortcut(e){return e.code==="Backquote"||e.key==="`"||e.key==="~"||e.keyCode===192;}
-addEventListener("keydown",e=>{if(isTypingTarget(e))return;if(adminFly&&playing&&document.pointerLockElement===renderer.domElement&&e.ctrlKey&&(e.code==="KeyW"||e.code==="KeyS")){e.preventDefault();}if(isAdminShortcut(e)){e.preventDefault();if(!e.repeat)openAdmin();return;}keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
+addEventListener("keydown",e=>{if(adminOverlay?.style.display==="flex"){if(e.key==="Escape"){e.preventDefault();closeAdmin();}return;}if(isTypingTarget(e))return;if(adminFly&&playing&&document.pointerLockElement===renderer.domElement&&e.ctrlKey&&(e.code==="KeyW"||e.code==="KeyS")){e.preventDefault();}if(isAdminShortcut(e)){e.preventDefault();if(!e.repeat)openAdmin();return;}keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
 addEventListener("keyup",e=>{if(isAdminShortcut(e)||isTypingTarget(e))return;keys[e.code]=false;});
 document.getElementById('adminOpenBtn').addEventListener('click',openAdmin);
 addEventListener("mousemove",e=>{
