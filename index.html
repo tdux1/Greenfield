@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.29">
-<title>Pen Parkour v1.29</title>
+<meta name="game-version" content="1.31">
+<title>Pen Parkour v1.31</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -96,7 +96,7 @@ canvas{display:block;touch-action:none}
 <body>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.29</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.31</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -117,14 +117,14 @@ canvas{display:block;touch-action:none}
 
 <button id="adminOpenBtn" type="button" title="Open admin console">ADMIN · `</button>
 <div id="adminOverlay" aria-hidden="true"><div id="adminCard">
-  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.29</small></h2>
+  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.31</small></h2>
   <p id="adminHint">ADMIN ACCESS · Enter the server password.</p>
   <div id="adminAuthPane"><input id="adminPassword" type="password" placeholder="Admin password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" maxlength="64"><div id="adminAuthActions"><button id="adminLogin">Unlock</button> <button id="adminClose">Close</button></div></div>
-  <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><div id="adminFlyControls" style="margin-top:12px;padding:10px;border:2px dashed #171717;border-radius:10px;background:#fff8d8"><label for="adminFlySpeed" style="display:block;font: bold 13px Arial,sans-serif">Fly speed: <output id="adminFlySpeedValue">16</output></label><input id="adminFlySpeed" type="range" min="2" max="60" step="1" value="16" style="width:100%;margin:8px 0"><small style="font:12px Arial,sans-serif">WASD move · Space rise · Ctrl descend · Speed applies instantly while flying.</small></div></div>
+  <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><div id="adminFlyControls" style="margin-top:12px;padding:10px;border:2px dashed #171717;border-radius:10px;background:#fff8d8"><label for="adminFlySpeed" style="display:block;font: bold 13px Arial,sans-serif">Fly speed: <output id="adminFlySpeedValue">16</output></label><input id="adminFlySpeed" type="range" min="2" max="60" step="1" value="16" style="width:100%;margin:8px 0"><small style="font:12px Arial,sans-serif">WASD fly toward camera aim · Space rise · X descend · Smooth acceleration · Speed applies instantly.</small></div></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.29';
+const GAME_VERSION='1.31';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -507,7 +507,7 @@ function updGlassBits(dt){
   for(let i=glassBits.length-1;i>=0;i--){const b=glassBits[i];b.life-=dt;b.v.y-=15*dt;b.m.position.addScaledVector(b.v,dt);b.m.rotation.x+=b.spin.x*dt;b.m.rotation.y+=b.spin.y*dt;b.m.rotation.z+=b.spin.z*dt;b.m.material.opacity=Math.max(0,Math.min(.82,b.life));if(b.life<=0){scene.remove(b.m);b.m.geometry.dispose();glassBits.splice(i,1);}}
 }
 function glassBridge(c){
-  let e=c.z-c.d/2-1;const x=c.x,y=c.y,rows=8,step=4.15,pw=2.55,pd=3.25,gap=.34;
+  let e=c.z-c.d/2-1;const x=c.x,y=c.y,rows=6,step=3.65,pw=2.55,pd=3.25,gap=.34;
   for(let i=0;i<rows;i++){
     const z=e-1.7-i*step,side=rnd()<.5?-1:1;
     for(const lane of[-1,1]){
@@ -537,7 +537,7 @@ function levelGate(c){
 // Every chunk is described by {type, seed, entry, exit, bounds}. Geometry is rebuilt from the seed
 // whenever a chunk streams back in, so far-away chunks cost no memory, collision or draw calls.
 let killers=[],chunks=[],curExit=null,curD=0,curChunkIdx=0,curChunkName='Start',streamClock=0,loadedChunks=0;
-const CHUNK_AHEAD=225,CHUNK_BEHIND=125,UNLOAD_AHEAD=315,UNLOAD_BEHIND=185;
+const CHUNK_AHEAD=145,CHUNK_BEHIND=85,UNLOAD_AHEAD=205,UNLOAD_BEHIND=125;
 const J_V=8.2,J_G=22,RUN=8.5,mixN=(a,b,t)=>a+(b-a)*t;
 // Horizontal distance a sprinting runner covers while rising/falling to a surface dy above the take-off height.
 function reach(dy,v=J_V,run=RUN){const d=v*v-2*J_G*dy;return d<=0?0:run*(v+Math.sqrt(d))/J_G;}
@@ -547,27 +547,27 @@ function hopTo(e,x,y,o,i){
   if(y>8)hi=Math.min(hi,0);if(y>13)hi=Math.min(hi,-.4);if(y<-4)lo=Math.max(lo,.2);if(lo>hi)lo=hi;
   const dy=lo+(hi-lo)*rnd(),L=reach(dy)*o.f;
   let dx=o.dxFn?o.dxFn(i):(rnd()-.5)*2*o.dx;dx=Math.max(-L*.7,Math.min(L*.7,dx));
-  const gap=Math.max(dy>.5?1.7:1.2,Math.min(5.6,Math.sqrt(L*L-dx*dx)));
+  const gap=Math.max(dy>.5?1.35:1.0,Math.min(4.35,Math.sqrt(L*L-dx*dx)));
   const nx=Math.max(-12,Math.min(12,x+dx)),ny=y+dy,z=e-gap-o.d/2;
   const p=o.make?o.make(nx,ny,z,o.w,o.d,i):box(nx,ny,z,o.w,1,o.d,o.col||INK);
   return{p,x:nx,y:ny,e:z-o.d/2};
 }
 function chainSeg(c,o){o.d=o.d||o.w;let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<o.n;i++){const r=hopTo(e,x,y,o,i);x=r.x;y=r.y;e=r.e;}return cpPlat(x,y,e-5,6);}
-function hopSeg(c){return chainSeg(c,{n:Math.round(mixN(9,14,curD)),w:mixN(2.8,1.9,curD),f:mixN(.5,.76,curD),dx:mixN(1.6,3.2,curD),up:.6,down:.9});}
+function hopSeg(c){return chainSeg(c,{n:Math.round(mixN(6,9,curD)),w:mixN(3,2.2,curD),f:mixN(.43,.62,curD),dx:mixN(1.3,2.6,curD),up:.55,down:.75});}
 function climbSeg(c){
-  const half=Math.round(mixN(5,7,curD)),up=c.y>6?false:c.y<-2?true:rnd()<.5;
+  const half=Math.round(mixN(3,4,curD)),up=c.y>6?false:c.y<-2?true:rnd()<.5;
   return chainSeg(c,{n:half*2,w:mixN(2.9,2.2,curD),f:mixN(.5,.7,curD),dx:1.4,up:1,down:1,rng:i=>((i<half)===up)?[.5,1]:[-1.4,-.5],col:0x477c9b});
 }
-function zigzagSeg(c){return chainSeg(c,{n:Math.round(mixN(9,13,curD)),w:mixN(2.6,2,curD),f:mixN(.55,.74,curD),dx:3,up:.5,down:.6,dxFn:i=>(i%2?1:-1)*mixN(2.4,4.2,curD)});}
+function zigzagSeg(c){return chainSeg(c,{n:Math.round(mixN(6,8,curD)),w:mixN(2.9,2.3,curD),f:mixN(.48,.64,curD),dx:2.5,up:.45,down:.55,dxFn:i=>(i%2?1:-1)*mixN(2,3.3,curD)});}
 function fadeSeg(c){
-  return chainSeg(c,{n:Math.round(mixN(9,14,curD)),w:mixN(2.7,2.1,curD),f:mixN(.5,.7,curD),dx:mixN(1.5,3,curD),up:.5,down:.7,
+  return chainSeg(c,{n:Math.round(mixN(6,9,curD)),w:mixN(2.9,2.3,curD),f:mixN(.45,.61,curD),dx:mixN(1.3,2.5,curD),up:.45,down:.6,
     make:(x,y,z,w,d)=>{const p=boxT(x,y,z,w,1,d,0x3a7d5c,0xe6f0dc,true);
       for(let j=0;j<6;j++){const blade=new THREE.Mesh(grassBladeGeo,grassMats[j%3]);blade.position.set((rnd()-.5)*(w-.35),.61,(rnd()-.5)*(d-.35));blade.rotation.z=(rnd()-.5)*.7;p.g.add(blade);}
       p.fade={s:0,t:0,dur:1+rnd()*.5,bx:p.g.position.x,by:p.g.position.y,bz:p.g.position.z};p.g.userData.keepVis=true;fades.push(p);return p;}});
 }
 function shiftPlat(p,ax,d){if(ax==='x'){p.x0+=d;p.x1+=d;p.g.position.x+=d;}else if(ax==='y'){p.y0+=d;p.y1+=d;p.g.position.y+=d;}else{p.z0+=d;p.z1+=d;p.g.position.z+=d;}}
 function moverSeg(c){
-  let e=c.z-c.d/2,x=c.x,y=c.y;const n=Math.round(mixN(6,10,curD)),axs=['x','y','z','x','z','y'];
+  let e=c.z-c.d/2,x=c.x,y=c.y;const n=Math.round(mixN(4,7,curD)),axs=['x','y','z','x','z','y'];
   for(let i=0;i<n;i++){
     const ax=axs[(i+(rnd()*3|0))%6],amp=ax==='x'?mixN(2.2,4,curD):ax==='y'?mixN(1,1.8,curD):mixN(.8,1.4,curD);
     const w=mixN(3.2,2.4,curD),dy=ax==='y'?0:(rnd()-.5)*.8,gap=Math.max(1.5,reach(dy)*.5);
@@ -579,10 +579,10 @@ function moverSeg(c){
   return cpPlat(x,y,e-5.5,6);
 }
 function spikeField(c){
-  const e=c.z-c.d/2,x=c.x,y=c.y,L=Math.round(mixN(26,44,curD));
+  const e=c.z-c.d/2,x=c.x,y=c.y,L=Math.round(mixN(17,27,curD));
   box(x,y,e-2-L/2,6,1,L);
-  const rows=Math.floor((L-6)/6.2);
-  for(let i=0;i<rows;i++){const z=e-6-i*6.2;if(rnd()<mixN(.55,.15,curD)){spikes(x+(rnd()<.5?-1.5:1.5),y,z,3);}else spikes(x,y,z,6);}
+  const rows=Math.floor((L-5)/4.8);
+  for(let i=0;i<rows;i++){const z=e-4.8-i*4.8;if(rnd()<mixN(.55,.15,curD)){spikes(x+(rnd()<.5?-1.5:1.5),y,z,3);}else spikes(x,y,z,6);}
   return cpPlat(x,y,e-2-L-4.5,6);
 }
 function padObj(x,y,pz){
@@ -591,10 +591,10 @@ function padObj(x,y,pz){
   reg(g,pz);pads.push({x0:x-.9,x1:x+.9,z0:pz-.9,z1:pz+.9,y});
 }
 function padSeg(c){
-  let e=c.z-c.d/2,x=c.x,y=c.y,last=null;const n=Math.round(mixN(3,5,curD));
+  let e=c.z-c.d/2,x=c.x,y=c.y,last=null;const n=Math.round(mixN(2,3,curD));
   for(let i=0;i<n;i++){
     padObj(x,y,e+1.6);
-    const dy=1.2+rnd()*1.2,gap=Math.max(3,Math.min(7,reach(dy,16)*mixN(.45,.58,curD)));
+    const dy=1.2+rnd()*1.2,gap=Math.max(2.4,Math.min(5.2,reach(dy,16)*mixN(.38,.48,curD)));
     const nx=Math.max(-10,Math.min(10,x+(rnd()-.5)*3)),ny=y+dy,z=e-gap-4;
     if(i===n-1)last=cpPlat(nx,ny,z,8);else box(nx,ny,z,6,1,8);
     x=nx;y=ny;e=z-4;
@@ -608,7 +608,7 @@ function zipSpan(c,len,endDepth){
   zips.push({ax:px,ay:y+3.4,az,bx:px,by:y+3.4,bz,len,dx:0,dz:-1});
   return cpPlat(x,y,bz-3.5,endDepth);
 }
-function zipSeg(c){return zipSpan(zipSpan(c,Math.round(mixN(32,44,curD)),12),Math.round(mixN(36,50,curD)),9);}
+function zipSeg(c){return zipSpan(c,Math.round(mixN(22,28,curD)),8);}
 function sweepObj(x,y,cz,L,w,th0){
   const root=new THREE.Group();root.position.set(x,y,cz);
   const arm=new THREE.Group();arm.position.y=.5;
@@ -619,12 +619,12 @@ function sweepObj(x,y,cz,L,w,th0){
   sweepers.push({g:root,arm,x,y,z:cz,len:L,hw:.225,w,th0});
 }
 function sweeperSeg(c){
-  let e=c.z-c.d/2;const x=c.x,y=c.y,np=curD>.65?3:2,cross=curD>.45;
+  let e=c.z-c.d/2;const x=c.x,y=c.y,np=curD>.65?2:1,cross=curD>.45;
   for(let k=0;k<np;k++){
-    const cz=e-(k?reach(0)*.42:1.8)-6.5;box(x,y,cz,13,1,13,0x2f5f9f);
+    const cz=e-(k?reach(0)*.32:1.4)-4.8;box(x,y,cz,10,1,10,0x2f5f9f);
     const w=(rnd()<.5?-1:1)*(cross?mixN(1.2,1.7,curD):mixN(1.3,2.2,curD)),th=rnd()*TAU;
-    sweepObj(x,y,cz,6.4,w,th);if(cross)sweepObj(x,y,cz,6.4,w,th+Math.PI/2);
-    e=cz-6.5;
+    sweepObj(x,y,cz,4.8,w,th);if(cross)sweepObj(x,y,cz,4.8,w,th+Math.PI/2);
+    e=cz-4.8;
   }
   return cpPlat(x,y,e-4.2,6);
 }
@@ -636,8 +636,8 @@ function boostSeg(c){
   const ice=len=>{const zc=e-len/2,I=boxT(x,y,zc,3.6,1,len,0x3b9bc4,0xe3f6ff);I.surf='ice';const sh=[];
     for(let z=e-1.2;z>e-len+1;z-=2)sh.push([x-1.2,y+.03,z],[x-.4,y+.03,z-.8]);
     const g=new THREE.Group();g.add(lineG(sh,0x3b9bc4));reg(g,zc);e-=len;};
-  const gS=mixN(3.8,5.8,curD),gI=mixN(3,4.3,curD);
-  e-=1.4;strip(20);e-=gS;ice(8);e-=gI;strip(16);e-=gS;ice(8);e-=gI;
+  const gS=mixN(2.8,4.2,curD),gI=mixN(2.4,3.4,curD);
+  e-=1;strip(12);e-=gS;ice(6);e-=gI;strip(10);e-=gS;ice(6);e-=gI;
   return cpPlat(x,y,e-6,12);
 }
 // ---- insta-kill hazards ----
@@ -688,13 +688,13 @@ function addLasers(x,y,e,len){const n=Math.floor((len-9)/5.8),kinds=['low','high
   for(let i=0;i<n;i++){let kind=kinds[(rnd()*kinds.length)|0];if(curD>.5&&rnd()<.4)kind='full';
     laserObj(x,y,e-6-i*5.8,6,kind,mixN(3.4,2.8,curD),mixN(1,1.5,curD),i*.66+(rnd()-.5)*mixN(0,1.4,curD));}}
 function addCrushers(x,y,e,len){const n=Math.floor((len-9)/6.4),T=mixN(3.8,3.1,curD);for(let i=0;i<n;i++)crushObj(x,y,e-7-i*6.4,6,T,rnd()*T);}
-function corridorSeg(c,add,lo,hi){const e0=c.z-c.d/2-2,len=Math.round(mixN(lo,hi,curD)),x=c.x,y=c.y;box(x,y,e0-len/2,6,1,len);add(x,y,e0,len);return cpPlat(x,y,e0-len-4,6);}
+function corridorSeg(c,add,lo,hi){const e0=c.z-c.d/2-2,len=Math.round(mixN(lo*.68,hi*.62,curD)),x=c.x,y=c.y;box(x,y,e0-len/2,6,1,len);add(x,y,e0,len);return cpPlat(x,y,e0-len-4,6);}
 function sawSeg(c){return corridorSeg(c,addSaws,28,46);}
 function laserSeg(c){return corridorSeg(c,addLasers,30,48);}
 function crushSeg(c){return corridorSeg(c,addCrushers,30,48);}
 function gauntletSeg(c){
-  let e=c.z-c.d/2-2;const x=c.x,y=c.y,adders=[addLasers,addSaws,addCrushers,addFire],st=(rnd()*4)|0,len=18+Math.round(curD*6);
-  for(let i=0;i<3;i++){box(x,y,e-len/2,6,1,len);adders[(st+i)%4](x,y,e,len);e-=len+(i<2?reach(0)*.45:0);}
+  let e=c.z-c.d/2-2;const x=c.x,y=c.y,adders=[addLasers,addSaws,addCrushers,addFire],st=(rnd()*4)|0,len=12+Math.round(curD*4);
+  for(let i=0;i<2;i++){box(x,y,e-len/2,6,1,len);adders[(st+i)%4](x,y,e,len);e-=len+(i<2?reach(0)*.45:0);}
   return cpPlat(x,y,e-4,6);
 }
 function ladderRun(c){return climbSeg(ladder(c));}
@@ -748,7 +748,7 @@ function setChunkVisible(ch,v){ch.vis=v;for(const o of ch.refs.objs)if(!o.g.user
 function streamChunks(z,maxBuild){
   let built=0;
   while(built<maxBuild&&curExit.z-curExit.d/2>z-CHUNK_AHEAD){planNext();built++;}
-  let idx=curChunkIdx;const vd=(S.draw||70)+40;
+  let idx=curChunkIdx;const vd=Math.min(90,(S.draw||60)+20);
   for(const ch of chunks){
     const ahead=z>ch.zTop,dist=ahead?z-ch.zTop:(z<ch.zBot?ch.zBot-z:0);
     if(dist===0)idx=ch.i;
@@ -757,7 +757,7 @@ function streamChunks(z,maxBuild){
     if(ch.loaded&&(dist<vd)!==ch.vis)setChunkVisible(ch,dist<vd);
   }
   if(idx!==curChunkIdx){curChunkIdx=idx;curChunkName=chunks[idx].name;skyTarget.setHex((ZONE[chunks[idx].type]||ZONE.hop)[1]);
-    if(idx>maxChunk){maxChunk=idx;const finished=Math.floor((idx+1)/6);if(finished>completedLevels){completedLevels=finished;const base=250+finished*125;const difficulty=1+finished*.08;const award=Math.round(base*difficulty);score+=award;if(score>bestScore){bestScore=score;try{localStorage.setItem('penParkourBestScore',String(bestScore));}catch(e){}}pop.textContent='LEVEL '+finished+' COMPLETE · +'+award+' SCORE';popA=1.8;}}}
+    if(idx>maxChunk){maxChunk=idx;const finished=Math.floor((idx+1)/8);if(finished>completedLevels){completedLevels=finished;const base=250+finished*125;const difficulty=1+finished*.08;const award=Math.round(base*difficulty);score+=award;if(score>bestScore){bestScore=score;try{localStorage.setItem('penParkourBestScore',String(bestScore));}catch(e){}}pop.textContent='LEVEL '+finished+' COMPLETE · +'+award+' SCORE';popA=1.8;}}}
 }
 function initCourse(){
   curExit=null;curD=0;curChunkIdx=0;curChunkName='Start';loadedChunks=0;streamClock=0;maxChunk=0;completedLevels=0;score=0;cpDone.clear();flags=[];skyTarget.setHex(0xf4f1e6);
@@ -888,9 +888,9 @@ function microPiece(x,y,z,kind,idx){
 }
 function compactChallenge(c,kinds){
   if(!Array.isArray(kinds))kinds=[kinds];
-  const x=c.x,y=c.y,e=c.z-c.d/2,L=30;
+  const x=c.x,y=c.y,e=c.z-c.d/2,L=22;
   box(x,y,e-L/2,6,1,L);
-  const stations=[e-6,e-15,e-24];
+  const stations=[e-4.5,e-11,e-17.5];
   stations.forEach((z,i)=>{
     const kind=kinds[i%kinds.length],side=(i===1?1:-1),ox=(kind==='fan'||kind==='magnet'||kind==='pendulum'||kind==='boulder'||kind==='slam'||kind==='spikes')?side*1.35:0;
     const m=microPiece(x+ox,y,z,kind,i);
@@ -922,7 +922,7 @@ const EXTRA_CHUNKS={
   grass_sprint:{n:'Grass Sprint',f:c=>comboChunk(c,[fadeSeg,hopSeg]),min:3},
   grass_collapse:{n:'Collapsing Meadow',f:c=>comboChunk(c,[fadeSeg,fadeSeg]),min:5},
   laser_weave:{n:'Laser Weave',f:c=>comboChunk(c,[laserSeg,zigzagSeg]),min:7},
-  triple_mix:{n:'Triple Trouble',f:c=>comboChunk(c,[moverSeg,fadeSeg,sawSeg]),min:10},
+  triple_mix:{n:'Triple Trouble',f:c=>compactChallenge(c,['boulder','ink','pendulum']),min:10},
   sky_steps:{n:'Sky Steps',f:c=>comboChunk(c,[climbSeg,glassBridge]),min:9,maxY:6},
   pinball_run:{n:'Pinball Run',f:c=>comboChunk(c,[padSeg,moverSeg,boostSeg]),min:11,maxY:6},
   glassfall:{n:'Glassfall Crossing',f:c=>comboChunk(c,[glassBridge,fadeSeg]),min:12,maxY:6},
@@ -930,10 +930,10 @@ const EXTRA_CHUNKS={
   laser_zipline:{n:'Laser Zipline',f:c=>comboChunk(c,[zipSeg,laserSeg]),min:13,maxY:6},
   crusher_dance:{n:'Crusher Dancefloor',f:c=>comboChunk(c,[zigzagSeg,crushSeg]),min:13},
   ember_bridge:{n:'Ember Glass Bridge',f:c=>comboChunk(c,[glassBridge,fireSeg]),min:14,maxY:6},
-  spring_sawmill:{n:'Springboard Sawmill',f:c=>comboChunk(c,[padSeg,sawSeg,fadeSeg]),min:15,maxY:6},
-  skyhook_gauntlet:{n:'Skyhook Gauntlet',f:c=>comboChunk(c,[climbSeg,zipSeg,gauntletSeg]),min:16,maxY:3},
-  vanishing_maze:{n:'Vanishing Zigzag',f:c=>comboChunk(c,[zigzagSeg,fadeSeg,moverSeg]),min:17},
-  redline_relay:{n:'Redline Relay',f:c=>comboChunk(c,[boostSeg,laserSeg,sweeperSeg]),min:18},
+  spring_sawmill:{n:'Springboard Sawmill',f:c=>compactChallenge(c,['bumper','spikes','conveyor']),min:15,maxY:6},
+  skyhook_gauntlet:{n:'Skyhook Gauntlet',f:c=>compactChallenge(c,['fan','pendulum','bumper']),min:16,maxY:3},
+  vanishing_maze:{n:'Vanishing Zigzag',f:c=>compactChallenge(c,['ink','spikes','magnet']),min:17},
+  redline_relay:{n:'Redline Relay',f:c=>compactChallenge(c,['shock','slam','fan']),min:18},
   fan_pendulum_spikes:{n:'Fan-Pendulum Mix',f:c=>compactChallenge(c,['fan','pendulum','spikes']),min:5},
   boulder_slam_shock:{n:'Boulder Shock Run',f:c=>compactChallenge(c,['boulder','slam','shock']),min:6},
   ink_bumper_conveyor:{n:'Ink Bounce Switch',f:c=>compactChallenge(c,['ink','bumper','conveyor']),min:4},
@@ -943,7 +943,15 @@ const EXTRA_CHUNKS={
   conveyor_boulder_fan:{n:'Moving Floor Mayhem',f:c=>compactChallenge(c,['conveyor','boulder','fan']),min:6},
   magnet_spikes_slam:{n:'Magnetic Trapline',f:c=>compactChallenge(c,['magnet','spikes','slam']),min:9},
   pendulum_ink_shock:{n:'Swing-Slick Shock',f:c=>compactChallenge(c,['pendulum','ink','shock']),min:8},
-  bumper_magnet_boulder:{n:'Bumper Magnet Run',f:c=>compactChallenge(c,['bumper','magnet','boulder']),min:10}
+  bumper_magnet_boulder:{n:'Bumper Magnet Run',f:c=>compactChallenge(c,['bumper','magnet','boulder']),min:10},
+  fan_bumper_ink:{n:'Fan Bounce Slick',f:c=>compactChallenge(c,['fan','bumper','ink']),min:5},
+  pendulum_conveyor_shock:{n:'Swinging Conveyor',f:c=>compactChallenge(c,['pendulum','conveyor','shock']),min:8},
+  boulder_spike_ink:{n:'Boulder Trap Dash',f:c=>compactChallenge(c,['boulder','spikes','ink']),min:7},
+  magnet_slam_bumper:{n:'Magnet Slam Room',f:c=>compactChallenge(c,['magnet','slam','bumper']),min:9},
+  shock_fan_pendulum:{n:'Shockwave Swing',f:c=>compactChallenge(c,['shock','fan','pendulum']),min:11},
+  conveyor_ink_spikes:{n:'Slippery Spike Belt',f:c=>compactChallenge(c,['conveyor','ink','spikes']),min:6},
+  slam_boulder_magnet:{n:'Heavy Metal Run',f:c=>compactChallenge(c,['slam','boulder','magnet']),min:12},
+  bumper_shock_fan:{n:'Bounce Pulse Course',f:c=>compactChallenge(c,['bumper','shock','fan']),min:10}
 };
 Object.assign(CHUNK_TYPES,EXTRA_CHUNKS);
 function groundYAt(x,y,z){let b=null;for(const p of plats)if(x>=p.x0-.1&&x<=p.x1+.1&&z>=p.z0-.1&&z<=p.z1+.1&&p.y1<=y+.5&&(b===null||p.y1>b))b=p.y1;return b;}
@@ -1623,7 +1631,7 @@ function connectMultiplayer(){
     }else if(m.type==='player_join'){upsertRemote(m.player);setNetStatus('Online · '+(remotePlayers.size+1)+' runner(s)','#1a8f4d');}
     else if(m.type==='admin_auth_result'){if(m.ok){adminUnlocked=true;adminAuthPane.style.display='none';adminCommandPane.style.display='block';document.getElementById('adminHint').textContent='ADMIN ACCESS GRANTED';adminStatus.style.color='#18733b';adminStatus.textContent='Unlocked. Commands are server-validated.';}else{adminUnlocked=false;adminStatus.style.color='#b3261e';adminStatus.textContent=m.message||'Incorrect password.';document.getElementById('adminPassword').value='';}}
     else if(m.type==='admin_result'){adminStatus.style.color=m.ok?'#18733b':'#b3261e';adminStatus.textContent=m.message|| (m.ok?'Command complete.':'Command failed.');}
-    else if(m.type==='admin_fly'){adminFly=!!m.enabled;adminStatus.style.color='#18733b';adminStatus.textContent=adminFly?`Flight enabled · speed ${adminFlySpeed} · Space up / Ctrl down.`:'Flight disabled.';pop.textContent=adminFly?'FLIGHT ON':'FLIGHT OFF';popA=.8;}
+    else if(m.type==='admin_fly'){adminFly=!!m.enabled;adminFlyVelocity.set(0,0,0);adminFlyTarget.set(0,0,0);adminStatus.style.color='#18733b';adminStatus.textContent=adminFly?`Flight enabled · speed ${adminFlySpeed} · Space up / Ctrl down.`:'Flight disabled.';pop.textContent=adminFly?'FLIGHT ON':'FLIGHT OFF';popA=.8;}
     else if(m.type==='admin_kill'){if(typeof killPlayer==='function')killPlayer('ADMIN ELIMINATED','hurt');}
     else if(m.type==='admin_kicked'){adminFly=false;adminUnlocked=false;setNetStatus(m.message||'Removed by administrator.','#c0392b');if(netSocket&&netSocket.readyState===WebSocket.OPEN)netSocket.close();menuOpen();}
     else if(m.type==='player_state'){upsertRemote(m.player);}
@@ -1743,7 +1751,7 @@ function respawn(){const target=currentRoom&&serverCheckpoint?serverCheckpoint:c
 respawn();
 const keys={};let playing=false,cPress=false,jPress=false;
 // Admin authentication is checked by the game server; the password is never stored in browser code.
-let adminUnlocked=false,adminFly=false,adminFlySpeed=16,adminHoldTimer=null;
+let adminUnlocked=false,adminFly=false,adminFlySpeed=16,adminHoldTimer=null;const adminFlyVelocity=new THREE.Vector3(),adminFlyTarget=new THREE.Vector3(),adminFlyRight=new THREE.Vector3();
 const adminOverlay=document.getElementById('adminOverlay'),adminAuthPane=document.getElementById('adminAuthPane'),adminCommandPane=document.getElementById('adminCommandPane'),adminStatus=document.getElementById('adminStatus');
 function openAdmin(){
   // Release pointer lock before opening the form so keyboard input goes to the fields.
@@ -1772,7 +1780,7 @@ document.getElementById('adminOverlay').addEventListener('click',e=>{if(e.target
 
 // Admin shortcut: open on a single press (Backquote is often Shift+` on non-US layouts).
 function isAdminShortcut(e){return e.code==="Backquote"||e.key==="`"||e.key==="~"||e.keyCode===192;}
-addEventListener("keydown",e=>{if(isTypingTarget(e))return;if(isAdminShortcut(e)){e.preventDefault();if(!e.repeat)openAdmin();return;}keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
+addEventListener("keydown",e=>{if(isTypingTarget(e))return;if(adminFly&&playing&&document.pointerLockElement===renderer.domElement&&e.ctrlKey&&(e.code==="KeyW"||e.code==="KeyS")){e.preventDefault();}if(isAdminShortcut(e)){e.preventDefault();if(!e.repeat)openAdmin();return;}keys[e.code]=true;if(e.code==="KeyM"&&!e.repeat){if(currentRoom||pvpMatch||parkourRoom)leavePvp();else menuOpen();return;}if(e.code==="KeyV"&&!e.repeat){cameraDistanceTarget=cameraDistanceTarget<.1?3.4:0;}if((e.code==="Equal"||e.code==="NumpadAdd")&&!e.repeat)adjustCameraZoom(-120);if((e.code==="Minus"||e.code==="NumpadSubtract")&&!e.repeat)adjustCameraZoom(120);if(e.code==="KeyC"&&!e.repeat)cPress=true;if(e.code==="KeyE"&&!e.repeat)ePress=true;if(e.code==="KeyF"&&!e.repeat){e.preventDefault();requestPush();}if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='KeyR'&&gameMode!=="pvp")reloadG();if(e.code==='KeyH'&&gameMode!=="pvp")swapHand();if(e.code==="Space"){if(!e.repeat)jPress=true;e.preventDefault();}});
 addEventListener("keyup",e=>{if(isAdminShortcut(e)||isTypingTarget(e))return;keys[e.code]=false;});
 document.getElementById('adminOpenBtn').addEventListener('click',openAdmin);
 addEventListener("mousemove",e=>{
@@ -1843,7 +1851,22 @@ function step(dt){
   }
   const wasC=P.climb;let lad=null;for(const L of ladders)if(P.x>L.x0&&P.x<L.x1&&P.z>L.z0&&P.z<L.z1&&P.y>L.y0-.3&&P.y<L.y1-.2)lad=L;
   P.lad=!!lad&&(keys.KeyW||keys.KeyS||P.lad);P.climb=!P.lad&&P.cw>0&&P.wt>0&&keys.KeyW&&stam>0&&H>1.5;
-  if(adminFly){P.climb=false;P.lad=false;P.zip=null;P.ground=false;P.vy=(keys.Space?adminFlySpeed:keys.ControlLeft||keys.ControlRight?-adminFlySpeed:0);}
+  if(adminFly){
+    P.climb=false;P.lad=false;P.zip=null;P.ground=false;
+    // Flight follows the complete camera look vector, including pitch. X descends so
+    // Ctrl is never needed (and cannot trigger browser Ctrl+W / Ctrl+S shortcuts).
+    cameraForward.set(-Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch)).normalize();
+    adminFlyRight.set(Math.cos(P.yaw),0,-Math.sin(P.yaw)).normalize();
+    adminFlyTarget.set(0,0,0);
+    adminFlyTarget.addScaledVector(cameraForward,f);
+    adminFlyTarget.addScaledVector(adminFlyRight,s);
+    adminFlyTarget.y+=(keys.Space?1:0)-(keys.KeyX?1:0);
+    if(adminFlyTarget.lengthSq()>1)adminFlyTarget.normalize();
+    adminFlyTarget.multiplyScalar(adminFlySpeed);
+    const flyBlend=1-Math.exp(-dt*5.8);
+    adminFlyVelocity.lerp(adminFlyTarget,flyBlend);
+    P.vx=adminFlyVelocity.x;P.vy=adminFlyVelocity.y;P.vz=adminFlyVelocity.z;
+  }
   else if(P.climb){stam-=dt;P.vy=3;P.vx=-P.wnx*1.5;P.vz=-P.wnz*1.5;}
   else if(P.lad){P.vy=keys.KeyW?3.6:keys.KeyS?-3.6:0;P.vx=P.vz=0;if(P.y>lad.y1-.45){P.lad=false;P.vy=5;P.vz=-3.5;}if(jp){P.lad=false;P.vy=6;P.vz=4;}}
   else P.vy=Math.max(-45,P.vy-22*dt);
