@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.33">
-<title>Pen Parkour v1.33</title>
+<meta name="game-version" content="1.34">
+<title>Pen Parkour v1.34</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -83,7 +83,7 @@ canvas{display:block;touch-action:none}
 @keyframes cpPop{0%{opacity:0;transform:translate(-50%,12px) scale(.5)}14%{opacity:1;transform:translate(-50%,0) scale(1.3)}28%{transform:translate(-50%,0) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-16px) scale(1)}}
 
 
-/* v1.33 multiplayer chat */
+/* v1.34 multiplayer chat + boulder hill */
 #chatPanel{position:fixed;left:14px;bottom:14px;width:min(370px,calc(100vw - 28px));z-index:18;display:none;background:#fffdf2eF;border:2px solid #171717;border-radius:13px 5px 12px 5px;box-shadow:4px 4px 0 #171717;padding:9px;color:#171717;font-family:Arial,sans-serif}
 #chatTop{display:flex;align-items:center;gap:6px;margin-bottom:7px}
 #chatTop strong{font: bold 14px Arial,sans-serif;margin-right:auto}
@@ -111,7 +111,7 @@ canvas{display:block;touch-action:none}
 <body>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.32</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.34</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -140,14 +140,14 @@ canvas{display:block;touch-action:none}
 
 <button id="adminOpenBtn" type="button" title="Open admin console">ADMIN · `</button>
 <div id="adminOverlay" aria-hidden="true"><div id="adminCard">
-  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.33</small></h2>
+  <h2>✎ Admin Console <small style="font:12px Arial;color:#777">v1.34</small></h2>
   <p id="adminHint">ADMIN ACCESS · Enter the server password.</p>
   <div id="adminAuthPane"><input id="adminPassword" type="password" placeholder="Admin password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" maxlength="64"><div id="adminAuthActions"><button id="adminLogin">Unlock</button> <button id="adminClose">Close</button></div></div>
   <div id="adminCommandPane" style="display:none"><label for="adminCommandText">Type a command or choose one</label><input id="adminCommandText" placeholder="/kick PlayerName · /kill · /fly" autocomplete="off"><select id="adminCommand"><option value="/kill">Choose /kill</option><option value="/fly">Choose /fly</option><option value="/kick">Choose /kick</option></select><input id="adminTarget" placeholder="Player name (for /kick)" autocomplete="off" style="display:none"><div id="adminStatus"></div><div id="adminActions"><button id="adminRun">Run command</button><button id="adminClose2">Close</button></div><div id="adminFlyControls" style="margin-top:12px;padding:10px;border:2px dashed #171717;border-radius:10px;background:#fff8d8"><label for="adminFlySpeed" style="display:block;font: bold 13px Arial,sans-serif">Fly speed: <output id="adminFlySpeedValue">16</output></label><input id="adminFlySpeed" type="range" min="2" max="60" step="1" value="16" style="width:100%;margin:8px 0"><small style="font:12px Arial,sans-serif">WASD fly toward camera aim · Space rise · X descend · Smooth acceleration · Speed applies instantly.</small></div></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.33';
+const GAME_VERSION='1.34';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -721,6 +721,37 @@ function gauntletSeg(c){
   for(let i=0;i<3;i++){box(x,y,e-len/2,6,1,len);adders[(st+i)%4](x,y,e,len);e-=len+(i<2?reach(0)*.45:0);}
   return cpPlat(x,y,e-4,6);
 }
+
+function boulderRun(c){
+  const e=c.z-c.d/2,x=c.x,y=c.y,L=64,steps=10,step=L/steps;
+  // A long stepped ramp approximates a continuous downhill slope while retaining the game's platform collision model.
+  for(let i=0;i<steps;i++){
+    const z=e-step*(i+.5),top=y-i*.78;
+    box(x,top,z,5.2,1.1,step+.35,0x77736a);
+    // rough pencil marks along the hillside
+    const marks=new THREE.Group();
+    for(let j=0;j<4;j++){const zz=z+(rnd()-.5)*4.8,xx=x+(rnd()-.5)*4.3;marks.add(lineG([[xx-.25,top+.58,zz-.18],[xx+.2,top+.58,zz+.16]],0x4b4b48));}
+    reg(marks,z);
+    if(i===2||i===6){
+      for(const side of[-1,1]){
+        const hx=x+side*6.5;box(hx,top,z,4.5,1,5.8,0x477c9b);
+        // Solid side wall gives the runner a genuine pocket to duck behind.
+        box(x+side*3.75,top+1.55,z-2.05,.55,3.1,1.75,0x6b6258);
+        box(x+side*3.75,top+1.55,z+2.05,.55,3.1,1.75,0x6b6258);
+        const sign=new THREE.Group();sign.add(lineG([[hx-1,top+1.2,z-1],[hx+1,top+1.2,z+1]],GRN));reg(sign,z);
+      }
+    }
+  }
+  // Boulder is released just after the runner enters the hill and accelerates downhill.
+  const radius=1.55,geo=new THREE.IcosahedronGeometry(radius,2),stone=new THREE.MeshBasicMaterial({color:0x45413d});
+  const ball=new THREE.Group(),core=new THREE.Mesh(geo,stone);ball.add(core);
+  const seams=new THREE.Group();for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(radius*.82,.045,5,18),new THREE.MeshBasicMaterial({color:0x77716a}));ring.rotation.set(i*.9,i*1.1,i*.65);seams.add(ring);}ball.add(seams);
+  ball.position.set(x,y+radius+.1,e-2);scene.add(ball);
+  const warning=new THREE.Group();warning.add(lineG([[x-2.2,y+.15,e-5],[x+2.2,y+.15,e-5]],RED));reg(warning,e-5);
+  killers.push({k:'rollingBoulder',g:ball,ball,x,y,z:e-2,startZ:e-2,endZ:e-L-1,baseY:y+radius+.1,travel:L,speed:0,delay:1.35,elapsed:0,radius,rot:0});
+  return cpPlat(x,y-7.8,e-L-5,8);
+}
+
 function ladderRun(c){return climbSeg(ladder(c));}
 function chimRun(c){return hopSeg(chim(c));}
 function tunnelRun(c){return laserSeg(tunnel(c));}
@@ -731,7 +762,7 @@ const CHUNK_TYPES={
   zigzag:{n:'Zig Zag',f:zigzagSeg,min:2},pads:{n:'Launch Pads',f:padSeg,min:2,maxY:6},zip:{n:'Zip Run',f:zipSeg,min:2},boost:{n:'Speed Strip',f:boostSeg,min:2},
   sweeper:{n:'Sweepers',f:sweeperSeg,min:3},saws:{n:'Saw Alley',f:sawSeg,min:3},ladder:{n:'Tower Climb',f:ladderRun,min:3,maxY:3},
   lasers:{n:'Laser Grid',f:laserSeg,min:4},chim:{n:'Chimney',f:chimRun,min:4,maxY:6},
-  crush:{n:'Crusher Hall',f:crushSeg,min:5},tunnel:{n:'Laser Tunnel',f:tunnelRun,min:6},glass:{n:'Glass Bridge',f:glassBridge,min:7},gauntlet:{n:'Gauntlet',f:gauntletSeg,min:8}
+  crush:{n:'Crusher Hall',f:crushSeg,min:5},tunnel:{n:'Laser Tunnel',f:tunnelRun,min:6},glass:{n:'Glass Bridge',f:glassBridge,min:7},boulderRun:{n:'Boulder Run',f:boulderRun,min:5},gauntlet:{n:'Gauntlet',f:gauntletSeg,min:8}
 };
 // Never the same type twice in a row (nor the one before). High/low entries are steered back toward the ground.
 function pickType(prev,prev2,i,y){
@@ -792,7 +823,17 @@ function updKillers(dt){
   killers=killers.filter(k=>k.g.parent);
   for(const k of killers){
     if(Math.abs(k.z-P.z)>90)continue;
-    if(k.k==='saw'){
+    if(k.k==='rollingBoulder'){
+      k.elapsed+=dt;
+      if(k.elapsed>k.delay){
+        k.speed=Math.min(19,k.speed+5.2*dt);
+        const oldZ=k.ball.position.z;k.ball.position.z=Math.max(k.endZ,k.ball.position.z-k.speed*dt);
+        const dz=oldZ-k.ball.position.z;k.rot+=dz/k.radius;k.ball.rotation.x=k.rot;k.ball.rotation.z=k.rot*.37;
+        const progress=Math.max(0,Math.min(1,(k.startZ-k.ball.position.z)/k.travel));
+        k.ball.position.y=k.baseY-progress*7.8;
+        if(P.inv<=0&&Math.abs(P.z-k.ball.position.z)<k.radius+R*.55&&Math.abs(P.x-k.x)<k.radius+R*.55&&P.y<k.ball.position.y+k.radius*.85&&P.y+H>k.ball.position.y-k.radius*.8){killPlayer('CRUSHED BY THE BOULDER!','crush');return;}
+      }
+    }else if(k.k==='saw'){
       const sx=k.amp*Math.sin(gt*k.sp+k.ph);k.blade.position.x=sx;k.disc.rotation.z=-gt*9;
       if(P.inv<=0&&Math.abs(P.z-k.z)<.5+R){const cy=k.y+.1,yn=Math.max(P.y+.1,Math.min(cy,P.y+H-.1));if(Math.hypot(P.x-(k.x0+sx),cy-yn)<k.r+.2){killPlayer('SAWED!','saw');return;}}
     }else if(k.k==='laser'){
