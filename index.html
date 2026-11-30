@@ -161,8 +161,8 @@ const GAME_VERSION='1.40';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(PAPER,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+var dynScale=1,dynAcc=0,dynN=0,dynT=0;renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(PAPER,0);
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(PAPER,10,70);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,200);camera.rotation.order="YXZ";scene.add(camera);camera.layers.enable(1);
@@ -1617,7 +1617,7 @@ const SETTINGS_DEF=[
 const S={};for(const d of SETTINGS_DEF)if(d.k)S[d.k]=d.d;
 function applySettings(){
   performanceMode=!!S.perf;
-  renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5)*dynScale);
   renderer.setSize(innerWidth,innerHeight,false);
   bg.visible=!performanceMode&&!!S.doodles;
   scene.fog.far=S.draw;
@@ -1852,6 +1852,7 @@ const keys={};let playing=false,cPress=false,jPress=false;
 // Admin authentication is checked by the game server; the password is never stored in browser code.
 let adminUnlocked=false,adminFly=false,adminHudDetails=false,adminFlySpeed=16,adminHoldTimer=null;const adminFlyVelocity=new THREE.Vector3(),adminFlyTarget=new THREE.Vector3(),adminFlyRight=new THREE.Vector3();
 const adminOverlay=document.getElementById('adminOverlay'),adminAuthPane=document.getElementById('adminAuthPane'),adminCommandPane=document.getElementById('adminCommandPane'),adminStatus=document.getElementById('adminStatus');
+function isUiClick(e){const t=e.target;if(adminOverlay.style.display==='flex')return true;return !!(t&&t.closest&&t.closest('#adminOverlay,#adminOpenBtn,button,input,select,textarea,label,#settingsPanel,#controlsPanel,#chatBox'));}
 function openAdmin(){
   // Release pointer lock before opening the form so keyboard input goes to the fields.
   if(document.pointerLockElement)document.exitPointerLock();
@@ -1893,7 +1894,7 @@ document.getElementById('enterMatch').onclick=e=>{e.stopPropagation();requestLan
 document.getElementById('menuControls').addEventListener('click',e=>e.stopPropagation());
 document.getElementById('matchReady').addEventListener('click',e=>e.stopPropagation());
 addEventListener('mouseup',e=>{if(e.button===2)aimOn=false;else mDown=false;});addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('mousedown',e=>{if(playing&&e.button===2&&gameMode!=="pvp")aimOn=true;if(playing&&e.button===0&&gameMode==="pvp"){if(pvpTagCooldown<=0&&netReady&&pvpMatch){netSocket.send(JSON.stringify({type:"shoot",roomId:pvpMatch,weapon:wep}));pvpTagCooldown=wep===0 ? .42 : .18;if(wep===1){ammo=Math.max(0,ammo);gunT=.16;flT=.05;shk=Math.min(1,shk+.12);}else{atk=.28;swingFx(0,1);}}return;}if(playing&&e.button===0&&wep===1&&gameMode!=="pvp")mDown=true;if(playing&&e.button===0&&wep===0&&gameMode!=="pvp"&&atk<=0){
+addEventListener('mousedown',e=>{if(isUiClick(e))return;if(playing&&e.button===2&&gameMode!=="pvp")aimOn=true;if(playing&&e.button===0&&gameMode==="pvp"){if(pvpTagCooldown<=0&&netReady&&pvpMatch){netSocket.send(JSON.stringify({type:"shoot",roomId:pvpMatch,weapon:wep}));pvpTagCooldown=wep===0 ? .42 : .18;if(wep===1){ammo=Math.max(0,ammo);gunT=.16;flT=.05;shk=Math.min(1,shk+.12);}else{atk=.28;swingFx(0,1);}}return;}if(playing&&e.button===0&&wep===1&&gameMode!=="pvp")mDown=true;if(playing&&e.button===0&&wep===0&&gameMode!=="pvp"&&atk<=0){
   atk=.4;hitSet=new Set();const m=Math.hypot(msx,msy);let dx=0,dy=1;if(m>1.5){dx=msx/m;dy=msy/m;}
   hd.x=dx*.8;hd.y=dy*1.1;hd.vx=-dx*20;hd.vy=-dy*24;swingFx(dx,dy);P.vx-=Math.sin(P.yaw)*3.5;P.vz-=Math.cos(P.yaw)*3.5;}});
 document.addEventListener("pointerlockchange",()=>{
@@ -1996,7 +1997,7 @@ let last=performance.now();
 function fmtTime(ms){const sec=Math.max(0,Math.floor(ms/1000)),m=String(Math.floor(sec/60)).padStart(2,'0'),s=String(sec%60).padStart(2,'0');return m+':'+s;}
 function loop(now){
   
-  const rd=Math.min(.033,(now-last)/1000);last=now;if(pvpMatch)gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;slow-=rd;const dt=rd*(slow>0?slowS:1);
+  const rd=Math.min(.033,(now-last)/1000);dynAcc+=now-last;dynN++;last=now;dynT+=rd;if(dynT>1.5){const avg=dynAcc/dynN;dynAcc=dynN=dynT=0;const o=dynScale;if(avg>21)dynScale=Math.max(.6,dynScale-.1);else if(avg<14.5)dynScale=Math.min(1,dynScale+.05);if(o!==dynScale)resizeGameViewport();}if(pvpMatch)gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;slow-=rd;const dt=rd*(slow>0?slowS:1);
   if(playing){step(dt);if(!pvpMatch)updFoes(dt);updArrows(dt);sendNetState(rd);sendWorldSnapshot(rd);}updateRemotePlayers(rd);updRag(dt);updParts(dt);updCorpses(dt);updSky(dt);
   P.eye+=((P.slide?.6:H-.1)-P.eye)*Math.min(1,dt*12);
   P.roll+=((P.slide?.07:0)+(P.zip?Math.sin(gt*2.5)*.05:0)-(P.vx*Math.cos(P.yaw)-P.vz*Math.sin(P.yaw))*.004-P.roll)*Math.min(1,dt*10);
@@ -2027,13 +2028,13 @@ function loop(now){
   // Original camera-facing sketch hands; matching articulated hands stay attached to the world avatar.
   hands.visible=cameraDistanceCurrent<.6;
   const tf=S.fov-ads*8; // Stable FOV: movement must not create an unwanted zoom effect.
-  camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix();
+  {const nf=camera.fov+(tf-camera.fov)*Math.min(1,dt*8);if(Math.abs(nf-camera.fov)>.005){camera.fov=nf;camera.updateProjectionMatrix();}}
   bg.position.copy(camera.position);bg.rotation.y+=dt*.004;
   const bf=Math.floor(now/170)%3;if(bf!==bgF){bgF=bf;bg.children.forEach(g=>g.children.forEach((q,i)=>q.visible=i===bf));}
   const mv=Math.hypot(P.vx,P.vz);animate(dt,mv);if(danceW>0)resetRigJoints(bodyRig);bodyUpd(mv,dt);danceUpd(dt);
   fl.style.opacity=S.flash?flash:0;popA=Math.max(0,popA-dt*1.5);pop.style.opacity=popA;hitT=Math.max(0,hitT-dt);cr.style.borderColor=hitT>0?'#c0392b':'';cr.style.transform=hitT>0?'scale(1.8)':'';
-  if(matchStartedAt>0)document.getElementById('matchTimer').textContent=fmtTime(Date.now()+serverClockOffset-matchStartedAt);
-  const levelIndex=Math.min(LEVEL_COUNT-1,Math.floor(seg/6));const basicHud='PARKOUR v'+GAME_VERSION+' · '+dist+' m · LEVEL '+(curChunkIdx+1)+' · '+curChunkName+' · SCORE '+score+' · BEST '+bestScore;const adminHud=' · CHUNKS '+loadedChunks+'/'+chunks.length+' · STAMINA '+Math.ceil(stam*10)/10+' · CAM '+(cameraDistanceTarget<.1?'1P':Math.round(cameraDistanceTarget*10)/10+'m')+' · F PUSH '+(pushCooldown>0?pushCooldown.toFixed(1)+'s':'READY');hud.textContent=basicHud+(adminUnlocked&&adminHudDetails?adminHud:'')+' · G DANCE';
+  if(matchStartedAt>0){const mt=fmtTime(Date.now()+serverClockOffset-matchStartedAt),el=document.getElementById('matchTimer');if(el._t!==mt){el._t=mt;el.textContent=mt;}}
+  const levelIndex=Math.min(LEVEL_COUNT-1,Math.floor(seg/6));const basicHud='PARKOUR v'+GAME_VERSION+' · '+dist+' m · LEVEL '+(curChunkIdx+1)+' · '+curChunkName+' · SCORE '+score+' · BEST '+bestScore;const adminHud=' · CHUNKS '+loadedChunks+'/'+chunks.length+' · STAMINA '+Math.ceil(stam*10)/10+' · CAM '+(cameraDistanceTarget<.1?'1P':Math.round(cameraDistanceTarget*10)/10+'m')+' · F PUSH '+(pushCooldown>0?pushCooldown.toFixed(1)+'s':'READY');{const ht=basicHud+(adminUnlocked&&adminHudDetails?adminHud:'')+' · G DANCE';if(hud._t!==ht){hud._t=ht;hud.textContent=ht;}}
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
@@ -2042,7 +2043,7 @@ function loop(now){
 foe=()=>{};updFoes=()=>{};updArrows=()=>{};dmgFoe=()=>{};gunStep=()=>{};gunAnim=()=>{};setW=()=>{};fire=()=>{};reloadG=()=>{};swingFx=()=>{};
 if(swordG)swordG.visible=false;if(gunG)gunG.visible=false;
 const combatCss=document.createElement('style');combatCss.textContent='#cross,#slash{display:none!important}';document.head.appendChild(combatCss);
-addEventListener('mousedown',e=>{if(playing&&(e.button===0||e.button===2)){e.stopImmediatePropagation();e.preventDefault();}},true);
+addEventListener('mousedown',e=>{if(playing&&(e.button===0||e.button===2)&&!isUiClick(e)){e.stopImmediatePropagation();e.preventDefault();}},true);
 addEventListener('keydown',e=>{if(isTypingTarget(e))return;/* No global key suppression: gameplay bindings must not interfere with text entry. */},true);
 addEventListener('keyup',e=>{if(isTypingTarget(e))return;},true);
 addEventListener('focusin',e=>{if(isTypingTarget(e)){for(const k of Object.keys(keys))keys[k]=false;cPress=false;jPress=false;ePress=false;}});
@@ -2052,7 +2053,7 @@ initCourse();cp.p=plats[0];
 requestAnimationFrame(loop);
 function resizeGameViewport(){
   const w=Math.max(1,window.innerWidth),h=Math.max(1,window.innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,performanceMode?.8:1.5)*dynScale);
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
 addEventListener("resize",resizeGameViewport,{passive:true});
