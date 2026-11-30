@@ -1,6 +1,6 @@
 {
   "name": "pen-parkour",
-  "version": "1.26.0",
+  "version": "1.28.0",
   "private": true,
   "description": "Sketchbook parkour with sculpted first-person stickman hands and stable camera controls",
   "main": "server.js",
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "gameVersion": "1.26"
+  "gameVersion": "1.28"
 }
