@@ -35,8 +35,12 @@ function mgResetWorld(r){const m=r.mg;m.world={lava:0,tiles:{},obstacles:[],winn
 function mgStartRound(r){const m=r.mg;m.round++;const pool=MGS.map(g=>g[0]).filter(id=>id!==m.last);const g=pool[Math.floor(Math.random()*pool.length)];m.game=g;m.last=g;m.seed=Math.floor(Math.random()*2147483000)+1;m.results=[];mgResetWorld(r);mgEnter(r,'intro',3000);}
 function mgFinish(r,winner,reason='winner'){const m=r.mg;if(m.phase!=='play')return;m.world.winner=winner||null;const ps=mgPlayers(r);for(const p of ps){const won=p.id===winner;p.mgScore=won?1:0;p.mgPts=(p.mgPts||0)+(won?5:0);p.mgAlive=false;}m.results=ps.map(p=>({id:p.id,name:p.name,score:p.mgScore,rank:p.id===winner?0:1,gain:p.id===winner?5:0,total:p.mgPts||0})).sort((a,b)=>a.rank-b.rank);mgEnter(r,'results',6000);}
 function mgTick(r){const m=r.mg,now=Date.now(),ps=mgPlayers(r);if(!ps.length)return;
- if(m.phase==='lobby'){if(now>=m.endsAt){if(ps.length>=2)mgStartRound(r);else{m.endsAt=now+10000;mgSync(r);}}}
- else if(m.phase==='intro'){if(now>=m.endsAt)mgEnter(r,'play',(m.game==='lava'?90000:65000));}
+ if(m.phase==='lobby'){
+  // The lobby is playable: use the same shared character positions while waiting for the next round.
+  for(const p of ps){const q=p.mgPos||{x:0,y:1,z:0,vx:0,vy:0,vz:0},i=p.mgInput||{};q.vx+=(Math.max(-1,Math.min(1,i.x||0))*7-q.vx)*.22;q.vz+=(Math.max(-1,Math.min(1,i.z||0))*7-q.vz)*.22;q.vy-=18*.05;if(i.jump&&p.mgWasJump!==true&&q.y<=1.05)q.vy=7;p.mgWasJump=!!i.jump;q.x+=q.vx*.05;q.z+=q.vz*.05;q.y+=q.vy*.05;if(q.y<1){q.y=1;q.vy=0;}q.x=Math.max(-18,Math.min(18,q.x));q.z=Math.max(-18,Math.min(18,q.z));p.mgPos=q;}
+  if(now>=m.endsAt){if(ps.length>=2)mgStartRound(r);else{m.endsAt=now+10000;mgSync(r);}}
+ }
+ else if(m.phase==='intro'){if(now>=m.endsAt)mgEnter(r,'play',15000);}
  else if(m.phase==='play'){
   const w=m.world,dt=.05;
   for(const p of ps){if(!p.mgAlive)continue;const q=p.mgPos||{x:0,y:1,z:0,vx:0,vy:0,vz:0},i=p.mgInput||{};
@@ -70,7 +74,7 @@ function mgTick(r){const m=r.mg,now=Date.now(),ps=mgPlayers(r);if(!ps.length)ret
    p.mgPos=q;
   }
   if(m.game==='lava'||m.game==='tiles'||m.game==='sumo'){const alive=ps.filter(p=>p.mgAlive);if(alive.length===1)mgFinish(r,alive[0].id);else if(alive.length===0){const winner=m.game==='lava'?ps.slice().sort((a,b)=>(b.mgPos?.y||0)-(a.mgPos?.y||0))[0]?.id:null;mgFinish(r,winner,'draw');}}
-  if(m.game!=='lava'&&now>=m.endsAt&&m.phase==='play'){const alive=ps.filter(p=>p.mgAlive);let win=null;if(alive.length===1)win=alive[0].id;else if(m.game==='cart')win=ps.slice().sort((a,b)=>(a.mgPos?.z||0)-(b.mgPos?.z||0))[0]?.id;else if(alive.length)win=alive.sort((a,b)=>(b.mgPos?.y||0)-(a.mgPos?.y||0))[0].id;mgFinish(r,win,'timeout');}
+  if(now>=m.endsAt&&m.phase==='play'){const alive=ps.filter(p=>p.mgAlive);let win=null;if(alive.length===1)win=alive[0].id;else if(m.game==='cart')win=alive.slice().sort((a,b)=>(a.mgPos?.z||0)-(b.mgPos?.z||0))[0]?.id||null;else if(m.game==='lava')win=alive.slice().sort((a,b)=>(b.mgPos?.y||0)-(a.mgPos?.y||0))[0]?.id||null;else if(alive.length)win=alive.slice().sort((a,b)=>(b.mgPos?.y||0)-(a.mgPos?.y||0))[0].id;mgFinish(r,win,'timeout');}
  }
  else if(m.phase==='results'){if(now>=m.endsAt){m.world={lava:0,tiles:{},obstacles:[],winner:null};mgPlayers(r).forEach((p,i)=>{p.mgAlive=true;p.mgScore=null;p.mgInput={x:0,z:0,jump:false,push:false};p.mgPos={x:((i%4)-1.5)*2,y:1,z:0,vx:0,vy:0,vz:0};});mgEnter(r,'lobby',30000);}}
  if(now-(m.lastSync||0)>90){m.lastSync=now;mgSync(r);}
@@ -144,7 +148,7 @@ else if(m.type==='chat')chatMessage(ws,m);
 else if(m.type==='join'){p.name=String(m.name||'Runner').replace(/[<>\u0000-\u001f]/g,'').slice(0,16)||'Runner';if(Array.isArray(m.look))p.look=cleanLook(m.look);if(p.roomId){const r=roomOf(ws);if(r)for(const other of r.players)if(other!==ws)send(other,{type:'player_state',player:pub(p)});}else for(const [other,q] of clients)if(other!==ws&&!q.roomId)send(other,{type:'player_state',player:pub(p)});}
 else if(m.type==='state'&&m.state&&typeof m.state==='object'&&(!p.lastStateAt||Date.now()-p.lastStateAt>=45)){p.lastStateAt=Date.now();const s=m.state,n=v=>Number.isFinite(Number(v))?Math.max(-10000,Math.min(10000,Number(v))):0;p.state={x:n(s.x),y:n(s.y),z:n(s.z),yaw:n(s.yaw),pitch:n(s.pitch),vx:n(s.vx),vy:n(s.vy),vz:n(s.vz),ground:s.ground!==false,slide:!!s.slide,zip:!!s.zip,climb:!!s.climb,sprint:!!s.sprint,eye:n(s.eye),dip:n(s.dip),roll:n(s.roll),dance:!!s.dance,dead:!!s.dead,mode:'parkour'};if(p.roomId){const r=roomOf(ws);if(r)for(const other of r.players)if(other!==ws)send(other,{type:'player_state',player:pub(p)});}else for(const [other,q] of clients)if(other!==ws&&!q.roomId)send(other,{type:'player_state',player:pub(p)});}
 else if(m.type==='mg_quick')mgQuick(ws);
-else if(m.type==='mg_input'){const r=mgRoomOf(ws);if(r&&r.mg.phase==='play'&&p.mgAlive){const v=m.input||{};p.mgInput={x:Math.max(-1,Math.min(1,Number(v.x)||0)),z:Math.max(-1,Math.min(1,Number(v.z)||0)),jump:!!v.jump,push:!!v.push};}}
+else if(m.type==='mg_input'){const r=mgRoomOf(ws);if(r&&(r.mg.phase==='play'||r.mg.phase==='lobby')&&p.mgAlive){const v=m.input||{};p.mgInput={x:Math.max(-1,Math.min(1,Number(v.x)||0)),z:Math.max(-1,Math.min(1,Number(v.z)||0)),jump:!!v.jump,push:!!v.push};}}
 else if(m.type==='get_rooms')send(ws,{type:'room_list',rooms:roomList()});
 else if(m.type==='create_room')createRoom(ws,m);
 else if(m.type==='join_room')joinRoom(ws,m);

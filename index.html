@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.48">
-<title>Pen Parkour v1.47</title>
+<meta name="game-version" content="1.50">
+<title>Pen Parkour v1.50</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--paper:#f4f1e6;--ink:#1d1d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -221,7 +221,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="boil" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"></feTurbulence><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
-<div id="mgRoot" style="display:none"><div id="mgTop"><b>🎲 Minigames</b><span id="mgInfo"></span><button id="mgLeave">Leave</button></div><div id="mgMain"></div></div>
+<div id="mgRoot" style="display:none"><div id="mgTop"><b>🎲 Minigames</b><span id="mgInfo"></span><button id="mgCapture">Capture mouse</button><button id="mgLeave">Leave</button></div><div id="mgMain"></div></div>
 <div id="ov"><div class="card">
 <div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.47</span></div>
 <div id="menuControls">
@@ -260,7 +260,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.46';
+const GAME_VERSION='1.50';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -2124,59 +2124,69 @@ return G;})();
 const mgUI=(()=>{
  const root=document.getElementById('mgRoot'),main=document.getElementById('mgMain'),info=document.getElementById('mgInfo');
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const names={cart:['Cart Downhill','Ride the downhill cart. Steer around rocks and use the speed pads.'],lava:['Rising Danger','Use your normal parkour jump and movement to climb above the rising hazard.'],tiles:['Falling Tiles','Keep moving across the tile platform. Each tile collapses after contact.'],sumo:['Sumo','Stay on the arena and push other runners off the edge.']};
- let S=null,endAt=0,raf=0,keys={},lastSend=0,viewKey='',world=null,actors=new Map(),tileMeshes=new Map(),lavaMesh=null,cartProp=null,wasPlaying=false,wasDistance=3.4;
+ const names={cart:['Cart Downhill','Use your normal parkour movement to race downhill.'],lava:['Rising Danger','Use parkour jumps and climbs to stay above the rising hazard.'],tiles:['Falling Tiles','Keep moving across the tiles before they collapse.'],sumo:['Sumo','Stay inside the arena and push other runners off. Press F to push.']};
+ let S=null,endAt=0,raf=0,viewKey='',world=null,basePlats=null,baseHz=null,basePads=null,baseLadders=null,baseZips=null,hiddenObjs=[],tileGroups=new Map(),tileCollisions=new Map(),lavaSurface=null;
  const send=o=>{if(netSocket&&netSocket.readyState===1)netSocket.send(JSON.stringify(o));};
- function part(parent,x,y,z,w,h,d,color){const g=new THREE.Group();g.position.set(x,y,z);const geo=new THREE.BoxGeometry(w,h,d);const mat=new THREE.MeshBasicMaterial({color});g.add(new THREE.Mesh(geo,mat));const edge=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x24231f}));g.add(edge);parent.add(g);return g;}
- function addRunner(p){const rig=createRunnerRig();applyLook(rig,lookFrom(p.look));scene.add(rig);actors.set(p.id,rig);return rig;}
- function clearWorld(){if(world){scene.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});world=null;}for(const [id,rig] of actors){if(rig!==body)scene.remove(rig);}actors.clear();tileMeshes.clear();lavaMesh=null;if(cartProp&&body){body.remove(cartProp);cartProp=null;}}
- function buildWorld(game){clearWorld();world=new THREE.Group();scene.add(world);
-  const floor=(x,y,z,w,d,c=0xd8d2bf)=>part(world,x,y,z,w,.5,d,c);
-  if(game==='cart'){
-   floor(0,-.3,0,100,100,0xd8d2bf);part(world,0,-.58,-8,16,.5,75,0x8f9a8a);
-   for(let z=28;z>-47;z-=5){part(world,-8,-.1,z,.22,.5,4,0x333333);part(world,8,-.1,z,.22,.5,4,0x333333);}
-   for(const [x,z] of [[-2.5,16],[2.8,7],[-1.5,-3],[2.4,-14],[-2.8,-25]]){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0x77716a}));rock.position.set(x,.8,z);world.add(rock);}
-   for(const z of [11,-8,-29])part(world,0,.05,z,9,.18,1.5,0x6acb83);part(world,0,-.8,-48,16,.3,2,0xf2c94c);
-   cartProp=new THREE.Group();part(cartProp,0,.25,0,1.55,.22,2.1,0xb17b43);for(const x of [-.72,.72])for(const z of [-.65,.65]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.16,12),new THREE.MeshBasicMaterial({color:0x282828}));wh.rotation.z=Math.PI/2;wh.position.set(x,.08,z);cartProp.add(wh);}body.add(cartProp);
-  }else if(game==='lava'){
-   floor(0,.1,8,24,38,0xb9a98f);lavaMesh=part(world,0,-.2,8,24,.18,38,0xff5535);
-   const ps=[[-5,0,0,4,4],[4,0,4,4,4],[-3,0,8,3,3],[3,0,12,3,3],[-2,0,16,3,3],[3,0,20,4,4]];
-   ps.forEach((p,i)=>part(world,p[0],2.1+i*.85,p[2],p[3],.35,p[4],0xd4d0c3));
-  }else if(game==='tiles'){
-   for(let x=0;x<8;x++)for(let z=0;z<8;z++){const t=part(world,-7+x*2,.0,-7+z*2,1.94,.35,1.94,0xd7d1c3);tileMeshes.set(x+','+z,t);}
-  }else if(game==='sumo'){
-   const ring=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.5,64),new THREE.MeshBasicMaterial({color:0xbfc7c6}));ring.position.y=-.3;world.add(ring);const edge=new THREE.Mesh(new THREE.TorusGeometry(9,.18,8,64),new THREE.MeshBasicMaterial({color:0xc94f43}));edge.rotation.x=Math.PI/2;edge.position.y=.05;world.add(edge);
-  }else floor(0,-.3,0,28,28);
-  // Hide the parkour course geometry only while this shared minigame world is active.
-  for(const o of objs)if(o.g)o.g.visible=false;
+ function clearWorld(){
+  if(world){scene.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});world=null;}
+  if(basePlats){plats=basePlats;basePlats=null;}if(baseHz){hz=baseHz;baseHz=null;}if(basePads){pads=basePads;basePads=null;}if(baseLadders){ladders=baseLadders;baseLadders=null;}if(baseZips){zips=baseZips;baseZips=null;}tileGroups.clear();tileCollisions.clear();lavaSurface=null;
+  for(const o of hiddenObjs)if(o&&o.g)o.g.visible=true;hiddenObjs=[];
  }
- function restoreCourse(){clearWorld();for(const o of objs)if(o.g)o.g.visible=true;}
- function open(){if(root.style.display==='none'){wasPlaying=playing;wasDistance=cameraDistanceTarget;}root.style.display='flex';document.getElementById('ov').style.display='none';if(document.pointerLockElement)document.exitPointerLock();}
- function close(){cancelAnimationFrame(raf);raf=0;restoreCourse();root.style.display='none';S=null;keys={};playing=wasPlaying;cameraDistanceTarget=wasDistance;}
- function updateLocal(){if(!S)return;const mine=S.players.find(p=>p.id===netId);if(mine?.pos){const q=mine.pos;P.x=q.x||0;P.y=(q.y||1)-1;P.z=q.z||0;P.vx=q.vx||0;P.vy=q.vy||0;P.vz=q.vz||0;P.ground=(S.game==='cart'||S.game==='sumo'||S.game==='tiles');P.slide=false;P.zip=null;P.climb=false;P.lad=false;P.yaw=0;body.visible=true;}}
- function onState(m){const k=m.phase+'|'+m.game+'|'+m.round,changed=k!==viewKey;S=m;endAt=performance.now()+m.left;open();playing=false;cameraDistanceTarget=Math.max(cameraDistanceTarget,3.4);info.textContent='ROUND '+Math.max(1,m.round)+' · '+m.players.length+' PLAYERS';
-  if(changed){viewKey=k;if(m.phase==='lobby'||m.phase==='intro'||m.phase==='play'){
-   main.innerHTML='<h2 id="mgTitle">'+(m.phase==='lobby'?'Shared Lobby':esc((names[m.game]||['Get ready'])[0]))+'</h2><p class="mgSub" id="mgDesc">'+(m.phase==='lobby'?'Everyone shares this platform. A random minigame starts every 30 seconds.':esc((names[m.game]||['',''])[1]))+'</p><div id="mgPlayers3" class="mgPlayers"></div><div class="mgHud"><b id="mgClock"></b><span id="mgStatus"></span></div><p class="mgSub" id="mgControls">WASD / arrows move · Space jump</p>';
-   buildWorld(m.phase==='lobby'?'lobby':m.game);
-  }else{main.innerHTML='<h2>Round Results</h2><p class="mgSub">'+esc((names[m.game]||['Minigame'])[0])+' · next lobby in 30 seconds</p><div class="mgPlayers">'+(m.results||[]).map(r=>'<div class="mgP"><b>'+esc(r.name)+'</b><i>'+(r.gain?'+5 pts':'0 pts')+'</i></div>').join('')+'</div><div class="mgCount" id="mgClock"></div>';restoreCourse();}}
-  if(m.phase==='play'){const c=document.getElementById('mgControls');if(c)c.textContent=m.game==='cart'?'A / D or ← / → steer · avoid rocks · ride green speed pads':m.game==='sumo'?'WASD move · SPACE push nearby runners':m.game==='lava'?'WASD move · SPACE jump · climb the platforms':'WASD move · SPACE jump · keep moving before tiles collapse';}
-  if(m.phase==='lobby'&&world===null)buildWorld('lobby');
-  for(const p of m.players){let rig=actors.get(p.id);if(!rig&&p.id!==netId)rig=addRunner(p);if(rig&&p.id!==netId&&p.pos){rig.position.set(p.pos.x||0,(p.pos.y||1)-1,p.pos.z||0);rig.visible=p.alive!==false||m.phase!=='play';}}
-  updateLocal();refreshPlayers();startLoop();
+ function part(parent,x,y,z,w,h,d,color){const g=new THREE.Group();g.position.set(x,y,z);const geo=new THREE.BoxGeometry(w,h,d);g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color})));g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x24231f})));parent.add(g);return g;}
+ function platform(parent,x,top,z,w,d,color=0xd8d2bf,h=.5){const g=part(parent,x,top-h/2,z,w,h,d,color),p={x0:x-w/2,x1:x+w/2,y0:top-h,y1:top,z0:z-d/2,z1:z+d/2};plats.push(p);return{g,p};}
+ function buildWorld(game){
+  clearWorld();basePlats=plats;plats=[];baseHz=hz;hz=[];basePads=pads;pads=[];baseLadders=ladders;ladders=[];baseZips=zips;zips=[];hiddenObjs=objs.slice();for(const o of hiddenObjs)if(o.g)o.g.visible=false;
+  world=new THREE.Group();scene.add(world);
+  if(game==='cart'){
+   platform(world,0,0,0,18,100,0x8f9a8a,.5);
+   for(let z=35;z>-48;z-=6){part(world,-8.5,.2,z,.18,.4,3,0x333333);part(world,8.5,.2,z,.18,.4,3,0x333333);}
+   for(const [x,z] of [[-2.5,16],[2.8,7],[-1.5,-3],[2.4,-14],[-2.8,-25]]){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0x77716a}));rock.position.set(x,.8,z);world.add(rock);}
+   for(const z of [11,-8,-29])part(world,0,.16,z,9,.18,1.5,0x6acb83);platform(world,0,0,-49,18,3,0xf2c94c,.5);
+  }else if(game==='lava'){
+   platform(world,0,0,2,24,38,0xb9a98f,.5);lavaSurface=part(world,0,-.2,2,24,.16,38,0xff5535);
+   const ps=[[-5,2.1,0,4,4],[4,2.95,4,4,4],[-3,3.8,8,3,3],[3,4.65,12,3,3],[-2,5.5,16,3,3],[3,6.35,20,4,4]];
+   ps.forEach(p=>platform(world,p[0],p[1],p[2],p[3],p[4],0xd4d0c3,.35));
+  }else if(game==='tiles'){
+   for(let x=0;x<8;x++)for(let z=0;z<8;z++){const key=x+','+z,t=platform(world,-7+x*2,0,-7+z*2,1.94,1.94,0xd7d1c3,.35);tileGroups.set(key,t.g);tileCollisions.set(key,t.p);}
+  }else if(game==='sumo'){
+   platform(world,0,0,0,20,20,0xbfc7c6,.5);
+   const edge=new THREE.Mesh(new THREE.TorusGeometry(9,.18,8,64),new THREE.MeshBasicMaterial({color:0xc94f43}));edge.rotation.x=Math.PI/2;edge.position.y=.05;world.add(edge);
+  }else platform(world,0,0,0,30,30);
+ }
+ function open(){root.style.display='flex';document.getElementById('ov').style.display='none';playing=true;}
+ function close(){cancelAnimationFrame(raf);raf=0;clearWorld();root.style.display='none';S=null;playing=false;}
+ function onState(m){
+  const k=m.phase+'|'+m.game+'|'+m.round,changed=k!==viewKey;S=m;endAt=performance.now()+m.left;open();
+  info.textContent='ROUND '+Math.max(1,m.round)+' · '+m.players.length+' PLAYERS';
+  for(const p of m.players||[]){if(p.id!==netId&&p.pos){const old=remotePlayers.get(p.id),base=old?.target||{};upsertRemote({id:p.id,name:p.name,look:p.look,state:{...base,x:p.pos.x||0,y:(p.pos.y||1)-1,z:p.pos.z||0,vx:p.pos.vx||0,vy:p.pos.vy||0,vz:p.pos.vz||0,yaw:p.pos.yaw||0,ground:Math.abs(p.pos.vy||0)<.05,mode:'parkour'}});}}
+  if(changed){viewKey=k;
+   if(m.phase==='lobby'||m.phase==='intro'||m.phase==='play'){
+    if(m.phase==='lobby')buildWorld('lobby');else buildWorld(m.game);
+    if(m.phase==='lobby'||m.phase==='intro'||m.phase==='play'){P.x=0;P.y=0;P.z=m.game==='cart'?28:0;P.vx=P.vy=P.vz=0;P.ground=true;P.slide=false;P.zip=null;P.climb=false;P.lad=false;P.wt=0;P.cw=0;body.position.set(P.x,P.y,P.z);body.visible=true;}
+    main.innerHTML='<h2 id="mgTitle">'+(m.phase==='lobby'?'Shared Lobby':esc((names[m.game]||['Get ready'])[0]))+'</h2><p class="mgSub" id="mgDesc">'+(m.phase==='lobby'?'Waiting for at least 2 players · a random minigame starts every 30 seconds.':esc((names[m.game]||['',''])[1]))+'</p><div id="mgPlayers3" class="mgPlayers"></div><div class="mgHud"><b id="mgClock"></b><span id="mgStatus"></span></div><p class="mgSub" id="mgControls">Use your normal parkour controls · click the game to capture mouse</p>';
+   }else{clearWorld();main.innerHTML='<h2>Round Results</h2><p class="mgSub">'+esc((names[m.game]||['Minigame'])[0])+' · next lobby in 30 seconds</p><div class="mgPlayers">'+(m.results||[]).map(r=>'<div class="mgP"><b>'+esc(r.name)+'</b><i>'+(r.gain?'+5 pts':'0 pts')+'</i></div>').join('')+'</div><div class="mgCount" id="mgClock"></div>';}
+  }
+  if(m.phase==='play'){const c=document.getElementById('mgControls');if(c)c.textContent=m.game==='sumo'?'WASD move · Space jump · F push':m.game==='cart'?'WASD move · Space jump · race to the finish':m.game==='lava'?'WASD move · Space jump · climb higher':'WASD move · Space jump · keep moving';}
+  refreshPlayers();startLoop();
  }
  function refreshPlayers(){const el=document.getElementById('mgPlayers3');if(el&&S)el.innerHTML=S.players.map(p=>'<div class="mgP '+(p.id===netId?'me':'')+'"><b>'+esc(p.name)+'</b><i>'+(p.alive?'IN':'OUT')+' · '+p.pts+' pts</i></div>').join('');}
- function render(now){if(!S)return;const mine=S.players.find(p=>p.id===netId),play=S.phase==='play'&&mine?.alive;
-  if(play&&now-lastSend>45){send({type:'mg_input',input:{x:(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),z:(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),jump:!!keys.Space,push:S.game==='sumo'&&!!keys.Space}});lastSend=now;}
+ function render(now){if(!S)return;
+  if((S.phase==='lobby'||S.phase==='play')&&now-lastSend>45){
+   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),side=(keys.KeyD?1:0)-(keys.KeyA?1:0),sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
+   const x=-sn*f+cs*side,z=-cs*f-sn*side;
+   send({type:'mg_input',input:{x,y:0,z,jump:!!keys.Space,push:!!keys.KeyF,pos:{x:P.x,y:P.y,z:P.z,vx:P.vx,vy:P.vy,vz:P.vz,yaw:P.yaw,ground:!!P.ground}}});lastSend=now;
+  }
+  if(S.game==='lava'&&lavaSurface)lavaSurface.position.y=-.2+(S.world?.lava||0);
+  if(S.game==='tiles'){for(const [key,tile] of tileGroups){const until=S.world?.tiles?.[key];const alive=!until||until>Date.now();tile.visible=alive;const p=tileCollisions.get(key);if(p){const idx=plats.indexOf(p);if(!alive&&idx>=0)plats.splice(idx,1);else if(alive&&idx<0)plats.push(p);}}}
   const clock=document.getElementById('mgClock');if(clock)clock.textContent=S.phase==='lobby'?'NEXT GAME '+Math.ceil(Math.max(0,endAt-now)/1000)+'s':S.phase==='intro'?'STARTING '+Math.ceil(Math.max(0,endAt-now)/1000):S.phase==='play'?Math.ceil(Math.max(0,endAt-now)/1000)+'s':'';
-  if(S.game==='lava'&&lavaMesh)lavaMesh.position.y=-.2+(S.world?.lava||0)+Math.sin(now*.003)*.07;
-  if(S.game==='tiles')for(const [key,tile] of tileMeshes){const until=S.world?.tiles?.[key];tile.visible=!until||until>Date.now();}
-  for(const p of S.players){let rig=actors.get(p.id);if(!rig&&p.id!==netId)rig=addRunner(p);if(rig&&p.id!==netId&&p.pos){const q=p.pos;rig.position.set(q.x||0,(q.y||1)-1,q.z||0);rig.rotation.y=0;rig.visible=p.alive!==false||S.phase!=='play';}}
-  updateLocal();raf=requestAnimationFrame(render);
+  raf=requestAnimationFrame(render);
  }
+ let lastSend=0;
  function startLoop(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render);}
- function onKeys(e,down){if(root.style.display==='none')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys[e.code]=down;e.stopImmediatePropagation();}
- addEventListener('keydown',e=>onKeys(e,true),true);addEventListener('keyup',e=>onKeys(e,false),true);addEventListener('blur',()=>keys={});
+ document.getElementById('mgCapture').onclick=()=>{if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();};
  document.getElementById('mgLeave').onclick=()=>{send({type:'leave_room'});close();document.getElementById('ov').style.display='flex';};
+ // Use the original game's renderer and pointer-lock camera. No second camera or canvas.
+ renderer.domElement.addEventListener('click',()=>{if(currentRoom?.mode==='minigame'&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();});
  return{open,close,onState:m=>onState(m)};
 })();
 function mgOpen(){mgUI.open();}
@@ -2412,8 +2422,9 @@ document.addEventListener("pointerlockchange",()=>{
   if(!locked&&adminOverlay.style.display==='flex'&&!adminUnlocked){const field=document.getElementById('adminPassword');requestAnimationFrame(()=>field.focus());}
   const inOnlineMatch=matchStartedAt>0&&!!currentRoom;
   // Escape only releases the mouse. It must not pause or terminate the shared server match.
-  playing=locked||inOnlineMatch;
-  ov.style.display=locked?"none":"flex";
+  const inMinigame=currentRoom?.mode==='minigame';
+  playing=locked||inOnlineMatch||inMinigame;
+  ov.style.display=(locked||inMinigame)?"none":"flex";
   if(!locked&&inOnlineMatch){document.getElementById("menuControls").style.display="none";document.getElementById("matchReady").style.display="block";document.getElementById("matchReadyTitle").textContent="MATCH STILL RUNNING";document.getElementById("matchReadyText").textContent="Your match is still live. Click Enter Match to recapture the mouse, or press M to leave without stopping the other players.";document.getElementById("enterMatch").textContent="▶ RETURN TO MATCH";}
 });
 
@@ -2427,11 +2438,11 @@ function step(dt){
   pvpTagCooldown=Math.max(0,pvpTagCooldown-dt);pushCooldown=Math.max(0,pushCooldown-dt);
   if(gameMode==="pvp"){P.x=Math.max(51.5,Math.min(108.5,P.x));P.z=Math.max(-28.5,Math.min(28.5,P.z));}
   P.wt-=dt;P.cw-=dt;P.wj-=dt;P.inv-=dt;P.coyote=P.ground?.15:Math.max(0,P.coyote-dt);P.jumpBuffer=Math.max(0,P.jumpBuffer-dt);if(P.ground)stam=Math.min(1.8,stam+1.5*dt);P.touch=false;
-  moveMovers(dt);const jp=jPress;jPress=false;if(jp)P.jumpBuffer=.12;const ep=ePress;ePress=false;
+  if(currentRoom?.mode!=='minigame')moveMovers(dt);const jp=jPress;jPress=false;if(jp)P.jumpBuffer=.12;const ep=ePress;ePress=false;
   if(P.zip){const z=P.zip;z.t+=z.s*14*dt/z.len;
     if(z.t>=1||z.t<=0||ep||jp){P.vx=z.dx*14*z.s;P.vz=z.dz*14*z.s;P.vy=jp?7:0;P.zip=null;shk=Math.min(1,shk+.3);}
     else{P.x=z.ax+(z.bx-z.ax)*z.t;P.z=z.az+(z.bz-z.az)*z.t;P.y=z.ay+(z.by-z.ay)*z.t-1.85;P.vx=z.dx*14*z.s;P.vz=z.dz*14*z.s;P.vy=0;P.ground=false;return;}}
-  if(ep&&!P.zip)for(const z of zips){const ex=P.x,ey=P.y+1.7,ez=P.z,vx=z.bx-z.ax,vy=z.by-z.ay,vz=z.bz-z.az;
+  if(ep&&!P.zip&&currentRoom?.mode!=='minigame')for(const z of zips){const ex=P.x,ey=P.y+1.7,ez=P.z,vx=z.bx-z.ax,vy=z.by-z.ay,vz=z.bz-z.az;
     const t=Math.max(0,Math.min(1,((ex-z.ax)*vx+(ey-z.ay)*vy+(ez-z.az)*vz)/(z.len*z.len)));
     const dx=z.ax+vx*t-ex,dy=z.ay+vy*t-ey,dz=z.az+vz*t-ez;
     if(dx*dx+dy*dy+dz*dz<9){P.zip={...z,t,s:(-Math.sin(P.yaw)*z.dx-Math.cos(P.yaw)*z.dz)>=0?1:-1};P.slide=false;shk=Math.min(1,shk+.4);break;}}
@@ -2454,7 +2465,7 @@ function step(dt){
     if(P.slide){const momentum=Math.max(P.ss,8.5);P.vx=P.sx*momentum;P.vz=P.sz*momentum;P.slide=false;P.ss=0;H=1.7;}
     P.vy=8.2;P.ground=false;P.coyote=0;P.jumpBuffer=0;
   }
-  const wasC=P.climb;let lad=null;for(const L of ladders)if(P.x>L.x0&&P.x<L.x1&&P.z>L.z0&&P.z<L.z1&&P.y>L.y0-.3&&P.y<L.y1-.2)lad=L;
+  const wasC=P.climb;let lad=null;if(currentRoom?.mode!=='minigame')for(const L of ladders)if(P.x>L.x0&&P.x<L.x1&&P.z>L.z0&&P.z<L.z1&&P.y>L.y0-.3&&P.y<L.y1-.2)lad=L;
   P.lad=!!lad&&(keys.KeyW||keys.KeyS||P.lad);P.climb=!P.lad&&P.cw>0&&P.wt>0&&keys.KeyW&&stam>0&&H>1.5;
   if(adminFly){
     P.climb=false;P.lad=false;P.zip=null;P.ground=false;
@@ -2492,15 +2503,15 @@ function step(dt){
       }
     }else{P.y=p.y0-H-.001;P.vy=0;}
   }
-  updFades(dt);updSweepers(dt);updKillers(dt);updFlags(dt);
+  if(currentRoom?.mode!=='minigame'){updFades(dt);updSweepers(dt);updKillers(dt);updFlags(dt);}
   for(const h of [...hz])if(P.x+R>h.x0&&P.x-R<h.x1&&P.z+R>h.z0&&P.z-R<h.z1&&P.y<h.y+.6&&P.y>h.y-1.8&&P.inv<=0){
     if(h.kind==='glass'){if(P.vy<=0&&P.y<=h.y+.28){shatterGlass(h);}}
     else if(gameMode==="pvp"){hurt(35);P.vy=9;P.inv=1;P.ground=false;}else{killPlayer("IMPALED!","spike");return;}
   }
-  updGlassBits(dt);
-  if(P.ground)for(const d of pads)if(P.x>d.x0&&P.x<d.x1&&P.z>d.z0&&P.z<d.z1&&P.y<=d.y+.3){P.vy=16;P.ground=false;P.slide=false;}
-  if(!adminFly&&P.y<cp.y-22){if(gameMode!=="pvp"){killPlayer("FELL OFF","void");return;}if(gameMode==='pvp')respawnArena();else respawn();}
-  if(gameMode!=="pvp"){streamClock-=dt;if(streamClock<=0){streamClock=.2;streamChunks(P.z,1);}}
+  if(currentRoom?.mode!=='minigame')updGlassBits(dt);
+  if(currentRoom?.mode!=='minigame'&&P.ground)for(const d of pads)if(P.x>d.x0&&P.x<d.x1&&P.z>d.z0&&P.z<d.z1&&P.y<=d.y+.3){P.vy=16;P.ground=false;P.slide=false;}
+  if(!adminFly&&P.y<cp.y-22){if(currentRoom?.mode==='minigame'){P.x=0;P.y=0;P.z=0;P.vx=P.vy=P.vz=0;}else if(gameMode!=="pvp"){killPlayer("FELL OFF","void");return;}else respawnArena();}
+  if(gameMode!=="pvp"&&currentRoom?.mode!=='minigame'){streamClock-=dt;if(streamClock<=0){streamClock=.2;streamChunks(P.z,1);}}
   dist=Math.max(dist,Math.round(-P.z));
 }
 let last=performance.now();

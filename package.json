@@ -1,6 +1,6 @@
 {
   "name": "pen-parkour",
-  "version": "1.48.0",
+  "version": "1.50.0",
   "private": true,
   "description": "Pen Parkour with integrated shared 3D minigames",
   "main": "server.js",
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "gameVersion": "1.48"
+  "gameVersion": "1.50"
 }
