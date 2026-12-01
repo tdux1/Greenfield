@@ -1,6 +1,6 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {WebSocketServer,WebSocket}=require('ws');
-const GAME_VERSION='1.46';
+const GAME_VERSION='1.47';
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'25032011';
 const PORT=Number(process.env.PORT)||8000,ROOT=__dirname;
 const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
@@ -23,30 +23,63 @@ function chatMessage(ws,m){
 }
 function adminCommand(ws,m){const p=playerOf(ws);if(!p||!p.isAdmin){send(ws,{type:'admin_result',ok:false,message:'Admin authentication required.'});return;}const command=String(m.command||''),targetName=String(m.target||'').trim().slice(0,24);if(command==='/fly'){p.adminFly=!p.adminFly;send(ws,{type:'admin_fly',enabled:p.adminFly});send(ws,{type:'admin_result',ok:true,message:p.adminFly?'Flight enabled.':'Flight disabled.'});return;}if(command==='/kill'){send(ws,{type:'admin_kill'});send(ws,{type:'admin_result',ok:true,message:'Elimination triggered for you.'});return;}if(command==='/kick'){if(!targetName){send(ws,{type:'admin_result',ok:false,message:'Enter a player name.'});return;}const found=[...clients.entries()].find(([sock,q])=>sock!==ws&&q.name.toLowerCase()===targetName.toLowerCase());if(!found){send(ws,{type:'admin_result',ok:false,message:'Player not found (name must match exactly).'});return;}const [targetSock,target]=found;send(targetSock,{type:'admin_kicked',message:'You were removed by an administrator.'});targetSock.close(4001,'Kicked by administrator');send(ws,{type:'admin_result',ok:true,message:`Kicked ${target.name}.`});return;}send(ws,{type:'admin_result',ok:false,message:'Unknown command.'});}
 
-// ---------------- minigame party mode: lobby -> vote -> intro -> play -> results -> vote ----------------
-const MGS=[['quickdraw',26,'low',1500],['whack',20,'high',80],['bubbles',20,'high',80],['stroop',25,'high',60],['stopwatch',14,'low',3000],['target',22,'high',300],['slash',25,'high',80],['mash',10,'high',150],['alternate',12,'high',120],['simon',45,'high',30],['numberorder',45,'low',60000],['pairs',60,'low',90000],['oddone',25,'high',40],['mathsprint',25,'high',40],['typing',30,'high',40],['dotcount',30,'high',30],['dodge',30,'high',320],['catch',25,'high',100],['flappy',45,'high',60],['runner',45,'high',3000],['snake',40,'high',60],['pong',40,'high',200],['frogger',40,'high',30],['shooter',30,'high',120],['balance',40,'high',400],['stack',45,'high',40],['rhythm',30,'high',120],['holdline',20,'high',200],['gravflip',40,'high',400]];
-const mgBy=Object.fromEntries(MGS.map(g=>[g[0],{id:g[0],t:g[1],dir:g[2],max:g[3]}]));
+// ---------------- shared 3D minigame party mode ----------------
+const MGS=[
+ ['cart','Cart Downhill',62],['lava','Rising Danger',90],['tiles','Falling Tiles',55],['sumo','Sumo',55]
+];
 const mgPlayers=r=>r.players.map(ws=>playerOf(ws)).filter(Boolean);
-const mgInit=p=>{p.mgReady=false;p.mgVote=null;p.mgIn=false;p.mgScore=null;p.mgPts=0;};
-function mgSync(r){const m=r.mg,now=Date.now(),ps=mgPlayers(r);sendRoom(r,{type:'mg_state',phase:m.phase,round:m.round,left:Math.max(0,m.endsAt-now),game:m.game,seed:m.seed,options:m.options,votes:m.options.map((_,i)=>ps.filter(p=>p.mgVote===i).length),results:m.results,players:ps.map(p=>({id:p.id,name:p.name,look:p.look||[0,0,0,0],pts:p.mgPts||0,ready:!!p.mgReady,vote:p.mgVote==null?-1:p.mgVote,in:!!p.mgIn,done:p.mgScore!=null}))});}
+const mgInit=p=>{p.mgReady=true;p.mgScore=null;p.mgPts=0;p.mgInput={x:0,z:0,jump:false,push:false};p.mgPos={x:0,y:1,z:0,vx:0,vy:0,vz:0};p.mgAlive=true;p.mgLastPush=0;};
+function mgSync(r){const m=r.mg,now=Date.now(),ps=mgPlayers(r);sendRoom(r,{type:'mg_state',phase:m.phase,round:m.round,left:Math.max(0,m.endsAt-now),game:m.game,seed:m.seed,players:ps.map(p=>({id:p.id,name:p.name,look:p.look||[0,0,0,0],pts:p.mgPts||0,ready:true,in:m.phase==='play'&&p.mgAlive,done:p.mgScore!=null,alive:p.mgAlive,pos:p.mgPos||{x:0,y:1,z:0}})),world:m.world||{},results:m.results||[]});}
 function mgEnter(r,phase,ms){r.mg.phase=phase;r.mg.endsAt=Date.now()+ms;mgSync(r);}
-function mgStartVote(r){const m=r.mg;m.round++;const pool=MGS.map(g=>g[0]).filter(id=>id!==m.last);for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}m.options=pool.slice(0,4);for(const p of mgPlayers(r)){p.mgVote=null;p.mgIn=false;p.mgScore=null;}mgEnter(r,'vote',14000);}
-function mgResults(r,inn){const m=r.mg,g=mgBy[m.game],pts=[5,3,2],sc=inn.map(p=>({p,s:p.mgScore==null?null:p.mgScore})),ranked=sc.filter(x=>x.s!=null).sort((a,b)=>g.dir==='low'?a.s-b.s:b.s-a.s);let pos=0;
- ranked.forEach((x,i)=>{if(i>0&&ranked[i-1].s!==x.s)pos=i;x.rank=pos;x.gain=pts[pos]||1;});
- sc.forEach(x=>{if(x.s==null){x.rank=99;x.gain=0;}x.p.mgPts=(x.p.mgPts||0)+x.gain;});
- m.results=sc.sort((a,b)=>a.rank-b.rank).map(x=>({id:x.p.id,name:x.p.name,score:x.s,rank:x.rank===99?-1:x.rank,gain:x.gain,total:x.p.mgPts}));
- for(const p of mgPlayers(r))p.mgIn=false;mgEnter(r,'results',8000);}
+function mgResetWorld(r){const m=r.mg;m.world={lava:0,tiles:{},obstacles:[],winner:null};for(const ws of r.players){const p=playerOf(ws);if(!p)continue;mgInit(p);if(m.game==='cart')p.mgPos={x:(Math.random()-.5)*3,y:1,z:27,vx:0,vy:0,vz:-2};else if(m.game==='sumo')p.mgPos={x:(Math.random()-.5)*5,y:1,z:(Math.random()-.5)*5,vx:0,vy:0,vz:0};else p.mgPos={x:(Math.random()-.5)*5,y:1,z:(Math.random()-.5)*5,vx:0,vy:0,vz:0};}}
+function mgStartRound(r){const m=r.mg;m.round++;const pool=MGS.map(g=>g[0]).filter(id=>id!==m.last);const g=pool[Math.floor(Math.random()*pool.length)];m.game=g;m.last=g;m.seed=Math.floor(Math.random()*2147483000)+1;m.results=[];mgResetWorld(r);mgEnter(r,'intro',3000);}
+function mgFinish(r,winner,reason='winner'){const m=r.mg;if(m.phase!=='play')return;m.world.winner=winner||null;const ps=mgPlayers(r);for(const p of ps){const won=p.id===winner;p.mgScore=won?1:0;p.mgPts=(p.mgPts||0)+(won?5:0);p.mgAlive=false;}m.results=ps.map(p=>({id:p.id,name:p.name,score:p.mgScore,rank:p.id===winner?0:1,gain:p.id===winner?5:0,total:p.mgPts||0})).sort((a,b)=>a.rank-b.rank);mgEnter(r,'results',6000);}
 function mgTick(r){const m=r.mg,now=Date.now(),ps=mgPlayers(r);if(!ps.length)return;
- if(m.phase==='lobby'){if(ps.every(p=>p.mgReady))mgStartVote(r);}
- else if(m.phase==='vote'){if(now>=m.endsAt||ps.every(p=>p.mgVote!=null)){const tally=m.options.map((_,i)=>ps.filter(p=>p.mgVote===i).length),top=Math.max(...tally),c=tally.map((n,i)=>n===top?i:-1).filter(i=>i>=0);m.game=m.options[c[Math.floor(Math.random()*c.length)]];m.last=m.game;m.seed=1+Math.floor(Math.random()*2147483000);m.results=[];mgEnter(r,'intro',4000);}}
- else if(m.phase==='intro'){if(now>=m.endsAt){for(const p of ps){p.mgIn=true;p.mgScore=null;}mgEnter(r,'play',mgBy[m.game].t*1000);}}
- else if(m.phase==='play'){const inn=ps.filter(p=>p.mgIn);if(!inn.length||inn.every(p=>p.mgScore!=null)||now>=m.endsAt+3500)mgResults(r,inn);}
- else if(m.phase==='results'){if(now>=m.endsAt)mgStartVote(r);}}
+ if(m.phase==='lobby'){if(now>=m.endsAt){if(ps.length>=2)mgStartRound(r);else{m.endsAt=now+10000;mgSync(r);}}}
+ else if(m.phase==='intro'){if(now>=m.endsAt)mgEnter(r,'play',(m.game==='lava'?90000:65000));}
+ else if(m.phase==='play'){
+  const w=m.world,dt=.05;
+  for(const p of ps){if(!p.mgAlive)continue;const q=p.mgPos||{x:0,y:1,z:0,vx:0,vy:0,vz:0},i=p.mgInput||{};
+   if(m.game==='cart'){
+    q.vx+=(Math.max(-1,Math.min(1,i.x||0))*17-q.vx)*.09;q.vz-=.9*dt*8;q.vz=Math.max(-30,Math.min(-5,q.vz));
+    q.x+=q.vx*dt;q.z+=q.vz*dt;q.y=1;
+    if(Math.abs(q.x)>7){q.x=Math.sign(q.x)*7;q.vx*=-.45;}
+    // Track hazards: rocks deflect carts; boost pads accelerate them.
+    const rz=[16,7,-3,-14,-25],rx=[-2.5,2.8,-1.5,2.4,-2.8];
+    for(let k=0;k<rz.length;k++)if(Math.abs(q.z-rz[k])<1.2&&Math.abs(q.x-rx[k])<1.35){q.vx+=(q.x<rx[k]?-1:1)*9;q.vz*=.72;}
+    for(const padz of [11,-8,-29])if(Math.abs(q.z-padz)<.9&&Math.abs(q.x)<5)q.vz=Math.max(-34,q.vz-6);
+    for(const other of ps){if(other===p||!other.mgAlive)continue;const o=other.mgPos;if(Math.hypot(q.x-o.x,q.z-o.z)<1.6){q.vx+=(q.x-o.x)*5;q.vz-=1.8;o.vx+=(o.x-q.x)*5;}}
+    if(q.z<-48){mgFinish(r,p.id);break;}
+   }else if(m.game==='lava'){
+    const speed=6.5;q.vx+=(Math.max(-1,Math.min(1,i.x||0))*speed-q.vx)*.18;q.vz+=(Math.max(-1,Math.min(1,i.z||0))*speed-q.vz)*.18;
+    q.vy-=19*dt;if(i.jump&&p.mgWasJump!==true&&q.y<=Math.max(1,q.floorY||1)+.12)q.vy=8.5;p.mgWasJump=!!i.jump;
+    q.x+=q.vx*dt;q.z+=q.vz*dt;q.y+=q.vy*dt;
+    // platforms at increasing heights, simple landings and edge bounds
+    const platforms=[[-5,0,0,4,4], [4,0,4,4,4],[-3,0,8,3,3],[3,0,12,3,3],[-2,0,16,3,3],[3,0,20,4,4]];
+    let floor=1;for(const [x,_,z,ww,dd] of platforms){const top=2.1+platforms.indexOf(platforms.find(v=>v[0]===x&&v[2]===z))*.85;if(Math.abs(q.x-x)<ww/2&&Math.abs(q.z-z)<dd/2&&q.y>=top-.25&&q.y<top+1.2&&q.vy<=0)floor=Math.max(floor,top);}
+    if(q.y<floor){q.y=floor;q.vy=0;}q.floorY=floor;q.x=Math.max(-10,Math.min(10,q.x));q.z=Math.max(-5,Math.min(24,q.z));
+    w.lava=Math.min(22,w.lava+dt*.24);if(q.y<w.lava+.7){p.mgAlive=false;p.mgScore=0;}
+   }else if(m.game==='tiles'){
+    q.vx+=(Math.max(-1,Math.min(1,i.x||0))*7-q.vx)*.2;q.vz+=(Math.max(-1,Math.min(1,i.z||0))*7-q.vz)*.2;q.vy-=18*dt;if(i.jump&&p.mgWasJump!==true&&q.y<1.15)q.vy=7.5;p.mgWasJump=!!i.jump;q.x+=q.vx*dt;q.z+=q.vz*dt;q.y+=q.vy*dt;if(q.y<1){q.y=1;q.vy=0;}q.x=Math.max(-8,Math.min(8,q.x));q.z=Math.max(-8,Math.min(8,q.z));
+    const tx=Math.floor((q.x+8)/2),tz=Math.floor((q.z+8)/2),key=tx+','+tz;if(tx>=0&&tx<8&&tz>=0&&tz<8){if(!w.tiles[key])w.tiles[key]=now+1000;else if(w.tiles[key]<now){p.mgAlive=false;p.mgScore=0;}}
+   }else if(m.game==='sumo'){
+    q.vx+=(Math.max(-1,Math.min(1,i.x||0))*8-q.vx)*.12;q.vz+=(Math.max(-1,Math.min(1,i.z||0))*8-q.vz)*.12;q.x+=q.vx*dt;q.z+=q.vz*dt;q.vx*=.985;q.vz*=.985;
+    if(i.push&&now-(p.mgLastPush||0)>=1000){p.mgLastPush=now;for(const o of ps){if(o===p||!o.mgAlive)continue;const v=o.mgPos,dx=v.x-q.x,dz=v.z-q.z,d=Math.hypot(dx,dz);if(d<3.2){const k=(3.2-d)/3.2;v.vx+=(dx/(d||1))*7*k;v.vz+=(dz/(d||1))*7*k;}}}
+    const d=Math.hypot(q.x,q.z);if(d>9.1){p.mgAlive=false;p.mgScore=0;}
+   }
+   p.mgPos=q;
+  }
+  if(m.game==='lava'||m.game==='tiles'||m.game==='sumo'){const alive=ps.filter(p=>p.mgAlive);if(alive.length===1)mgFinish(r,alive[0].id);else if(alive.length===0){const winner=m.game==='lava'?ps.slice().sort((a,b)=>(b.mgPos?.y||0)-(a.mgPos?.y||0))[0]?.id:null;mgFinish(r,winner,'draw');}}
+  if(m.game!=='lava'&&now>=m.endsAt&&m.phase==='play'){const alive=ps.filter(p=>p.mgAlive);let win=null;if(alive.length===1)win=alive[0].id;else if(m.game==='cart')win=ps.slice().sort((a,b)=>(a.mgPos?.z||0)-(b.mgPos?.z||0))[0]?.id;else if(alive.length)win=alive.sort((a,b)=>(b.mgPos?.y||0)-(a.mgPos?.y||0))[0].id;mgFinish(r,win,'timeout');}
+ }
+ else if(m.phase==='results'){if(now>=m.endsAt){m.world={lava:0,tiles:{},obstacles:[],winner:null};mgPlayers(r).forEach((p,i)=>{p.mgAlive=true;p.mgScore=null;p.mgInput={x:0,z:0,jump:false,push:false};p.mgPos={x:((i%4)-1.5)*2,y:1,z:0,vx:0,vy:0,vz:0};});mgEnter(r,'lobby',30000);}}
+ if(now-(m.lastSync||0)>90){m.lastSync=now;mgSync(r);}
+}
 const mgRoomOf=ws=>{const r=roomOf(ws);return r&&r.mode==='minigame'?r:null;};
 function mgQuick(ws){const p=playerOf(ws);if(!p)return;if(p.roomId&&!rooms.has(p.roomId))p.roomId=null;if(p.roomId){send(ws,{type:'error',message:'Leave your current room first.'});return;}
  let r=[...rooms.values()].find(x=>x.mode==='minigame'&&x.players.length<8);
- if(!r){const id=String(nextRoom++);r={id,mode:'minigame',name:'Minigame Lobby',map:'sketch-yard',seed:1,owner:ws,players:[],status:'waiting',worldClock:0,mg:{phase:'lobby',endsAt:0,options:[],game:null,seed:1,round:0,last:null,results:[]}};rooms.set(id,r);}
- r.players.push(ws);p.roomId=r.id;mgInit(p);send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});mgSync(r);updateRooms();}
+ if(!r){const id=String(nextRoom++);r={id,mode:'minigame',name:'Minigame Lobby',map:'sketch-yard',seed:1,owner:ws,players:[],status:'waiting',worldClock:0,mg:{phase:'lobby',endsAt:Date.now()+30000,options:[],game:null,seed:1,round:0,last:null,results:[],world:{lava:0,tiles:{}}}};rooms.set(id,r);}
+ r.players.push(ws);p.roomId=r.id;mgInit(p);p.mgPos={x:((r.players.length-1)%4-1.5)*2,y:1,z:0,vx:0,vy:0,vz:0};send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});mgSync(r);updateRooms();}
 function roomList(){return [...rooms.values()].filter(r=>r.status==='waiting').map(r=>({id:r.id,name:r.name,map:r.map,mode:r.mode,players:r.players.length,max:8,ownerName:playerOf(r.owner)?.name||'Host'}));}
 function updateRooms(){for(const ws of clients.keys())send(ws,{type:'room_list',rooms:roomList()});}
 function sendRoom(r,d){const packet=JSON.stringify(d);for(const ws of r.players)if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<128*1024)ws.send(packet);}
@@ -70,7 +103,7 @@ function leaveRoom(ws){
 }
 function roomInfo(r){return{id:r.id,name:r.name,map:r.map,mode:r.mode,status:r.status,ownerId:playerOf(r.owner)?.id,players:r.players.map(ws=>pub(playerOf(ws))),max:8};}
 function createRoom(ws,msg){const p=playerOf(ws);if(!p)return;if(p.roomId&&!rooms.has(p.roomId))p.roomId=null;if(p.roomId){send(ws,{type:'error',message:'Leave your current room before creating another.'});return;}const map=['sketch-yard','neon-plaza','rooftop-grid'].includes(msg.map)?msg.map:'sketch-yard';const mode='parkour';const id=String(nextRoom++);const r={id,mode,name:String(msg.name||`${p.name}'s room`).replace(/[<>\u0000-\u001f]/g,'').slice(0,24)||'New room',map,seed:1369946334,owner:ws,players:[ws],status:'waiting',worldClock:0};rooms.set(id,r);p.roomId=id;send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});updateRooms();}
-function joinRoom(ws,msg){const p=playerOf(ws),r=rooms.get(String(msg.roomId));if(p?.roomId&&!rooms.has(p.roomId))p.roomId=null;if(!p||p.roomId||!r||r.status!=='waiting'||r.players.length>=8){send(ws,{type:'error',message:p?.roomId?'Leave your current room first.':'That room is unavailable or full.'});return;}r.players.push(ws);p.roomId=r.id;if(r.mode==='minigame')mgInit(p);sendRoom(r,{type:'room_update',room:roomInfo(r)});send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});if(r.mode==='minigame')mgSync(r);updateRooms();}
+function joinRoom(ws,msg){const p=playerOf(ws),r=rooms.get(String(msg.roomId));if(p?.roomId&&!rooms.has(p.roomId))p.roomId=null;if(!p||p.roomId||!r||r.status!=='waiting'||r.players.length>=8){send(ws,{type:'error',message:p?.roomId?'Leave your current room first.':'That room is unavailable or full.'});return;}r.players.push(ws);p.roomId=r.id;if(r.mode==='minigame'){mgInit(p);p.mgPos={x:((r.players.length-1)%4-1.5)*2,y:1,z:0,vx:0,vy:0,vz:0};}sendRoom(r,{type:'room_update',room:roomInfo(r)});send(ws,{type:'room_joined',room:roomInfo(r),you:p.id});if(r.mode==='minigame')mgSync(r);updateRooms();}
 function spawnFor(r,ws){const i=Math.max(0,r.players.indexOf(ws));return{x:i%2?102:58,y:0,z:((Math.floor(i/2)%4)-1.5)*12,yaw:i%2?Math.PI/2:-Math.PI/2};}
 function startRoom(ws){const r=roomOf(ws);if(r&&r.mode==='minigame')return;if(!r||r.owner!==ws||r.status!=='waiting'||r.players.length<2){send(ws,{type:'error',message:'Only the room owner can start, and at least 2 players are required.'});return;}r.status='playing';r.startedAt=Date.now();r.emptySince=null;r.worldClock=0;const spawns=new Map();
  r.players.forEach((x,i)=>{const p=playerOf(x),index=r.players.indexOf(x),spawn=r.mode==='parkour'?{x:((index%4)-1.5)*1.15,y:0,z:0,yaw:0}:{...spawnFor(r,x)};spawns.set(x,spawn);p.spectator=false;p.checkpoint={...spawn,chunk:0};p.state={...spawn,pitch:0,slide:false,zip:false,climb:false,mode:r.mode};});
@@ -111,9 +144,7 @@ else if(m.type==='chat')chatMessage(ws,m);
 else if(m.type==='join'){p.name=String(m.name||'Runner').replace(/[<>\u0000-\u001f]/g,'').slice(0,16)||'Runner';if(Array.isArray(m.look))p.look=cleanLook(m.look);if(p.roomId){const r=roomOf(ws);if(r)for(const other of r.players)if(other!==ws)send(other,{type:'player_state',player:pub(p)});}else for(const [other,q] of clients)if(other!==ws&&!q.roomId)send(other,{type:'player_state',player:pub(p)});}
 else if(m.type==='state'&&m.state&&typeof m.state==='object'&&(!p.lastStateAt||Date.now()-p.lastStateAt>=45)){p.lastStateAt=Date.now();const s=m.state,n=v=>Number.isFinite(Number(v))?Math.max(-10000,Math.min(10000,Number(v))):0;p.state={x:n(s.x),y:n(s.y),z:n(s.z),yaw:n(s.yaw),pitch:n(s.pitch),vx:n(s.vx),vy:n(s.vy),vz:n(s.vz),ground:s.ground!==false,slide:!!s.slide,zip:!!s.zip,climb:!!s.climb,sprint:!!s.sprint,eye:n(s.eye),dip:n(s.dip),roll:n(s.roll),dance:!!s.dance,dead:!!s.dead,mode:'parkour'};if(p.roomId){const r=roomOf(ws);if(r)for(const other of r.players)if(other!==ws)send(other,{type:'player_state',player:pub(p)});}else for(const [other,q] of clients)if(other!==ws&&!q.roomId)send(other,{type:'player_state',player:pub(p)});}
 else if(m.type==='mg_quick')mgQuick(ws);
-else if(m.type==='mg_ready'){const r=mgRoomOf(ws);if(r&&r.mg.phase==='lobby'){p.mgReady=!!m.ready;mgSync(r);}}
-else if(m.type==='mg_vote'){const r=mgRoomOf(ws),i=Math.floor(Number(m.i));if(r&&r.mg.phase==='vote'&&i>=0&&i<r.mg.options.length){p.mgVote=i;mgSync(r);}}
-else if(m.type==='mg_score'){const r=mgRoomOf(ws),g=r&&mgBy[r.mg.game],n=Number(m.score);if(r&&g&&r.mg.phase==='play'&&p.mgIn&&p.mgScore==null&&Number.isFinite(n)){p.mgScore=Math.max(0,Math.min(g.max,Math.round(n)));mgSync(r);}}
+else if(m.type==='mg_input'){const r=mgRoomOf(ws);if(r&&r.mg.phase==='play'&&p.mgAlive){const v=m.input||{};p.mgInput={x:Math.max(-1,Math.min(1,Number(v.x)||0)),z:Math.max(-1,Math.min(1,Number(v.z)||0)),jump:!!v.jump,push:!!v.push};}}
 else if(m.type==='get_rooms')send(ws,{type:'room_list',rooms:roomList()});
 else if(m.type==='create_room')createRoom(ws,m);
 else if(m.type==='join_room')joinRoom(ws,m);
@@ -125,7 +156,7 @@ else if(m.type==='push_request')pushPlayer(ws,m);
 else if(m.type==='died')diedMsg(ws,m);
 });ws.on('close',()=>{leaveRoom(ws);clients.delete(ws);for(const [other] of clients)send(other,{type:'player_leave',id:p.id});updateRooms();});});
 
-setInterval(()=>{for(const r of rooms.values())if(r.mode==='minigame')mgTick(r);},400);
+setInterval(()=>{for(const r of rooms.values())if(r.mode==='minigame')mgTick(r);},50);
 // No enemy or combat simulation exists in the co-op server.
 setInterval(()=>{for(const [id,r] of rooms){if(!r.players.length){rooms.delete(id);continue;}if(r.status==='playing'&&r.emptySince&&Date.now()-r.emptySince>60000){sendRoom(r,{type:'room_end',reason:'Room closed because every runner finished or left.'});for(const ws of r.players){const p=playerOf(ws);if(p)p.roomId=null;}rooms.delete(id);}}updateRooms();},15000);
 server.listen(PORT,'0.0.0.0',()=>console.log(`Pen Parkour v${GAME_VERSION} server listening on ${PORT}`));

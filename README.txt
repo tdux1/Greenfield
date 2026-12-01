@@ -1,22 +1,18 @@
-Pen Parkour v1.13
+PEN PARKOUR - MULTIPLAYER 3D MINIGAME UPDATE
 
-Files:
-- index.html: complete browser game client
-- server.js: multiplayer WebSocket server
-- package.json: Node.js project metadata
+Included:
+- Shared 3D minigame lobby on a blank platform.
+- Automatic random minigame after a 30-second lobby countdown.
+- Cart Downhill: server-simulated cart acceleration, steering, rock impacts, speed pads, and cart collisions.
+- Rising Danger: rising animated lava, jumping/climbing platforms, and a last-survivor win condition.
+- Falling Tiles: tiles collapse one second after first contact; players must keep moving.
+- Sumo: slippery circular arena and server-side shove with a one-second cooldown.
+- Up to 8 players in one minigame lobby.
 
-Run locally:
-1. Install Node.js 18 or newer.
-2. Open a terminal in this folder.
-3. Run: npm install
-4. Run: npm start
-5. Open the local URL printed by the server.
+Run:
+1. Put index.html, server.js, and package.json in the same folder.
+2. Run: npm install
+3. Run: npm start
+4. Open http://localhost:8000 in multiple browser windows/devices to test multiplayer.
 
-v1.13 first-person hand refinement:
-- Replaced the separate straight finger cylinders with one sculpted, rounded hand silhouette.
-- Four short fingers now have distinct rounded tips and natural spacing; the thumb angles outward.
-- Added subtle palm creases in the sketchbook ink style.
-- Connected the forearm to the top of the palm with a narrower wrist.
-- Kept first-person movement animation, camera controls, parkour physics, multiplayer protocol, and the existing no-water/no-magma course.
-
-The game uses the existing Three.js CDN setup and WebSocket multiplayer protocol.
+Node.js 18+ is required. The package uses the ws dependency listed in package.json.
