@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="1.47">
+<meta name="game-version" content="1.48">
 <title>Pen Parkour v1.47</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -191,11 +191,11 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 .subActions{flex-wrap:wrap}.subActions button{min-width:90px}
 
 /* minigames */
-#mgRoot{position:fixed;inset:0;z-index:60;flex-direction:column;background:radial-gradient(1200px 700px at 50% -10%,#fff,#f4f1e6);overflow:auto;color:var(--ui-ink)}
-#mgTop{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--ui-line);background:var(--ui-glass)}
+#mgRoot{position:fixed;inset:0;z-index:60;flex-direction:column;background:transparent;overflow:hidden;color:var(--ui-ink);pointer-events:none}
+#mgTop{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--ui-line);background:rgba(255,253,245,.92);pointer-events:auto}
 #mgTop b{font-size:18px}#mgInfo{flex:1;color:var(--ui-mute);font-size:14px}
 #mgTop button{padding:7px 16px;border-radius:10px;border:1px solid var(--ui-line);background:#fff;font-weight:700;cursor:pointer}
-#mgMain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;text-align:center}
+#mgMain{position:absolute;top:68px;left:50%;transform:translateX(-50%);width:min(94vw,680px);height:auto;max-height:42vh;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 14px;text-align:center;background:rgba(255,253,245,.9);border:1px solid rgba(20,20,20,.22);border-radius:16px;box-shadow:0 5px 24px rgba(0,0,0,.12);pointer-events:none}
 #mgMain h2{margin:0 0 6px;font-size:32px;letter-spacing:-.02em}
 .mgSub{margin:0 0 16px;color:var(--ui-mute);font-size:15px;max-width:560px}.mgSub.big{font-size:22px;color:var(--ui-ink)}
 .mgCount{font-size:96px;font-weight:800;line-height:1}
@@ -2120,51 +2120,64 @@ add('gravflip','Gravity Flip','Click or Space flips gravity. Dodge the pillars!'
   for(const b of o){b.x-=sp*dt;const by=b.top?0:500-b.h;if(b.x<170&&b.x+b.w>130&&y+14>by&&y-14<by+b.h){dead=true;this.done=true;}}o=o.filter(b=>b.x>-60);},
   s:()=>Math.round(t*10),d(c){Sl(c,0,455,800,455,'#1d1d1f',3);Sl(c,0,45,800,45,'#1d1d1f',3);for(const b of o)Sr(c,b.x,b.top?0:500-b.h,b.w,b.h,'#f19a8f','#c0392b');Sr(c,136,y-14,28,28,'#fff');St(c,t.toFixed(1)+' s',400,25,22);}};});
 return G;})();
-// ---- minigame lobby / vote / play / results UI ----
+// ---- minigames integrated into the original Pen Parkour world/player ----
 const mgUI=(()=>{
  const root=document.getElementById('mgRoot'),main=document.getElementById('mgMain'),info=document.getElementById('mgInfo');
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const names={cart:['Cart Downhill','Steer your cart down the hill. Avoid rocks, hit speed pads and bump rivals.'],lava:['Rising Danger','Climb the floating platforms before the animated lava catches you. Last survivor wins.'],tiles:['Falling Tiles','Keep moving. Every tile collapses shortly after you step on it.'],sumo:['Sumo','Stay on the slippery circle and shove rivals off. Push cooldown: 1 second.']};
- let S=null,endAt=0,renderer=null,scene3=null,cam=null,raf=0,last=0,actors=new Map(),worldGroup=null,localInput={x:0,z:0,jump:false,push:false},keys={},lastSend=0,reported=false,viewKey="",tileMeshes=new Map(),lavaMesh=null;
+ const names={cart:['Cart Downhill','Ride the downhill cart. Steer around rocks and use the speed pads.'],lava:['Rising Danger','Use your normal parkour jump and movement to climb above the rising hazard.'],tiles:['Falling Tiles','Keep moving across the tile platform. Each tile collapses after contact.'],sumo:['Sumo','Stay on the arena and push other runners off the edge.']};
+ let S=null,endAt=0,raf=0,keys={},lastSend=0,viewKey='',world=null,actors=new Map(),tileMeshes=new Map(),lavaMesh=null,cartProp=null,wasPlaying=false,wasDistance=3.4;
  const send=o=>{if(netSocket&&netSocket.readyState===1)netSocket.send(JSON.stringify(o));};
- function open(){root.style.display='flex';document.getElementById('ov').style.display='none';}
- function cleanup(){cancelAnimationFrame(raf);raf=0;if(renderer){renderer.dispose();renderer.domElement.remove();renderer=null;}actors.clear();tileMeshes.clear();lavaMesh=null;scene3=null;worldGroup=null;}
- function close(){cleanup();root.style.display='none';S=null;keys={};}
- function box(parent,x,y,z,w,h,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color}));m.position.set(x,y,z);parent.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x24231f}));m.add(e);return m;}
- function makeActor(p){const g=new THREE.Group();if(S?.game==='cart'){box(g,0,.25,0,1.55,.22,2.1,0xb17b43);for(const x of [-.72,.72])for(const z of [-.65,.65]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.16,12),new THREE.MeshBasicMaterial({color:0x282828}));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.08,z);g.add(wheel);}}const body=box(g,0,.9,0,.65,.9,.42,LOOK_BODY[lookFrom(p.look).body]||0xffffff),head=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),new THREE.MeshBasicMaterial({color:0xffdfc5}));head.position.y=1.55;g.add(head);const ring=new THREE.Mesh(new THREE.RingGeometry(.48,.58,24),new THREE.MeshBasicMaterial({color:LOOK_ACC[lookFrom(p.look).accent]||0x333333,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.04;g.add(ring);scene3.add(g);return g;}
- function init3D(){cleanup();const cv=document.createElement('canvas');cv.id='mg3d';cv.style.cssText='width:min(100%,1100px);height:min(66vh,680px);min-height:320px;border-radius:18px;border:1px solid #aaa;touch-action:none;background:#dce7e8';main.appendChild(cv);renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(cv.clientWidth,cv.clientHeight,false);scene3=new THREE.Scene();scene3.background=new THREE.Color(0xdce7e8);scene3.fog=new THREE.Fog(0xdce7e8,45,100);cam=new THREE.PerspectiveCamera(62,cv.clientWidth/cv.clientHeight,.1,200);cam.position.set(0,10,18);scene3.add(new THREE.HemisphereLight(0xffffff,0x9b927d,1.2));const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(5,15,8);scene3.add(sun);worldGroup=new THREE.Group();scene3.add(worldGroup);buildWorld();
- cv.addEventListener('pointerdown',()=>cv.focus());cv.tabIndex=0;
- const resize=()=>{if(!renderer)return;const w=cv.clientWidth,h=cv.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};new ResizeObserver(resize).observe(cv);
+ function part(parent,x,y,z,w,h,d,color){const g=new THREE.Group();g.position.set(x,y,z);const geo=new THREE.BoxGeometry(w,h,d);const mat=new THREE.MeshBasicMaterial({color});g.add(new THREE.Mesh(geo,mat));const edge=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x24231f}));g.add(edge);parent.add(g);return g;}
+ function addRunner(p){const rig=createRunnerRig();applyLook(rig,lookFrom(p.look));scene.add(rig);actors.set(p.id,rig);return rig;}
+ function clearWorld(){if(world){scene.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});world=null;}for(const [id,rig] of actors){if(rig!==body)scene.remove(rig);}actors.clear();tileMeshes.clear();lavaMesh=null;if(cartProp&&body){body.remove(cartProp);cartProp=null;}}
+ function buildWorld(game){clearWorld();world=new THREE.Group();scene.add(world);
+  const floor=(x,y,z,w,d,c=0xd8d2bf)=>part(world,x,y,z,w,.5,d,c);
+  if(game==='cart'){
+   floor(0,-.3,0,100,100,0xd8d2bf);part(world,0,-.58,-8,16,.5,75,0x8f9a8a);
+   for(let z=28;z>-47;z-=5){part(world,-8,-.1,z,.22,.5,4,0x333333);part(world,8,-.1,z,.22,.5,4,0x333333);}
+   for(const [x,z] of [[-2.5,16],[2.8,7],[-1.5,-3],[2.4,-14],[-2.8,-25]]){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0x77716a}));rock.position.set(x,.8,z);world.add(rock);}
+   for(const z of [11,-8,-29])part(world,0,.05,z,9,.18,1.5,0x6acb83);part(world,0,-.8,-48,16,.3,2,0xf2c94c);
+   cartProp=new THREE.Group();part(cartProp,0,.25,0,1.55,.22,2.1,0xb17b43);for(const x of [-.72,.72])for(const z of [-.65,.65]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.16,12),new THREE.MeshBasicMaterial({color:0x282828}));wh.rotation.z=Math.PI/2;wh.position.set(x,.08,z);cartProp.add(wh);}body.add(cartProp);
+  }else if(game==='lava'){
+   floor(0,.1,8,24,38,0xb9a98f);lavaMesh=part(world,0,-.2,8,24,.18,38,0xff5535);
+   const ps=[[-5,0,0,4,4],[4,0,4,4,4],[-3,0,8,3,3],[3,0,12,3,3],[-2,0,16,3,3],[3,0,20,4,4]];
+   ps.forEach((p,i)=>part(world,p[0],2.1+i*.85,p[2],p[3],.35,p[4],0xd4d0c3));
+  }else if(game==='tiles'){
+   for(let x=0;x<8;x++)for(let z=0;z<8;z++){const t=part(world,-7+x*2,.0,-7+z*2,1.94,.35,1.94,0xd7d1c3);tileMeshes.set(x+','+z,t);}
+  }else if(game==='sumo'){
+   const ring=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.5,64),new THREE.MeshBasicMaterial({color:0xbfc7c6}));ring.position.y=-.3;world.add(ring);const edge=new THREE.Mesh(new THREE.TorusGeometry(9,.18,8,64),new THREE.MeshBasicMaterial({color:0xc94f43}));edge.rotation.x=Math.PI/2;edge.position.y=.05;world.add(edge);
+  }else floor(0,-.3,0,28,28);
+  // Hide the parkour course geometry only while this shared minigame world is active.
+  for(const o of objs)if(o.g)o.g.visible=false;
  }
- function buildWorld(){if(!worldGroup)return;const game=S?.phase==='lobby'?'lobby':(S?.game||'lobby');box(worldGroup,0,-.35,0,100,.5,100,0xd8d2bf);
- if(game==='cart'){box(worldGroup,0,-.6,-8,16,.5,75,0x8f9a8a);for(let z=28;z>-47;z-=5){box(worldGroup,-8,-.1,z,.25,.5,4,0x333333);box(worldGroup,8,-.1,z,.25,.5,4,0x333333);}for(const [x,z] of [[-2.5,16],[2.8,7],[-1.5,-3],[2.4,-14],[-2.8,-25]]){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0x77716a}));r.position.set(x,.8,z);worldGroup.add(r);}for(const z of [11,-8,-29])box(worldGroup,0,.05,z,9,.18,1.5,0x6acb83);box(worldGroup,0,-1,-48,16,.3,2,0xf2c94c);}
- else if(game==='lava'){box(worldGroup,0,.35,8,24,.5,38,0xb9a98f);lavaMesh=box(worldGroup,0,-.15,8,24,.18,38,0xff5535);for(let i=0;i<7;i++){const x=[-5,4,-3,3,-2,3,0][i],z=i*4;box(worldGroup,x,2.1+i*.85,z,4,.35,4,0xd4d0c3);}}
- else if(game==='tiles'){for(let x=0;x<8;x++)for(let z=0;z<8;z++){const tile=box(worldGroup,-7+x*2,.0,-7+z*2,1.94,.35,1.94,0xd7d1c3);tileMeshes.set(x+','+z,tile);}}
- else if(game==='sumo'){const ring=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.5,64),new THREE.MeshBasicMaterial({color:0xbfc7c6}));ring.position.y=-.3;worldGroup.add(ring);const edge=new THREE.Mesh(new THREE.TorusGeometry(9,.18,8,64),new THREE.MeshBasicMaterial({color:0xc94f43}));edge.rotation.x=Math.PI/2;edge.position.y=.05;worldGroup.add(edge);}
- else{box(worldGroup,0,-.3,0,28,.5,28,0xd8d2bf);}
- }
- function onState(m){
-  const k=m.phase+'|'+m.game+'|'+m.round,changed=k!==viewKey;S=m;endAt=performance.now()+m.left;open();const label=names[m.game]||[];info.textContent='ROUND '+Math.max(1,m.round)+' · '+m.players.length+' PLAYERS';
+ function restoreCourse(){clearWorld();for(const o of objs)if(o.g)o.g.visible=true;}
+ function open(){if(root.style.display==='none'){wasPlaying=playing;wasDistance=cameraDistanceTarget;}root.style.display='flex';document.getElementById('ov').style.display='none';if(document.pointerLockElement)document.exitPointerLock();}
+ function close(){cancelAnimationFrame(raf);raf=0;restoreCourse();root.style.display='none';S=null;keys={};playing=wasPlaying;cameraDistanceTarget=wasDistance;}
+ function updateLocal(){if(!S)return;const mine=S.players.find(p=>p.id===netId);if(mine?.pos){const q=mine.pos;P.x=q.x||0;P.y=(q.y||1)-1;P.z=q.z||0;P.vx=q.vx||0;P.vy=q.vy||0;P.vz=q.vz||0;P.ground=(S.game==='cart'||S.game==='sumo'||S.game==='tiles');P.slide=false;P.zip=null;P.climb=false;P.lad=false;P.yaw=0;body.visible=true;}}
+ function onState(m){const k=m.phase+'|'+m.game+'|'+m.round,changed=k!==viewKey;S=m;endAt=performance.now()+m.left;open();playing=false;cameraDistanceTarget=Math.max(cameraDistanceTarget,3.4);info.textContent='ROUND '+Math.max(1,m.round)+' · '+m.players.length+' PLAYERS';
   if(changed){viewKey=k;if(m.phase==='lobby'||m.phase==='intro'||m.phase==='play'){
-   main.innerHTML='<h2 style="margin:4px">'+(m.phase==='lobby'?'Minigame Lobby':esc(label[0]||'Get ready'))+'</h2><p class="mgSub" id="mgDesc">'+(m.phase==='lobby'?'Waiting on the shared platform · next random minigame in 30 seconds':esc(label[1]||''))+'</p><div id="mgPlayers3" class="mgPlayers"></div><div class="mgHud"><b id="mgClock"></b><span id="mgStatus"></span></div><div id="mgSceneHost"></div><p class="mgSub" id="mgControls">WASD / arrows move · Space jump · Sumo: Space to push</p>';init3D();
-  }else{cleanup();main.innerHTML='<h2>Round Results</h2><p class="mgSub">'+esc(label[0]||'Minigame')+' · next random game in 30 seconds</p><div class="mgPlayers">'+(m.results||[]).map(r=>'<div class="mgP"><b>'+esc(r.name)+'</b><i>'+(r.gain?'+5 pts':'0 pts')+'</i></div>').join('')+'</div><div class="mgCount" id="mgClock"></div>';}}
-  if(m.phase==='play'){const c=document.getElementById('mgControls');if(c){if(m.game==='cart')c.textContent='A / D or ← / → steer your cart · avoid rocks · ride green speed pads';if(m.game==='sumo')c.textContent='WASD move · SPACE shove nearby players (1 second cooldown)';if(m.game==='lava')c.textContent='WASD move · SPACE jump · climb higher platforms';if(m.game==='tiles')c.textContent='WASD move · SPACE jump · tiles collapse 1 second after contact';}}
-  refreshPlayers();
+   main.innerHTML='<h2 id="mgTitle">'+(m.phase==='lobby'?'Shared Lobby':esc((names[m.game]||['Get ready'])[0]))+'</h2><p class="mgSub" id="mgDesc">'+(m.phase==='lobby'?'Everyone shares this platform. A random minigame starts every 30 seconds.':esc((names[m.game]||['',''])[1]))+'</p><div id="mgPlayers3" class="mgPlayers"></div><div class="mgHud"><b id="mgClock"></b><span id="mgStatus"></span></div><p class="mgSub" id="mgControls">WASD / arrows move · Space jump</p>';
+   buildWorld(m.phase==='lobby'?'lobby':m.game);
+  }else{main.innerHTML='<h2>Round Results</h2><p class="mgSub">'+esc((names[m.game]||['Minigame'])[0])+' · next lobby in 30 seconds</p><div class="mgPlayers">'+(m.results||[]).map(r=>'<div class="mgP"><b>'+esc(r.name)+'</b><i>'+(r.gain?'+5 pts':'0 pts')+'</i></div>').join('')+'</div><div class="mgCount" id="mgClock"></div>';restoreCourse();}}
+  if(m.phase==='play'){const c=document.getElementById('mgControls');if(c)c.textContent=m.game==='cart'?'A / D or ← / → steer · avoid rocks · ride green speed pads':m.game==='sumo'?'WASD move · SPACE push nearby runners':m.game==='lava'?'WASD move · SPACE jump · climb the platforms':'WASD move · SPACE jump · keep moving before tiles collapse';}
+  if(m.phase==='lobby'&&world===null)buildWorld('lobby');
+  for(const p of m.players){let rig=actors.get(p.id);if(!rig&&p.id!==netId)rig=addRunner(p);if(rig&&p.id!==netId&&p.pos){rig.position.set(p.pos.x||0,(p.pos.y||1)-1,p.pos.z||0);rig.visible=p.alive!==false||m.phase!=='play';}}
+  updateLocal();refreshPlayers();startLoop();
  }
- function refreshPlayers(){if(!S)return;const el=document.getElementById('mgPlayers3');if(el)el.innerHTML=S.players.map(p=>'<div class="mgP '+(p.id===netId?'me':'')+'"><b>'+esc(p.name)+'</b><i>'+(p.alive?'IN':'OUT')+' · '+p.pts+' pts</i></div>').join('');}
- function render(now){if(!renderer||!scene3||!S)return;const dt=Math.min(.05,(now-last)/1000||.016);last=now;const play=S.phase==='play',mine=S.players.find(p=>p.id===netId);if(play&&mine?.alive){const cart=S.game==='cart';localInput={x:(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),z:(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),jump:!!keys.Space,push:S.game==='sumo'&&!!keys.Space};if(now-lastSend>45){send({type:'mg_input',input:localInput});lastSend=now;}}
- const desc=document.getElementById('mgClock');if(desc)desc.textContent=S.phase==='lobby'?'NEXT GAME '+Math.ceil(Math.max(0,endAt-now)/1000)+'s':S.phase==='intro'?'STARTING '+Math.ceil(Math.max(0,endAt-now)/1000):S.phase==='play'?Math.ceil(Math.max(0,endAt-now)/1000)+'s':'';
- if(scene3){if(lavaMesh){lavaMesh.position.y=-.15+(S.world?.lava||0)+Math.sin(now*.003)*.07;lavaMesh.scale.x=1+Math.sin(now*.002)*.012;}if(S.game==='tiles'){for(const [key,tile] of tileMeshes){const until=S.world?.tiles?.[key];tile.visible=!until||until>Date.now();}}for(const p of S.players){let g=actors.get(p.id);if(!g){g=makeActor(p);actors.set(p.id,g);}const q=p.pos||{x:0,y:1,z:0};g.visible=p.alive!==false||S.phase!=='play';g.position.set(q.x||0,(q.y||1)-.9,q.z||0);if(p.id===netId){cam.position.lerp(new THREE.Vector3((q.x||0),Math.max(5,(q.y||1)+6),(q.z||0)+(S.game==='cart'?10:12)),.12);cam.lookAt(q.x||0,(q.y||1)+.5,q.z||0);}}
- if(S.game==='lava'){const lava=worldGroup?.children.find(o=>o.userData.lava);if(lava)lava.position.y=S.world?.lava||0;}
- renderer.render(scene3,cam);}
- raf=requestAnimationFrame(render);}
- function startLoop(){last=performance.now();cancelAnimationFrame(raf);if(renderer)raf=requestAnimationFrame(render);else{const e=document.getElementById('mgClock');if(e)e.textContent='NEXT GAME '+Math.ceil(Math.max(0,endAt-performance.now())/1000)+'s';}}
+ function refreshPlayers(){const el=document.getElementById('mgPlayers3');if(el&&S)el.innerHTML=S.players.map(p=>'<div class="mgP '+(p.id===netId?'me':'')+'"><b>'+esc(p.name)+'</b><i>'+(p.alive?'IN':'OUT')+' · '+p.pts+' pts</i></div>').join('');}
+ function render(now){if(!S)return;const mine=S.players.find(p=>p.id===netId),play=S.phase==='play'&&mine?.alive;
+  if(play&&now-lastSend>45){send({type:'mg_input',input:{x:(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),z:(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),jump:!!keys.Space,push:S.game==='sumo'&&!!keys.Space}});lastSend=now;}
+  const clock=document.getElementById('mgClock');if(clock)clock.textContent=S.phase==='lobby'?'NEXT GAME '+Math.ceil(Math.max(0,endAt-now)/1000)+'s':S.phase==='intro'?'STARTING '+Math.ceil(Math.max(0,endAt-now)/1000):S.phase==='play'?Math.ceil(Math.max(0,endAt-now)/1000)+'s':'';
+  if(S.game==='lava'&&lavaMesh)lavaMesh.position.y=-.2+(S.world?.lava||0)+Math.sin(now*.003)*.07;
+  if(S.game==='tiles')for(const [key,tile] of tileMeshes){const until=S.world?.tiles?.[key];tile.visible=!until||until>Date.now();}
+  for(const p of S.players){let rig=actors.get(p.id);if(!rig&&p.id!==netId)rig=addRunner(p);if(rig&&p.id!==netId&&p.pos){const q=p.pos;rig.position.set(q.x||0,(q.y||1)-1,q.z||0);rig.rotation.y=0;rig.visible=p.alive!==false||S.phase!=='play';}}
+  updateLocal();raf=requestAnimationFrame(render);
+ }
+ function startLoop(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render);}
  function onKeys(e,down){if(root.style.display==='none')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys[e.code]=down;e.stopImmediatePropagation();}
  addEventListener('keydown',e=>onKeys(e,true),true);addEventListener('keyup',e=>onKeys(e,false),true);addEventListener('blur',()=>keys={});
  document.getElementById('mgLeave').onclick=()=>{send({type:'leave_room'});close();document.getElementById('ov').style.display='flex';};
- const oldOnState=onState;
- function state(m){onState(m);startLoop();}
- return{open,close,onState:state};
+ return{open,close,onState:m=>onState(m)};
 })();
 function mgOpen(){mgUI.open();}
 function mgClose(){mgUI.close();}

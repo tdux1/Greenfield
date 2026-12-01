@@ -1,18 +1,9 @@
-PEN PARKOUR - MULTIPLAYER 3D MINIGAME UPDATE
+PEN PARKOUR v1.48 — INTEGRATED MINIGAMES
 
-Included:
-- Shared 3D minigame lobby on a blank platform.
-- Automatic random minigame after a 30-second lobby countdown.
-- Cart Downhill: server-simulated cart acceleration, steering, rock impacts, speed pads, and cart collisions.
-- Rising Danger: rising animated lava, jumping/climbing platforms, and a last-survivor win condition.
-- Falling Tiles: tiles collapse one second after first contact; players must keep moving.
-- Sumo: slippery circular arena and server-side shove with a one-second cooldown.
-- Up to 8 players in one minigame lobby.
+This update uses the original Pen Parkour scene, articulated runner character, camera, and render loop. Minigames no longer create a separate Three.js game or replacement avatars.
 
-Run:
-1. Put index.html, server.js, and package.json in the same folder.
-2. Run: npm install
-3. Run: npm start
-4. Open http://localhost:8000 in multiple browser windows/devices to test multiplayer.
+Install: replace index.html, server.js, and package.json in your existing project folder. Run npm install, then npm start. Open http://localhost:8000 in multiple browser windows to test multiplayer.
 
-Node.js 18+ is required. The package uses the ws dependency listed in package.json.
+Minigames: Cart Downhill, Rising Danger, Falling Tiles, Sumo. The shared lobby uses the existing player character and starts a random minigame after 30 seconds.
+
+Note: JavaScript syntax checks are performed, but live multiplayer still needs to be tested on your server with npm install.
