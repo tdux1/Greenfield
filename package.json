@@ -1,8 +1,8 @@
 {
   "name": "pen-parkour",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "Pen Parkour \u2014 continuous multiplayer parkour course with sketchbook levels and admin-spawned drivable carts",
+  "description": "Pen Parkour \u2014 authored multiplayer parkour course with vertical climbing, shared glass bridge, and drivable cart",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "gameVersion": "2.0"
+  "gameVersion": "2.1"
 }

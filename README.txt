@@ -1,4 +1,4 @@
-PEN PARKOUR v2.0 — SKETCHBOOK COURSE REBUILD
+PEN PARKOUR v2.1 — AUTHORED PARKOUR COURSE
 
 INSTALL
 1. Stop the existing server.
@@ -7,22 +7,31 @@ INSTALL
 4. Run: npm start
 5. Hard-refresh the browser (Ctrl+F5).
 
-WHAT CHANGED
-- Removed the minigame matchmaking, minigame rotation, minigame arena UI, and minigame server simulation.
-- Rebuilt the continuous parkour route's curriculum and renamed the obstacle sections with a designed chapter identity.
-- Added sketchbook-style 3D set dressing to streamed chunks: stacked notebooks, pencils, rulers, ink bottles, and paper details. Props stream and unload with their chunk.
-- Added an admin `/cart` command. The spawned cart is a shared, drivable 3D vehicle.
-- Walk near the cart and press E to enter. Drive with W/S and steer with A/D. Press Space to jump out.
-- Improved the admin target picker so `/kick` uses a live player dropdown instead of requiring exact manual typing.
-- Updated game/package version to 2.0.
+COURSE REBUILD
+- Removed the previous floating set-dressing pass. New course chunks use connected architecture: retaining walls, scaffold frames, columns, cross-braces, parapets, rooftop structures, and a central tower.
+- Replaced the old chunk rotation with an authored progression: Lower Courtyard, Short Gap Run, Scaffold Ascent, Rooftop Traverse, Glass Walkway, The Stone Spire, Suspended Platforms, and Upper Tower.
+- Early sections use fewer, wider jumps. Later sections use longer vertical climbs and tighter switchback landings.
+- Reuses the existing movement systems: ladder climbing, wall climbing, zipline traversal, moving platforms, checkpoints, and the glass bridge.
+- Glass bridge lanes have a wider centre gap so players cannot walk down the middle as a shortcut.
+- Broken glass is room-authoritative and replicated to co-op players. Late-loaded chunks also retain already-broken pane state.
+
+CART
+- Admin `/cart` spawns the same cart visual.
+- Walk near it and press E to enter. W/S accelerate and reverse, A/D steer, Space exits.
+- Cart motion now has acceleration, coasting, steering, wheel-ground sampling, and step-up handling for low obstacles/platforms.
+- The driver sends bounded position updates; the server validates movement and broadcasts one shared cart state and seated-player pose.
+
+GRAPHICS AND AUDIO
+- Added architectural 3D forms that are physically rooted in the environment rather than detached floating props.
+- Added a coordinated palette for each course area while retaining the sketchbook outline treatment.
+- Added synthesized footsteps, glass cracking, and a low cart motor sound. Existing checkpoint and impact sounds remain.
 
 ADMIN
 - Press ` (Backquote) to open the admin panel.
 - Authenticate using the server's ADMIN_PASSWORD environment variable.
 - Commands: /cart, /fly, /kill, /kick.
-- For /kick, select a connected player from the dropdown.
+- For /kick, select a connected player from the live player picker.
 
-NOTES
-- The cart has one driver at a time and synchronizes its position through the server.
-- The cart is a free-roaming vehicle; it is not restricted to a minigame.
-- This pass includes static syntax checks. A live multi-browser play-test and FPS measurement are still required.
+VALIDATION
+- JavaScript syntax checks pass for server.js and the main client script.
+- A live browser/multiplayer play-test and FPS measurement could not be run in this environment (the `ws` dependency is not installed here). Please test cart climbing on actual course geometry and glass synchronization with two browser clients before publishing.
