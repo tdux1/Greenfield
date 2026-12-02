@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="3.2">
+<meta name="game-version" content="3.3">
 <title>Greenfield · Meadow Haven</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -210,7 +210,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="boil" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"></feTurbulence><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Greenfield</h1><span class="ver">v3.2</span></div>
+<div class="top"><h1>✎ Greenfield</h1><span class="ver">v3.3</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -247,18 +247,19 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='3.1';
+const GAME_VERSION='3.3';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
 const rqz=()=>.5+(rnd()-.5)*.3; // compressed random: same stream, far less layout jitter
+// Create the scene before attaching any lights or scene objects.
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(PAPER,10,70);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
 var QPR=[.6,.8,1.25,1.5,2],dynScale=1,dynAcc=0,dynN=0,dynT=0;renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(PAPER,0);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const meadowHemi=new THREE.HemisphereLight(0xf3ffe9,0x647b50,1.25);scene.add(meadowHemi);
 const meadowSun=new THREE.DirectionalLight(0xfff2d6,1.9);meadowSun.position.set(-42,68,34);meadowSun.castShadow=true;meadowSun.shadow.mapSize.set(1024,1024);meadowSun.shadow.camera.left=-90;meadowSun.shadow.camera.right=90;meadowSun.shadow.camera.top=90;meadowSun.shadow.camera.bottom=-90;meadowSun.shadow.bias=-.0003;scene.add(meadowSun);
 document.body.prepend(renderer.domElement);
-const scene=new THREE.Scene();scene.fog=new THREE.Fog(PAPER,10,70);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,200);camera.rotation.order="YXZ";scene.add(camera);camera.layers.enable(1);
 const cameraFpQuat=new THREE.Quaternion(),cameraDesiredPosition=new THREE.Vector3(),cameraDesiredQuaternion=new THREE.Quaternion();
 const cameraLookTarget=new THREE.Vector3(),cameraLookMatrix=new THREE.Matrix4(),cameraUp=new THREE.Vector3(0,1,0),cameraForward=new THREE.Vector3();
