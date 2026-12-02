@@ -247,7 +247,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='2.1';
+const GAME_VERSION='2.2';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -700,7 +700,7 @@ function hopTo(e,x,y,o,i){
   const dy=lo+(hi-lo)*rqz(),L=reach(dy)*o.f;
   let dx=o.dxFn?o.dxFn(i):(rqz()-.5)*2*o.dx;dx=Math.max(-L*.7,Math.min(L*.7,dx));
   const gap=Math.max(dy>.5?1.7:1.2,Math.min(5.6,Math.sqrt(L*L-dx*dx)));
-  const nx=Math.max(-12,Math.min(12,x+dx)),ny=y+dy,z=e-gap-o.d/2;
+  const nx=x+dx,ny=y+dy,z=e-gap-o.d/2;
   const p=o.make?o.make(nx,ny,z,o.w,o.d,i):box(nx,ny,z,o.w,1,o.d,o.col||INK);
   return{p,x:nx,y:ny,e:z-o.d/2};
 }
@@ -747,7 +747,7 @@ function padSeg(c){
   for(let i=0;i<n;i++){
     padObj(x,y,e+1.6);
     const dy=1.2+rqz()*1.2,gap=Math.max(3,Math.min(7,reach(dy,16)*mixN(.45,.58,curD)));
-    const nx=Math.max(-10,Math.min(10,x+(rqz()-.5)*3)),ny=y+dy,z=e-gap-4;
+    const nx=x+(rqz()-.5)*3,ny=y+dy,z=e-gap-4;
     if(i===n-1)last=cpPlat(nx,ny,z,8);else box(nx,ny,z,6,1,8);
     x=nx;y=ny;e=z-4;
   }
@@ -906,10 +906,10 @@ function terraceRun(c){
 function scaffoldAscent(c){
  const top=ladder({x:c.x,y:c.y,z:c.z-3,d:4});let e=top.z+top.d/2,x=top.x,y=top.y;const n=14;
  // Continuous rear wall, vertical posts and cross braces physically connect the climbing landings.
- const wallA=box(x-3.55,y+9,e-35,.65,18,72,0x77766e),wallB=box(x+3.55,y+9,e-35,.65,18,72,0x77766e);wallA.cl=true;wallB.cl=true;
+ const wallA=box(x-3.55,y+9,e-35,.65,18,72,0x77766e),wallB=box(x+3.55,y+9,e-35,.65,18,72,0x77766e);wallA.cl=false;wallB.cl=false;
  for(let k=0;k<7;k++){const zz=e-4-k*10;roundColumn(x-3.9,c.y,zz,.22,18,0x8a8173);roundColumn(x+3.9,c.y,zz,.22,18,0x8a8173);roundBeam([x-3.9,c.y+17.6,zz],[x+3.9,c.y+17.6,zz],.13,0x8a8173);}
  for(let i=0;i<n;i++){
-   const side=i%2?1:-1,nx=Math.max(-9,Math.min(9,x+side*1.25)),ny=y+.48,nz=e-3.35;
+   const side=i%2?1:-1,nx=x+side*1.25,ny=y+.48,nz=e-3.35;
    box(nx,ny,nz,3.8,.75,2.9,0x6b8791);
    for(const sx of [-1,1])box(nx+sx*1.35,ny-.38,nz,.22,2.5,2.45,0x8a8173);
    if(i%2===1){const brace=new THREE.Group();brace.add(lineG([[nx-side*2.4,ny-2.3,nz+1],[nx+side*2.4,ny+1.2,nz-1]],0x4d5960));reg(brace,nz);}
@@ -948,7 +948,7 @@ function rooftopTraverse(c){
 function finalAscent(c){
  let e=c.z-c.d/2,x=c.x,y=c.y;
  // A long vertical finish: narrow switchback landings, wall-mounted ladder and moving platforms.
- const climbWallA=box(x-3.45,y+9,e-30,.8,18,66,0x716d66),climbWallB=box(x+3.45,y+9,e-30,.8,18,66,0x716d66);climbWallA.cl=true;climbWallB.cl=true;
+ const climbWallA=box(x-3.45,y+9,e-30,.8,18,66,0x716d66),climbWallB=box(x+3.45,y+9,e-30,.8,18,66,0x716d66);climbWallA.cl=false;climbWallB.cl=false;
  for(let i=0;i<16;i++){
    const side=i%2?1:-1,nx=x+side*1.65,z=e-3.5,ny=y+.56;
    box(nx,ny,z,3.0,.62,2.65,0x5e7882);
@@ -958,74 +958,115 @@ function finalAscent(c){
  }
  return cpPlat(x,y,e-4,8);
 }
+// Small reusable obstacle modules. Each module starts at an entry landing and returns
+// a clean exit landing. The route generator rotates whole modules to create a winding course.
+function microHop(c){return chainSeg(c,{n:4+Math.floor(rqz()*2),w:3.25,f:mixN(.52,.68,curD),dx:1.35,up:.5,down:.65});}
+function microZig(c){let e=c.z-c.d/2,x=c.x,y=c.y;const n=5+Math.floor(rqz()*2);for(let i=0;i<n;i++){const side=i%2?1:-1,w=2.7,z=e-3.4,nx=x+side*(2.4+rqz()*1.5),ny=y+(i%3===0?.35:0);box(nx,ny,z,w,.9,2.8,0x63808c);x=nx;y=ny;e=z-1.4;}return cpPlat(x,y,e-4,7);}
+function microWallHop(c){let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<3;i++){const side=i%2?1:-1,nx=x+side*2.25,z=e-4.1,ny=y+.85;const wall=box(nx-side*.9,ny+1.55,z,.34,3.1,2.65,0x77766e);wall.cl=true;box(nx,ny,z,3.1,.8,2.8,0x63808c);x=nx;y=ny;e=z-1.4;}return cpPlat(x,y,e-4.5,7);}
+function microBeam(c){let e=c.z-c.d/2,x=c.x,y=c.y;for(let i=0;i<4;i++){const side=i%2?1:-1,nx=x+side*1.7,z=e-5.2;box((x+nx)/2,y+.1,z,.85,.55,5.2,0x82796b);box(nx,y,z,3.2,.8,2.8,0x63808c);x=nx;e=z-1.4;}return cpPlat(x,y,e-4,7);}
+function microMoving(c){const e=c.z-c.d/2,x=c.x,y=c.y;let px=x,pz=e;for(let i=0;i<4;i++){const z=pz-4.2,w=3.1,p=box(px,y,z,w,.85,3.1,0x2f5f9f),ax=i%2?'x':'z',amp=1.15+curD*.6,off=0;movers.push({p,ax,amp,sp:1.1,ph:i,off});px+=i%2?1.3:-1.3;pz=z-1.55;}return cpPlat(px,y,pz-4.2,7);}
+function microFade(c){return chainSeg(c,{n:4,w:3.1,d:3.1,f:.58,dx:1.6,up:.4,down:.55,make:(x,y,z,w,d)=>{const p=boxT(x,y,z,w,1,d,0x3a7d5c,0xe6f0dc,true);p.fade={s:0,t:0,dur:1.1+rqz()*.4,bx:p.g.position.x,by:p.g.position.y,bz:p.g.position.z};p.g.userData.keepVis=true;fades.push(p);return p;}});}
 const CHUNK_TYPES={
-  start:{n:'Start',f:c=>cpPlat(0,0,0,8),min:1e9},
-  terrace:{n:'Lower Courtyard',f:terraceRun,min:0},
-  hop:{n:'Short Gap Run',f:hopSeg,min:0},
-  scaffold:{n:'Scaffold Ascent',f:scaffoldAscent,min:1,maxY:8},
-  spire:{n:'The Stone Spire',f:spireClimb,min:3,maxY:12},
-  rooftop:{n:'Rooftop Traverse',f:rooftopTraverse,min:2,maxY:12},
-  glass:{n:'Glass Walkway',f:glassBridge,min:4},
-  movers:{n:'Suspended Platforms',f:moverSeg,min:2},
-  final:{n:'Upper Tower',f:finalAscent,min:6,maxY:18}
+ start:{n:'Start',f:c=>cpPlat(c.x,c.y,c.z,8),min:1e9},
+ terrace:{n:'Courtyard Steps',f:terraceRun,min:0},
+ hop:{n:'Gap Jumps',f:microHop,min:0},
+ zig:{n:'Offset Steps',f:microZig,min:0},
+ wallhop:{n:'Wall-Hop Run',f:microWallHop,min:1},
+ beam:{n:'Narrow Beams',f:microBeam,min:1},
+ scaffold:{n:'Scaffold Climb',f:scaffoldAscent,min:2,maxY:12},
+ spire:{n:'Spiral Tower',f:spireClimb,min:4,maxY:18},
+ rooftop:{n:'Rooftop Route',f:rooftopTraverse,min:3,maxY:18},
+ glass:{n:'Glass Bridge',f:glassBridge,min:4},
+ movers:{n:'Moving Steps',f:microMoving,min:2},
+ fade:{n:'Fading Steps',f:microFade,min:3},
+ final:{n:'Tower Ascent',f:finalAscent,min:7,maxY:24}
 };
-const COURSE=['terrace','hop','scaffold','rooftop','glass','spire','movers','scaffold','glass','rooftop','spire','final'];
-const CHAPTER_NAMES=['Lower Courtyard','Scaffold District','The Glass Walkway','Rooftop Traverse','The Stone Spire','Upper Tower'];
-// Course order is deliberately authored; difficulty rises through longer climbs and tighter traversal.
+const CHAPTER_NAMES=['Courtyard','Scaffold','Rooftops','Glassworks','Spire','High Tower'];
+const TYPE_BAG=['hop','zig','beam','wallhop','movers','fade','terrace','scaffold','rooftop','glass','spire'];
 function pickType(prev,prev2,i,y){
-  if(i===0)return 'start';
-  let t=COURSE[(i-1)%COURSE.length];
-  if(y>16&&t==='final')t='rooftop';
-  if(y>20&&t==='spire')t='terrace';
-  if(t===prev)t=COURSE[(i)%COURSE.length];
-  return t;
+ if(i===0)return 'start';
+ const d=Math.min(1,i/24),pool=TYPE_BAG.filter(t=>CHUNK_TYPES[t].min<=i&&!(t===prev)&&!(t===prev2&&rqz()<.8));
+ let choices=pool.filter(t=>!(t==='final'&&y>20)&&!(t==='spire'&&y>23)&&!(t==='scaffold'&&y>22));
+ if(!choices.length)choices=['hop','zig','beam'];
+ // More short modules early; vertical / precision modules become more common with distance.
+ const easy=['hop','zig','beam','terrace'],hard=['wallhop','scaffold','spire','rooftop','glass','movers','fade'];
+ const weighted=[...easy,...easy,...(d>.18?hard:[]),...(d>.42?hard:[]),...(d>.7?['final','spire','scaffold']:[])].filter(t=>choices.includes(t));
+ return weighted[Math.floor(rnd()*weighted.length)]||choices[Math.floor(rnd()*choices.length)];
 }
-
+function rotPoint(x,z,ox,oz,a){const dx=x-ox,dz=z-oz,c=Math.cos(a),s=Math.sin(a);return{x:ox+dx*c+dz*s,z:oz-dx*s+dz*c};}
+function rotBounds(o,a,ox,oz){const pts=[rotPoint(o.x0,o.z0,ox,oz,a),rotPoint(o.x0,o.z1,ox,oz,a),rotPoint(o.x1,o.z0,ox,oz,a),rotPoint(o.x1,o.z1,ox,oz,a)];o.x0=Math.min(...pts.map(q=>q.x));o.x1=Math.max(...pts.map(q=>q.x));o.z0=Math.min(...pts.map(q=>q.z));o.z1=Math.max(...pts.map(q=>q.z));}
+function applyChunkTurn(ch,entry,exit){const a=ch.heading||0;if(Math.abs(a)<1e-5)return exit;const T=new THREE.Matrix4().makeTranslation(entry.x,entry.y,entry.z),R=new THREE.Matrix4().makeRotationY(a),Ti=new THREE.Matrix4().makeTranslation(-entry.x,-entry.y,-entry.z),M=T.multiply(R).multiply(Ti);
+ for(const o of ch._newObjs)o.g.applyMatrix4(M);
+ const turnBounds=o=>rotBounds(o,a,entry.x,entry.z);
+ for(const p of ch._newPlats)turnBounds(p);for(const h of ch._newHz)turnBounds(h);for(const q of ch._newPads)turnBounds(q);
+ const v=(x,z)=>{const q=rotPoint(x,z,entry.x,entry.z,a);return q;};
+ for(const z of ch._newZips){let q=v(z.ax,z.az);z.ax=q.x;z.az=q.z;q=v(z.bx,z.bz);z.bx=q.x;z.bz=q.z;const c=Math.cos(a),s=Math.sin(a),dx=z.dx,dz=z.dz;z.dx=dx*c+dz*s;z.dz=-dx*s+dz*c;}
+ for(const l of ch._newLadders)turnBounds(l);
+ for(const m of ch._newMovers){const old=m.ax;if(old==='x'||old==='z'){const dx=old==='x'?1:0,dz=old==='z'?1:0,nx=dx*Math.cos(a)+dz*Math.sin(a),nz=-dx*Math.sin(a)+dz*Math.cos(a);const sign=Math.abs(nx)>.5?Math.sign(nx):Math.sign(nz);m.ax=Math.abs(nx)>.5?'x':'z';m.amp*=sign;m.off*=sign;}}
+ for(const f of ch._newFades){const q=v(f.bx,f.bz);f.bx=q.x;f.bz=q.z;}
+ for(const f of ch._newFlags){const q=v(f.x,f.z);f.x=q.x;f.z=q.z;f.ph=f.x+f.z;}
+ for(const sw of ch._newSweepers){const q=v(sw.x,sw.z);sw.x=q.x;sw.z=q.z;sw.th0+=a;}
+ for(const k of ch._newKillers){const q=v(k.x,k.z);k.x=q.x;k.z=q.z;}
+ const q=v(exit.x,exit.z);return{x:q.x,y:exit.y,z:q.z,d:exit.d};
+}
+function separateExitPad(ch,exit){const p=[...ch._newPlats].reverse().find(q=>q.cp);if(!p)return exit;let tries=0;const overlaps=q=>q!==p&&Math.abs(q.y1-p.y1)<1.15&&q.x0<p.x1-.25&&q.x1>p.x0+.25&&q.z0<p.z1-.25&&q.z1>p.z0+.25;
+ while(ch._newPlats.some(overlaps)&&tries++<5){const dz=-3.5;p.z0+=dz;p.z1+=dz;p.g.position.z+=dz;const f=p.flag;if(f){f.g.position.z+=dz;f.z+=dz;}exit.z+=dz;}
+ return exit;
+}
 function buildChunk(ch){
-  const l=[plats.length,objs.length,hz.length,pads.length,zips.length,ladders.length,movers.length,fades.length,sweepers.length,killers.length];
-  curD=Math.min(1,ch.i/20);curFill=(ZONE[ch.type]||ZONE.hop)[0];
-  buildingChunkIndex=ch.i;const exit=CHUNK_TYPES[ch.type].f(ch.entry);
-  ch.refs={plats:plats.slice(l[0]),objs:objs.slice(l[1]),hz:hz.slice(l[2]),pads:pads.slice(l[3]),zips:zips.slice(l[4]),ladders:ladders.slice(l[5]),movers:movers.slice(l[6]),fades:fades.slice(l[7]),sweepers:sweepers.slice(l[8]),killers:killers.slice(l[9])};
-  return exit;
+ const l=[plats.length,objs.length,hz.length,pads.length,zips.length,ladders.length,movers.length,fades.length,sweepers.length,killers.length,flags.length];
+ curD=Math.min(1,ch.i/24);curFill=(ZONE[ch.type]||ZONE.hop)[0];buildingChunkIndex=ch.i;
+ let exit=CHUNK_TYPES[ch.type].f(ch.entry);
+ ch._newObjs=objs.slice(l[1]);ch._newPlats=plats.slice(l[0]);ch._newHz=hz.slice(l[2]);ch._newPads=pads.slice(l[3]);ch._newZips=zips.slice(l[4]);ch._newLadders=ladders.slice(l[5]);ch._newMovers=movers.slice(l[6]);ch._newFades=fades.slice(l[7]);ch._newSweepers=sweepers.slice(l[8]);ch._newKillers=killers.slice(l[9]);ch._newFlags=flags.slice(l[10]);
+ exit=separateExitPad(ch,exit);exit=applyChunkTurn(ch,ch.entry,exit);
+ ch.refs={plats:ch._newPlats,objs:ch._newObjs,hz:ch._newHz,pads:ch._newPads,zips:ch._newZips,ladders:ch._newLadders,movers:ch._newMovers,fades:ch._newFades,sweepers:ch._newSweepers,killers:ch._newKillers,flags:ch._newFlags};
+ const ps=ch.refs.plats;ch.bounds=ps.length?{x0:Math.min(...ps.map(q=>q.x0)),x1:Math.max(...ps.map(q=>q.x1)),y0:Math.min(...ps.map(q=>q.y0)),y1:Math.max(...ps.map(q=>q.y1)),z0:Math.min(...ps.map(q=>q.z0)),z1:Math.max(...ps.map(q=>q.z1))}:{x0:exit.x-5,x1:exit.x+5,y0:exit.y-2,y1:exit.y+2,z0:exit.z-5,z1:exit.z+5};
+ delete ch._newObjs;delete ch._newPlats;delete ch._newHz;delete ch._newPads;delete ch._newZips;delete ch._newLadders;delete ch._newMovers;delete ch._newFades;delete ch._newSweepers;delete ch._newKillers;delete ch._newFlags;
+ return exit;
 }
+function boxDistance(b,x,y,z){const dx=Math.max(b.x0-x,0,x-b.x1),dy=Math.max(b.y0-y,0,y-b.y1),dz=Math.max(b.z0-z,0,z-b.z1);return Math.hypot(dx,dy,dz);}
 function planNext(){
-  const i=chunks.length,en=curExit||{x:0,y:0,z:0,d:0},seed=(sharedWorldSeed+Math.imul(i+1,0x9e3779b1))>>>0,saved=rngState;rngState=seed;
-  const type=pickType(chunks[i-1]?.type,chunks[i-2]?.type,i,en.y);
-  const ch={i,type,name:CHUNK_TYPES[type].n,seed,entry:{x:en.x,y:en.y,z:en.z,d:en.d},loaded:true,vis:true,refs:null,exit:null,zTop:0,zBot:0};
-  ch.exit=buildChunk(ch);rngState=saved;
-  let top=-1e9,bot=1e9;for(const p of ch.refs.plats){top=Math.max(top,p.z1);bot=Math.min(bot,p.z0);}
-  ch.zTop=top;ch.zBot=Math.min(bot,ch.exit.z-ch.exit.d/2);
-  chunks.push(ch);loadedChunks++;curExit=ch.exit;seg=chunks.length;return ch;
+ const i=chunks.length,en=curExit||{x:0,y:0,z:0,d:0},seed=(sharedWorldSeed+Math.imul(i+1,0x9e3779b1))>>>0,saved=rngState;rngState=seed;
+ const type=pickType(chunks[i-1]?.type,chunks[i-2]?.type,i,en.y),prevHeading=chunks[i-1]?.heading||0;
+ const turnOptions=[0,0,0,Math.PI/2,-Math.PI/2,Math.PI/2,-Math.PI/2,...(i>5?[Math.PI]:[])];let turn=turnOptions[Math.floor(rnd()*turnOptions.length)];
+ // Avoid immediate U-turns and avoid repeating the same route direction for too long.
+ if(i>1&&Math.abs(Math.abs(turn)-Math.PI)<.01)turn=0;
+ const heading=prevHeading+turn;
+ const ch={i,type,name:CHUNK_TYPES[type].n,seed,heading,entry:{x:en.x,y:en.y,z:en.z,d:en.d},loaded:true,vis:true,refs:null,exit:null,bounds:null};
+ ch.exit=buildChunk(ch);rngState=saved;
+ // Reject excessive overlap with recently generated modules. Retry with a straight short module.
+ const overlap=chunks.slice(-4).some(old=>{if(!old.bounds||!ch.bounds)return false;const b=old.bounds,c=ch.bounds,ix=Math.max(0,Math.min(b.x1,c.x1)-Math.max(b.x0,c.x0)),iy=Math.max(0,Math.min(b.y1,c.y1)-Math.max(b.y0,c.y0)),iz=Math.max(0,Math.min(b.z1,c.z1)-Math.max(b.z0,c.z0));return ix*iy*iz>18;});
+ if(overlap&&type!=='hop'){
+   loadedChunks++;unloadChunk(ch);rngState=seed;ch.type='hop';ch.name=CHUNK_TYPES.hop.n;ch.heading=prevHeading;ch.loaded=true;ch.refs=null;ch.exit=buildChunk(ch);rngState=saved;
+ }
+ chunks.push(ch);loadedChunks++;curExit=ch.exit;seg=chunks.length;return ch;
 }
-function loadChunk(ch){const saved=rngState;rngState=ch.seed;rnd();buildChunk(ch);rngState=saved;ch.loaded=true;ch.vis=true;loadedChunks++;}
+function loadChunk(ch){const saved=rngState;rngState=ch.seed;buildChunk(ch);rngState=saved;ch.loaded=true;ch.vis=true;loadedChunks++;}
 function unloadChunk(ch){
-  if(!ch.loaded)return;const R=ch.refs,set=a=>new Set(a);
-  const sp=set(R.plats),sh=set(R.hz),sd=set(R.pads),sz=set(R.zips),sl=set(R.ladders),sm=set(R.movers),sf=set(R.fades),sw=set(R.sweepers),sk=set(R.killers),so=set(R.objs);
-  plats=plats.filter(p=>!sp.has(p));hz=hz.filter(h=>!sh.has(h));pads=pads.filter(d=>!sd.has(d));zips=zips.filter(z=>!sz.has(z));ladders=ladders.filter(l=>!sl.has(l));
-  movers=movers.filter(m=>!sm.has(m));fades=fades.filter(f=>!sf.has(f));sweepers=sweepers.filter(w=>!sw.has(w));killers=killers.filter(k=>!sk.has(k));
-  for(const o of R.objs){scene.remove(o.g);o.g.traverse(m=>{if(m.geometry&&!m.userData.shared)m.geometry.dispose();});}
-  for(const p of R.fades){p.fm.dispose();p.lm.dispose();}for(const p of R.plats)if(p.flag){p.flag.lm.dispose();p.flag.fm.dispose();}
-  objs=objs.filter(o=>!so.has(o));ch.refs=null;ch.loaded=false;loadedChunks--;
+ if(!ch.loaded)return;const R=ch.refs,set=a=>new Set(a);
+ const sp=set(R.plats),sh=set(R.hz),sd=set(R.pads),sz=set(R.zips),sl=set(R.ladders),sm=set(R.movers),sf=set(R.fades),sw=set(R.sweepers),sk=set(R.killers),so=set(R.objs),sflag=set(R.flags||[]);
+ plats=plats.filter(p=>!sp.has(p));hz=hz.filter(h=>!sh.has(h));pads=pads.filter(d=>!sd.has(d));zips=zips.filter(z=>!sz.has(z));ladders=ladders.filter(l=>!sl.has(l));
+ movers=movers.filter(m=>!sm.has(m));fades=fades.filter(f=>!sf.has(f));sweepers=sweepers.filter(w=>!sw.has(w));killers=killers.filter(k=>!sk.has(k));flags=flags.filter(f=>!sflag.has(f));
+ for(const o of R.objs){scene.remove(o.g);o.g.traverse(m=>{if(m.geometry&&!m.userData.shared)m.geometry.dispose();});}
+ for(const p of R.fades){p.fm.dispose();p.lm.dispose();}for(const p of R.plats)if(p.flag){p.flag.lm.dispose();p.flag.fm.dispose();}
+ objs=objs.filter(o=>!so.has(o));ch.refs=null;ch.loaded=false;loadedChunks--;
 }
 function setChunkVisible(ch,v){ch.vis=v;for(const o of ch.refs.objs)if(!o.g.userData.keepVis)o.g.visible=v;}
-function streamChunks(z,maxBuild){
-  let built=0;
-  while(built<maxBuild&&curExit.z-curExit.d/2>z-CHUNK_AHEAD){planNext();built++;}
-  let idx=curChunkIdx;const vd=(S.draw||70)+40;
-  for(const ch of chunks){
-    const ahead=z>ch.zTop,dist=ahead?z-ch.zTop:(z<ch.zBot?ch.zBot-z:0);
-    if(dist===0)idx=ch.i;
-    if(!ch.loaded){if(dist<=(ahead?CHUNK_AHEAD:CHUNK_BEHIND)&&built<maxBuild+2){loadChunk(ch);built++;}}
-    else if(dist>(ahead?UNLOAD_AHEAD:UNLOAD_BEHIND))unloadChunk(ch);
-    if(ch.loaded&&(dist<vd)!==ch.vis)setChunkVisible(ch,dist<vd);
-  }
-  if(idx!==curChunkIdx){curChunkIdx=idx;curChunkName=chunks[idx].name;skyTarget.setHex((ZONE[chunks[idx].type]||ZONE.hop)[1]);
-    if(idx>maxChunk){maxChunk=idx;const finished=Math.floor((idx+1)/6);if(finished>completedLevels){completedLevels=finished;const base=250+finished*125;const difficulty=1+finished*.08;const award=Math.round(base*difficulty);score+=award;if(score>bestScore){bestScore=score;try{localStorage.setItem('penParkourBestScore',String(bestScore));}catch(e){}}pop.textContent=(CHAPTER_NAMES[(finished-1)%CHAPTER_NAMES.length]||('Chapter '+finished)).toUpperCase()+' · COMPLETE · +'+award+' SCORE';popA=1.8;}}}
+function streamChunks(z,maxBuild,x=P.x,y=P.y){
+ let built=0;
+ while(built<maxBuild&&Math.hypot(curExit.x-x,curExit.y-y,curExit.z-z)<CHUNK_AHEAD){planNext();built++;}
+ let idx=curChunkIdx,best=1e9;const vd=(S.draw||70)+35;
+ for(const ch of chunks){const dist=ch.bounds?boxDistance(ch.bounds,x,y,z):Math.hypot(ch.exit.x-x,ch.exit.y-y,ch.exit.z-z);
+   if(dist<best){best=dist;idx=ch.i;}
+   if(!ch.loaded){if(dist<=(dist>vd?CHUNK_BEHIND:CHUNK_AHEAD)&&built<maxBuild+2){loadChunk(ch);built++;}}
+   else if(dist>UNLOAD_AHEAD)unloadChunk(ch);
+   if(ch.loaded&&(dist<vd)!==ch.vis)setChunkVisible(ch,dist<vd);
+ }
+ if(idx!==curChunkIdx){curChunkIdx=idx;curChunkName=chunks[idx].name;skyTarget.setHex((ZONE[chunks[idx].type]||ZONE.hop)[1]);
+   if(idx>maxChunk){maxChunk=idx;const finished=Math.floor((idx+1)/6);if(finished>completedLevels){completedLevels=finished;const base=250+finished*125,difficulty=1+finished*.08,award=Math.round(base*difficulty);score+=award;if(score>bestScore){bestScore=score;try{localStorage.setItem('penParkourBestScore',String(bestScore));}catch(e){}}pop.textContent=(CHAPTER_NAMES[(finished-1)%CHAPTER_NAMES.length]||('Chapter '+finished)).toUpperCase()+' · COMPLETE · +'+award+' SCORE';popA=1.8;}}
+ }
 }
-function initCourse(){
-  curExit=null;curD=0;curChunkIdx=0;curChunkName='Start';loadedChunks=0;streamClock=0;maxChunk=0;completedLevels=0;score=0;cpDone.clear();flags=[];skyTarget.setHex(0xf4f1e6);
-  planNext();if(flags[0])flagDone(flags[0]);
-}
+function initCourse(){curExit=null;curD=0;curChunkIdx=0;curChunkName='Start';loadedChunks=0;streamClock=0;maxChunk=0;completedLevels=0;score=0;cpDone.clear();flags=[];skyTarget.setHex(0xf4f1e6);planNext();if(flags[0])flagDone(flags[0]);}
 function unloadAllChunks(){for(const ch of chunks)unloadChunk(ch);}
 function updKillers(dt){
   killers=killers.filter(k=>k.g.parent);
@@ -2239,7 +2280,7 @@ let serverCheckpoint=null;
 const P={x:0,y:0,z:0,vx:0,vy:0,vz:0,ground:false,yaw:0,pitch:0,slide:false,eye:1.6,roll:0,hp:100,wt:0,wnx:0,wnz:0,dip:0,inv:0,ss:0,sx:0,sz:0,climb:false,zip:null,touch:false,cw:0,wj:0,coyote:0,jumpBuffer:0};
 const R=.3;let H=1.7,cp={x:0,y:0,z:0},dist=0,flash=0,atk=0,atkHit=false,ePress=false,stam=1.8,hitSet=new Set(),msx=0,msy=0,hd={x:0,y:0,vx:0,vy:0},popA=0;const pop=document.getElementById('pop');
 
-function respawn(){const target=currentRoom&&serverCheckpoint?serverCheckpoint:cp;P.x=target.x;P.y=target.y;P.z=target.z;P.vx=P.vy=P.vz=0;P.yaw=0;P.slide=false;H=1.7;P.eye=1.6;P.roll=0;P.dip=0;P.zip=null;P.climb=false;if(chunks.length)streamChunks(target.z,4);}
+function respawn(){const target=currentRoom&&serverCheckpoint?serverCheckpoint:cp;P.x=target.x;P.y=target.y;P.z=target.z;P.vx=P.vy=P.vz=0;P.yaw=0;P.slide=false;H=1.7;P.eye=1.6;P.roll=0;P.dip=0;P.zip=null;P.climb=false;if(chunks.length)streamChunks(target.z,4,target.x,target.y);}
 respawn();
 const keys={};let playing=false,cPress=false,jPress=false;
 // Admin authentication is checked by the game server; the password is never stored in browser code.
@@ -2385,7 +2426,7 @@ function step(dt){
   updGlassBits(dt);
   if(P.ground)for(const d of pads)if(P.x>d.x0&&P.x<d.x1&&P.z>d.z0&&P.z<d.z1&&P.y<=d.y+.3){P.vy=16;P.ground=false;P.slide=false;}
   if(!adminFly){if(P.y<cp.y-22){if(gameMode!=="pvp"){killPlayer("FELL OFF","void");return;}else respawnArena();}}
-  if(gameMode!=="pvp"){streamClock-=dt;if(streamClock<=0){streamClock=.2;streamChunks(P.z,1);}}
+  if(gameMode!=="pvp"){streamClock-=dt;if(streamClock<=0){streamClock=.2;streamChunks(P.z,1,P.x,P.y);}}
   if(P.ground&&!cartDriving&&Math.hypot(P.vx,P.vz)>2.2){footstepClock-=dt;if(footstepClock<=0){footstepClock=(keys.ShiftLeft||keys.ShiftRight)?0.28:0.39;playFootstep();}}else footstepClock=0;
   dist=Math.max(dist,Math.round(-P.z));
 }
@@ -2447,7 +2488,7 @@ addEventListener('keyup',e=>{if(isTypingTarget(e))return;},true);
 addEventListener('focusin',e=>{if(isTypingTarget(e)){for(const k of Object.keys(keys))keys[k]=false;cPress=false;jPress=false;ePress=false;}});
 addEventListener('blur',()=>{for(const k of Object.keys(keys))keys[k]=false;cPress=false;jPress=false;ePress=false;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const k of Object.keys(keys))keys[k]=false;cPress=false;jPress=false;ePress=false;}});
-initCourse();cp.p=plats[0];
+sharedWorldSeed=(Math.random()*0x100000000)>>>0;rngState=sharedWorldSeed;initCourse();cp.p=plats[0];
 requestAnimationFrame(loop);
 function resizeGameViewport(){
   const w=Math.max(1,window.innerWidth),h=Math.max(1,window.innerHeight);
