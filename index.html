@@ -190,24 +190,30 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 #lookPanel .chips button.on{background:#1b1b1d;color:#fff;border-color:#1b1b1d}
 .subActions{flex-wrap:wrap}.subActions button{min-width:90px}
 
-/* clean integrated minigame HUD */
-#mgRoot{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;color:#1d1d1f;pointer-events:none}
-#mgTop{display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,253,245,.94);border-bottom:2px solid #1d1d1f;pointer-events:auto;box-shadow:0 2px 0 rgba(0,0,0,.12)}
-#mgTop b{font-size:17px;white-space:nowrap}
-#mgInfo{flex:1;min-width:0;color:#6e685b;font:12px Arial,sans-serif}
-#mgTop button{font:700 13px Arial,sans-serif;padding:8px 12px;border:2px solid #1d1d1f;border-radius:8px;background:#fffdf5;cursor:pointer}
-#mgTop button:hover{background:#f2d94e}
-#mgMain{position:absolute;top:68px;left:50%;transform:translateX(-50%);width:min(92vw,540px);max-height:35vh;overflow:auto;padding:12px 16px;text-align:center;background:rgba(255,253,245,.9);border:2px solid #1d1d1f;border-radius:12px;box-shadow:3px 3px 0 rgba(0,0,0,.22);pointer-events:none}
-#mgMain h2{margin:0 0 4px;font-size:25px;font-weight:700}
-.mgSub{margin:0 0 8px;color:#696456;font:13px/1.35 Arial,sans-serif}
-.mgHud{display:flex;gap:16px;align-items:center;justify-content:center;font:700 15px Arial,sans-serif;margin:6px 0}
-.mgPlayers{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
-.mgP{padding:6px 10px;border:1px solid #c9c2b2;border-radius:8px;background:#fff;font:12px Arial,sans-serif}
-.mgP.me{border:2px solid #1a8f4d;background:#eaf6ee}
-.mgP.out{opacity:.5;text-decoration:line-through}
-#mgMain .mgCount{font-size:52px;font-weight:800;line-height:1}
-#mgMain .mgHint{font:12px Arial,sans-serif;color:#696456;margin:7px 0 0}
-@media(max-width:600px){#mgTop{gap:6px;padding:8px}#mgTop b{font-size:14px}#mgInfo{font-size:10px}#mgTop button{padding:7px 8px;font-size:11px}#mgMain{top:58px;width:94vw;padding:9px 10px}#mgMain h2{font-size:20px}}
+/* polished integrated minigame HUD — original parkour camera/controller stays active */
+#mgRoot{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;color:#f5f2e9;pointer-events:none;font-family:Arial,sans-serif}
+#mgTop{display:flex;align-items:center;gap:12px;padding:11px 16px;background:rgba(20,22,25,.88);border-bottom:1px solid rgba(255,255,255,.16);backdrop-filter:blur(14px);pointer-events:auto;box-shadow:0 5px 24px #0003}
+#mgTop b{font-size:15px;letter-spacing:1.5px;text-transform:uppercase;white-space:nowrap;color:#f2d66d}
+#mgInfo{flex:1;min-width:0;color:#d0d1d2;font:600 11px Arial,sans-serif;letter-spacing:.8px;text-align:right}
+#mgTop button{font:700 12px Arial,sans-serif;letter-spacing:.4px;padding:9px 13px;border:1px solid rgba(255,255,255,.3);border-radius:9px;background:#30343a;color:#fff;cursor:pointer;transition:background .15s,transform .15s}
+#mgTop button:hover{background:#4a5058;transform:translateY(-1px)}
+#mgTop #mgLeave{background:#8d3933;border-color:#b45b53}
+#mgMain{position:absolute;top:82px;left:50%;transform:translateX(-50%);width:min(92vw,500px);max-height:43vh;overflow:auto;padding:17px 20px 14px;text-align:center;background:rgba(22,24,27,.86);border:1px solid rgba(255,255,255,.18);border-radius:16px;box-shadow:0 14px 45px #0005;backdrop-filter:blur(12px);pointer-events:none}
+#mgMain h2{margin:0 0 6px;font-size:23px;font-weight:800;letter-spacing:1.3px;color:#f4d56e}
+.mgSub{margin:0 0 12px;color:#d1d0c9;font:13px/1.45 Arial,sans-serif}
+.mgHud{display:flex;gap:16px;align-items:center;justify-content:center;font:700 14px Arial,sans-serif;margin:9px 0;color:#fff}
+.mgPlayers{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:11px 0 3px}
+.mgP{padding:7px 10px;border:1px solid #62666a;border-radius:8px;background:#30343a;color:#f3f1e9;font:600 11px Arial,sans-serif}
+.mgP.me{border-color:#e5c75d;background:#4a4329;color:#fff4c4}
+.mgP.out{opacity:.48;text-decoration:line-through}
+#mgMain .mgCount{font-size:48px;font-weight:800;line-height:1.05;color:#fff}
+#mgMain .mgHint{font:11px Arial,sans-serif;color:#c6c6c1;margin:9px 0 0}
+.mgProgress{height:5px;background:#ffffff20;border-radius:9px;overflow:hidden;margin:12px 0 5px}.mgProgress i{display:block;height:100%;width:0;background:#f2d66d;border-radius:9px;transition:width .12s linear}
+.mgLobbyTag{display:inline-block;padding:5px 9px;margin-bottom:9px;border:1px solid #77705a;border-radius:99px;color:#f1d77d;font:700 10px Arial,sans-serif;letter-spacing:1.2px}
+@keyframes mgCountdownPop{0%{transform:scale(1.18);color:#f2d66d;text-shadow:0 0 18px #f2d66d99}100%{transform:scale(1);color:#fff;text-shadow:none}}
+#mgMain .mgCount.pop{animation:mgCountdownPop .24s ease-out}
+@media(max-width:600px){#mgTop,#mgMain{backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(max-width:600px){#mgTop{gap:6px;padding:8px 9px}#mgTop b{font-size:11px;letter-spacing:.8px}#mgInfo{font-size:9px;letter-spacing:0}#mgTop button{padding:8px 9px;font-size:10px}#mgMain{top:66px;width:94vw;padding:13px 12px;max-height:40vh}#mgMain h2{font-size:19px}#mgMain .mgCount{font-size:40px}.mgSub{font-size:11px}}
 </style>
 </head>
 <body>
@@ -215,7 +221,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="mgRoot" style="display:none"><div id="mgTop"><b>🎲 Minigames</b><span id="mgInfo"></span><button id="mgCapture">Capture mouse</button><button id="mgLeave">Leave</button></div><div id="mgMain"></div></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.47</span></div>
+<div class="top"><h1>✎ Pen Parkour</h1><span class="ver">v1.52</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -252,7 +258,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='1.50';
+const GAME_VERSION='1.52';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -1907,18 +1913,18 @@ lookPanel.addEventListener('click',e=>e.stopPropagation());
 const mgUI=(()=>{
  const root=document.getElementById('mgRoot'),main=document.getElementById('mgMain'),info=document.getElementById('mgInfo');
  const names={
-  cart:['Cart Downhill','Sprint down the track, dodge the barriers and reach the finish first.','WASD move · Space jump · Shift sprint'],
-  lava:['Rising Danger','Climb the platforms before the rising hazard reaches you.','WASD move · Space jump · Shift sprint'],
-  tiles:['Falling Tiles','Keep moving. Every tile gives way shortly after you land on it.','WASD move · Space jump · Shift sprint'],
-  sumo:['Sumo','Stay inside the ring and push the other runners out.','WASD move · Space jump · F push']
+  cart:['Cart Downhill','Ride the downhill track, steer around rock gates and hit the finish ramp. Clean lines and momentum win.','Auto-roll · A/D steer · S brake · Space hop · first to the finish wins'],
+  lava:['Rising Danger','Climb the staggered route. The hazard rises continuously, so keep moving and choose each landing carefully.','WASD move · Space jump · Shift sprint'],
+  tiles:['Falling Tiles','The tile you touch becomes unsafe. Keep changing direction, use jumps to cross gaps, and outlast the other runners.','WASD move · Space jump · Shift sprint'],
+  sumo:['Sumo','Control the centre, time your shove, and avoid the red boundary. A well-timed push beats frantic button mashing.','WASD move · Space jump · F push (cooldown)']
  };
- let S=null,endAt=0,raf=0,viewKey='',world=null,basePlats=null,baseHz=null,basePads=null,baseLadders=null,baseZips=null,hiddenObjs=[],tileGroups=new Map(),tileCollisions=new Map(),lavaSurface=null,lastPushAt=0,localOut=false;
+ let S=null,endAt=0,raf=0,viewKey='',world=null,basePlats=null,baseHz=null,basePads=null,baseLadders=null,baseZips=null,hiddenObjs=[],tileGroups=new Map(),tileCollisions=new Map(),lavaSurface=null,lastPushAt=0,localOut=false,cartRigs=new Map(),lastClockText='',lastClockSecond=-1,lastHudPaint=0,lastTilePaint=0,lastCartPositions=new Map();
  const send=o=>{if(netSocket&&netSocket.readyState===1)netSocket.send(JSON.stringify(o));};
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function clearWorld(){
   if(world){scene.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});world=null;}
   if(basePlats){plats=basePlats;basePlats=null;}if(baseHz){hz=baseHz;baseHz=null;}if(basePads){pads=basePads;basePads=null;}if(baseLadders){ladders=baseLadders;baseLadders=null;}if(baseZips){zips=baseZips;baseZips=null;}
-  for(const o of hiddenObjs)if(o&&o.g)o.g.visible=true;hiddenObjs=[];tileGroups.clear();tileCollisions.clear();lavaSurface=null;
+  for(const o of hiddenObjs)if(o&&o.g)o.g.visible=true;hiddenObjs=[];tileGroups.clear();tileCollisions.clear();cartRigs.clear();lastCartPositions.clear();lavaSurface=null;lastClockText='';lastClockSecond=-1;
  }
  function box(parent,x,y,z,w,h,d,color,edge=true){
   const g=new THREE.Group();g.position.set(x,y,z);const geo=new THREE.BoxGeometry(w,h,d);
@@ -1926,8 +1932,8 @@ const mgUI=(()=>{
   if(edge)g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x292821})));
   parent.add(g);return g;
  }
- function platform(parent,x,top,z,w,d,color=0xd8d2bf,h=.45){
-  const g=box(parent,x,top-h/2,z,w,h,d,color),p={x0:x-w/2,x1:x+w/2,y0:top-h,y1:top,z0:z-d/2,z1:z+d/2};
+ function platform(parent,x,top,z,w,d,color=0xd8d2bf,h=.45,edge=true){
+  const g=box(parent,x,top-h/2,z,w,h,d,color,edge),p={x0:x-w/2,x1:x+w/2,y0:top-h,y1:top,z0:z-d/2,z1:z+d/2};
   plats.push(p);return{g,p};
  }
  function resetLocal(spawn){
@@ -1941,62 +1947,102 @@ const mgUI=(()=>{
   plats=[];hz=[];pads=[];ladders=[];zips=[];hiddenObjs=objs.slice();for(const o of hiddenObjs)if(o.g)o.g.visible=false;
   world=new THREE.Group();scene.add(world);
   if(game==='lobby'){
-   platform(world,0,0,0,48,48,0xe3ddcd,.6);
+   platform(world,0,0,0,52,52,0xe3ddcd,.6);
+   const lobbyRing=new THREE.Mesh(new THREE.TorusGeometry(9,.09,6,64),new THREE.MeshBasicMaterial({color:0xb7a76d}));lobbyRing.rotation.x=Math.PI/2;lobbyRing.position.y=.035;world.add(lobbyRing);
+   platform(world,0,.08,0,9,.12,0xd4c69a,.18);
    for(let x=-20;x<=20;x+=4)box(world,x,.025,0,.035,.025,46,0xaaa38f,false);
    for(let z=-20;z<=20;z+=4)box(world,0,.026,z,46,.025,.035,0xaaa38f,false);
-   for(const [x,z] of [[-18,-18],[18,-18],[-18,18],[18,18]])box(world,x,1.2,z,1.2,2.4,1.2,0xf2d94e);
+   for(const [x,z] of [[-18,-18],[18,-18],[-18,18],[18,18]]){box(world,x,1.2,z,1.2,2.4,1.2,0xf2d94e);box(world,x,2.55,z,1.55,.16,1.55,0x292821);}
    // Lobby spawn deck has low perimeter rails so players cannot wander away.
    platform(world,0,1,-23,48,1,0xc5bca8,.8);platform(world,0,1,23,48,1,0xc5bca8,.8);
    platform(world,-23,1,0,1,46,0xc5bca8,.8);platform(world,23,1,0,1,46,0xc5bca8,.8);
   }else if(game==='cart'){
-   const trackTop=z=>-Math.max(0,(27-z)/6)*.22;for(let i=0;i<14;i++){const z=27-i*6,top=-i*.22;platform(world,0,top,z,18,6.2,i%2?0xd4d0c3:0xddd8cb,.5);}
-   for(let x of [-8.4,8.4])platform(world,x,.55,-7,.25,82,0x56534d,.9);
-   for(let z=26;z>-42;z-=8)box(world,0,trackTop(z)+.02,z,.08,.04,.08,0x37352f,false);
+   const trackTop=z=>-Math.max(0,(27-z)/6)*.22;
+   // Short, readable downhill sections with raised shoulders and repeated lane markings.
+   for(let i=0;i<14;i++){const z=27-i*6,top=-i*.22;platform(world,0,top,z,18,6.2,i%2?0xd4d0c3:0xddd8cb,.5,false);}
+   for(const x of [-8.4,8.4]){box(world,x,.1,-7,.25,.9,82,0x56534d,false);for(let z=25;z>-43;z-=6)box(world,x,.9,z,.32,.55,.32,0xd0c8b5,false);}
+   for(let z=26;z>-42;z-=6){box(world,0,trackTop(z)+.025,z,.09,.05,.12,0x37352f,false);}
    const rocks=[[-3,19],[2,10],[-2,0],[3,-10],[-3,-21],[2,-31]];
-   rocks.forEach(([x,z],i)=>{const base=trackTop(z),o=new THREE.Mesh(new THREE.DodecahedronGeometry(.8,0),new THREE.MeshBasicMaterial({color:i%2?0x88847b:0x6c6a65}));o.position.set(x,base+.65,z);world.add(o);plats.push({x0:x-.9,x1:x+.9,y0:base,y1:base+1.25,z0:z-.9,z1:z+.9});});
-   for(const z of [14,-6,-26]){box(world,0,trackTop(z)+.13,z,5,.2,1.3,0x82c98d); }
-   platform(world,0,-3.0,-49,18,3,0xf2d94e,.5);
+   rocks.forEach(([x,z],i)=>{const base=trackTop(z),o=new THREE.Mesh(new THREE.DodecahedronGeometry(.78,0),new THREE.MeshBasicMaterial({color:i%2?0x88847b:0x6c6a65}));o.position.set(x,base+.62,z);world.add(o);plats.push({x0:x-.82,x1:x+.82,y0:base,y1:base+1.2,z0:z-.82,z1:z+.82});});
+   for(const z of [14,-6,-26]){box(world,0,trackTop(z)+.13,z,5,.2,1.3,0x82c98d,false);for(const x of [-2,0,2])box(world,x,trackTop(z)+.245,z,.12,.03,1.05,0xe8f0d8,false);}
+   platform(world,0,-3.0,-49,18,3,0xf2d94e,.5,false);
    for(let x=-7;x<=7;x+=2)box(world,x,.04,-47.1,.06,.08,1,0x292821,false);
+   // Finish arch and simple distance gates make the downhill route easier to read.
+   for(const z of [20,0,-20,-40]){box(world,-8.9,trackTop(z)+1.25,z,.18,2.5,.18,0x6f6a60,false);box(world,8.9,trackTop(z)+1.25,z,.18,2.5,.18,0x6f6a60,false);box(world,0,trackTop(z)+2.45,z,18,.18,.18,0xe2c85c,false);}
+   for(let i=0;i<8;i++){const z=24-i*9;box(world,0,trackTop(z)-.16,z,1.4,.12,.22,0x665f50,false);}
+   // Low-poly carts reuse a tiny fixed set of meshes; one visual cart per runner.
+   for(const p of (S?.players||[]))cartRigs.set(p.id,makeCartRig(world));
   }else if(game==='lava'){
-   platform(world,0,0,-2,24,38,0xb9ad96,.5);
+   platform(world,0,0,-2,24,38,0xb9ad96,.5,false);
    lavaSurface=box(world,0,-.18,-2,24,.16,38,0xf05a43,false);
    const steps=[[-5,1.25,-4,4,4],[4,2.2,-8,4,4],[-3,3.15,-12,3.5,3.5],[3,4.1,-16,3.5,3.5],[-2,5.05,-20,3.5,3.5],[3,6,-24,4,4],[-2,6.95,-28,4,4]];
-   steps.forEach((p,i)=>platform(world,p[0],p[1],p[2],p[3],p[4],i%2?0xc9c4b8:0xded8c9,.4));
-   for(let z=-28;z<=12;z+=4)box(world,-11,.4,z,.12,.8,.12,0x514c43);
-   for(let z=-28;z<=12;z+=4)box(world,11,.4,z,.12,.8,.12,0x514c43);
+   steps.forEach((p,i)=>{platform(world,p[0],p[1],p[2],p[3],p[4],i%2?0xc9c4b8:0xded8c9,.4,false);box(world,p[0],p[1]+.08,p[2],p[3]*.72,.06,.08,i%2?0x5e8c9b:0xc18a43,false);});
+   for(let z=-28;z<=12;z+=4){box(world,-11,.4,z,.12,.8,.12,0x514c43,false);box(world,11,.4,z,.12,.8,.12,0x514c43,false);}
+   for(const z of [-9,-17,-25]){box(world,-9,.08,z,.35,.16,.35,0xe4a34c,false);box(world,9,.08,z,.35,.16,.35,0xe4a34c,false);}
   }else if(game==='tiles'){
    for(let x=0;x<8;x++)for(let z=0;z<8;z++){
-    const key=x+','+z,t=platform(world,-7+x*2,0,-7+z*2,1.92,1.92,(x+z)%2?0xd5d0c4:0xe7e1d3,.35);
-    tileGroups.set(key,t.g);tileCollisions.set(key,t.p);
+    const key=x+','+z,t=platform(world,-7+x*2,0,-7+z*2,1.92,1.92,(x+z)%2?0xd5d0c4:0xe7e1d3,.35,false);
+    t.g.userData.baseColor=t.g.children[0].material.color.getHex();tileGroups.set(key,t.g);tileCollisions.set(key,t.p);
    }
    for(const [x,z] of [[-8,-8],[8,-8],[-8,8],[8,8]])box(world,x,.4,z,.18,.8,.18,0x5c594f);
   }else if(game==='sumo'){
-   platform(world,0,0,0,19,19,0xbfc7c6,.5);
-   const ring=new THREE.Mesh(new THREE.TorusGeometry(8.7,.18,8,64),new THREE.MeshBasicMaterial({color:0xc94f43}));ring.rotation.x=Math.PI/2;ring.position.y=.06;world.add(ring);
-   const outer=new THREE.Mesh(new THREE.TorusGeometry(9.35,.09,6,64),new THREE.MeshBasicMaterial({color:0x292821}));outer.rotation.x=Math.PI/2;outer.position.y=.03;world.add(outer);
+   const arena=new THREE.Mesh(new THREE.CylinderGeometry(9.45,9.7,.5,48),new THREE.MeshBasicMaterial({color:0xbfc7c6}));arena.position.y=-.25;world.add(arena);plats.push({x0:-9.45,x1:9.45,y0:-.5,y1:0,z0:-9.45,z1:9.45});
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(8.7,.18,6,48),new THREE.MeshBasicMaterial({color:0xc94f43}));ring.rotation.x=Math.PI/2;ring.position.y=.06;world.add(ring);
+   const outer=new THREE.Mesh(new THREE.TorusGeometry(9.35,.09,4,48),new THREE.MeshBasicMaterial({color:0x292821}));outer.rotation.x=Math.PI/2;outer.position.y=.03;world.add(outer);
+   for(let i=0;i<12;i++){const a=i*Math.PI/6,x=Math.sin(a)*9.9,z=Math.cos(a)*9.9;const post=new THREE.Mesh(new THREE.CylinderGeometry(.13,.18,1.5,6),new THREE.MeshBasicMaterial({color:i%2?0x77756d:0xd7c47b}));post.position.set(x,.75,z);world.add(post);}
+   for(let i=0;i<8;i++){const a=i*Math.PI/4;const mark=new THREE.Mesh(new THREE.BoxGeometry(.1,.035,1.2),new THREE.MeshBasicMaterial({color:0x7c8584}));mark.position.set(Math.sin(a)*4.8,.018,Math.cos(a)*4.8);mark.rotation.y=-a;world.add(mark);}
   }
  }
+ function makeCartRig(parent){
+  const g=new THREE.Group();parent.add(g);
+  const wood=new THREE.MeshBasicMaterial({color:0x8b5b36}),woodLight=new THREE.MeshBasicMaterial({color:0xb9824d}),metal=new THREE.MeshBasicMaterial({color:0x42464a}),rubber=new THREE.MeshBasicMaterial({color:0x252729}),hub=new THREE.MeshBasicMaterial({color:0xc7b47a});
+  const addBox=(w,h,d,x,y,z,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m;};
+  addBox(1.55,.09,2.05,0,.045,0,wood);addBox(1.35,.045,1.75,0,.112,0,woodLight);
+  for(const x of [-.72,.72])for(const z of [-.86,.86])addBox(.12,.36,.12,x,.285,z,wood);
+  addBox(1.55,.10,.12,0,.46,-.86,woodLight);addBox(1.55,.10,.12,0,.46,.86,woodLight);
+  addBox(1.32,.07,.5,0,.19,.15,wood);
+  const wheels=[];
+  for(const x of [-.84,.84])for(const z of [-.68,.68]){const axle=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.18,8),metal);axle.rotation.z=Math.PI/2;axle.position.set(x*.84,.16,z);g.add(axle);const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.16,10),rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.16,z);g.add(wheel);const cap=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.18,8),hub);cap.rotation.z=Math.PI/2;cap.position.set(x,.16,z);g.add(cap);wheels.push(wheel);}
+  g.userData.wheels=wheels;g.userData.lastZ=null;return g;
+ }
+ function updateCarts(now){
+  if(!S||S.game!=='cart'||S.phase==='lobby'||S.phase==='results')return;
+  const seen=new Set();
+  for(const p of (S.players||[])){
+   let cart=cartRigs.get(p.id);if(!cart){cart=makeCartRig(world);cartRigs.set(p.id,cart);}seen.add(p.id);
+   const st=p.id===netId?P:(p.state||{});cart.visible=p.alive!==false;
+   cart.position.set(Number(st.x)||0,(Number(st.y)||0)-.02,Number(st.z)||0);cart.rotation.y=Number(st.yaw)||0;
+   const prev=lastCartPositions.get(p.id),dist=prev?Math.hypot((Number(st.x)||0)-prev.x,(Number(st.z)||0)-prev.z):0;
+   const spin=Math.min(.45,dist*1.5);for(const wheel of cart.userData.wheels)wheel.rotation.x+=spin;
+   lastCartPositions.set(p.id,{x:Number(st.x)||0,z:Number(st.z)||0});
+  }
+  for(const [id,cart] of cartRigs)if(!seen.has(id))cart.visible=false;
+ }
  function phaseMarkup(m){
-  if(m.phase==='lobby')return '<h2>MINIGAME LOBBY</h2><p class="mgSub">Hang out with the other runners. A random game starts when at least 2 players are here.</p>';
-  if(m.phase==='intro')return '<h2>'+esc((names[m.game]||['MINIGAME'])[0])+'</h2><p class="mgSub">'+esc((names[m.game]||['',''])[1])+'</p><div class="mgCount" id="mgClock"></div>';
-  if(m.phase==='play')return '<h2>'+esc((names[m.game]||['MINIGAME'])[0])+'</h2><p class="mgSub">'+esc((names[m.game]||['',''])[1])+'</p><div class="mgHud"><b id="mgClock"></b><span id="mgStatus"></span></div><p class="mgHint">'+esc((names[m.game]||['','', ''])[2]||'Use your parkour controls')+'</p>';
-  return '<h2>ROUND RESULTS</h2><p class="mgSub">'+esc((names[m.game]||['MINIGAME'])[0])+' · next round soon</p><div class="mgCount" id="mgClock"></div>';
+  const title=esc((names[m.game]||['MINIGAME'])[0]),desc=esc((names[m.game]||['',''])[1]);
+  const progress='<div class="mgProgress"><i id="mgProgressFill"></i></div>';
+  if(m.phase==='lobby')return '<div class="mgLobbyTag">PARKOUR SOCIAL LOBBY</div><h2>WAITING FOR RUNNERS</h2><p class="mgSub">Meet up, move around and get ready. A random challenge starts when at least 2 players are here.</p><div class="mgCount" id="mgClock"></div><p class="mgHint">15-second break · random game · up to 8 players</p>'+progress;
+  if(m.phase==='intro')return '<div class="mgLobbyTag">NEXT CHALLENGE</div><h2>'+title+'</h2><p class="mgSub">'+desc+'</p><div class="mgCount" id="mgClock"></div>'+progress;
+  if(m.phase==='play')return '<div class="mgLobbyTag">ROUND '+Math.max(1,m.round||1)+'</div><h2>'+title+'</h2><p class="mgSub">'+desc+'</p><div class="mgHud"><b id="mgClock"></b><span id="mgStatus">LIVE</span></div><p class="mgHint">'+esc((names[m.game]||['','',''])[2]||'Use your parkour controls')+'</p>'+progress;
+  return '<div class="mgLobbyTag">ROUND COMPLETE</div><h2>RESULTS</h2><p class="mgSub">'+title+' · next lobby starts shortly</p><div class="mgCount" id="mgClock"></div>'+progress;
  }
  function open(){root.style.display='flex';document.getElementById('ov').style.display='none';playing=true;}
  function close(){
-  cancelAnimationFrame(raf);raf=0;clearWorld();root.style.display='none';S=null;viewKey='';playing=false;
+  cancelAnimationFrame(raf);raf=0;if(S?.players)for(const q of S.players)if(q.id!==netId)removeRemote(q.id);clearWorld();root.style.display='none';main.innerHTML='';info.textContent='';S=null;viewKey='';localOut=false;playing=false;
+  P.vx=P.vy=P.vz=0;P.slide=false;P.zip=null;P.climb=false;P.lad=false;P.x=0;P.y=cp.y||0;P.z=cp.z||0;if(body)body.position.set(P.x,P.y,P.z);
   if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
  }
  function onState(m){
   const key=m.phase+'|'+m.game+'|'+m.round,changed=key!==viewKey;
   S=m;endAt=performance.now()+Math.max(0,m.left||0);open();
-  info.textContent='ROUND '+Math.max(1,m.round||1)+' · '+(m.players||[]).length+'/8 RUNNERS';
+  info.textContent=(m.players||[]).length+'/8 RUNNERS · '+(m.phase||'').toUpperCase();
+  (m.players||[]).forEach(p=>{if(p.id!==netId)upsertRemote({id:p.id,name:p.name,look:p.look,state:p.state});});
   if(changed){
    viewKey=key;
    const game=m.phase==='lobby'?'lobby':(m.game||'lobby');
    buildWorld(m.phase==='results'?'lobby':game);
    const me=(m.players||[]).find(p=>p.id===netId);localOut=m.phase==='results';
-   if(me?.spawn)resetLocal(me.spawn);
+   if(me?.spawn){resetLocal(me.spawn);P.yaw=Number(me.spawn.yaw)||0;P.pitch=0;cameraDistanceTarget=0;if(body)body.position.set(P.x,P.y,P.z);}
    main.innerHTML=phaseMarkup(m)+(m.phase==='results'?'<div class="mgPlayers">'+(m.results||[]).map(r=>'<div class="mgP '+(r.gain?'me':'')+'">'+esc(r.name)+' · '+(r.gain?'+5 pts':'0 pts')+'</div>').join('')+'</div>':'')+'<div id="mgPlayers3" class="mgPlayers"></div>';
   }
   const meNow=(m.players||[]).find(p=>p.id===netId);localOut=m.phase==='results'||(m.phase==='play'&&!!meNow&&!meNow.alive);
@@ -2017,32 +2063,37 @@ const mgUI=(()=>{
   if(S.phase==='play'&&S.game==='lava'&&lavaSurface){
    const h=Number(S.world?.lava)||0;lavaSurface.position.y=-.18+h;
   }
-  if(S.phase==='play'&&S.game==='tiles'){
+  if(S.phase==='play'&&S.game==='tiles'&&now-lastTilePaint>75){
+   lastTilePaint=now;const wallNow=Date.now();
    for(const [key,tile] of tileGroups){
-    const until=Number(S.world?.tiles?.[key])||0,alive=!until||until>Date.now();
-    tile.visible=alive;const p=tileCollisions.get(key),idx=plats.indexOf(p);
+    const until=Number(S.world?.tiles?.[key])||0,alive=!until||until>wallNow;
+    if(tile.visible!==alive)tile.visible=alive;
+    const mesh=tile.children[0],remaining=until-wallNow;
+    if(alive&&until&&remaining<420){const pulse=.5+.5*Math.sin(now*.035);mesh.material.color.setHex(pulse>.5?0xe9a24b:0xe6d18c);tile.scale.y=.82+.18*pulse;}
+    else{mesh.material.color.setHex(tile.userData.baseColor||0xd5d0c4);tile.scale.y=1;}
+    const p=tileCollisions.get(key),idx=plats.indexOf(p);
     if(!alive&&idx>=0)plats.splice(idx,1);else if(alive&&idx<0)plats.push(p);
    }
   }
-  const clock=document.getElementById('mgClock');
-  if(clock){
-   const sec=Math.ceil(Math.max(0,endAt-now)/1000);
-   clock.textContent=S.phase==='lobby'?(S.players.length<2?'WAITING FOR 2 PLAYERS':'NEXT ROUND '+sec+'s'):S.phase==='intro'?' '+sec:S.phase==='play'?sec+'s':sec+'s';
-  }
+  updateCarts(now);
+  const sec=Math.ceil(Math.max(0,endAt-now)/1000),clock=document.getElementById('mgClock');
+  if(clock){const value=S.phase==='lobby'?(S.players.length<2?'WAITING FOR 2 PLAYERS':'NEXT ROUND '+sec+'s'):S.phase==='intro'?String(sec):sec+'s';
+   if(value!==lastClockText){clock.textContent=value;lastClockText=value;clock.classList.remove('pop');void clock.offsetWidth;clock.classList.add('pop');}}
+  if(now-lastHudPaint>65){lastHudPaint=now;const fill=document.getElementById('mgProgressFill');if(fill){const total=S.phase==='lobby'?15000:S.phase==='intro'?2500:S.phase==='play'?15000:4000;fill.style.width=(100*Math.max(0,Math.min(1,(endAt-now)/total)))+'%';}}
   const status=document.getElementById('mgStatus');
-  if(status&&S.game==='cart'){const me=(S.players||[]).find(p=>p.id===netId);status.textContent=me?.alive?'RACE!':'FINISHED';}
+  if(status){const me=(S.players||[]).find(p=>p.id===netId);status.textContent=localOut?'ELIMINATED · WATCH':S.game==='cart'?'RACING':S.game==='lava'?'CLIMB!':S.game==='tiles'?'KEEP MOVING':'PUSH!';if(me&&!me.alive)status.textContent='OUT · WATCH ROUND';}
   raf=requestAnimationFrame(render);
  }
  function startLoop(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render);}
  document.getElementById('mgCapture').onclick=()=>{if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();};
  document.getElementById('mgLeave').onclick=()=>{send({type:'leave_room'});close();menuOpen();};
  renderer.domElement.addEventListener('click',()=>{if(currentRoom?.mode==='minigame'&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();});
- return{open,close,onState:m=>onState(m),push:sendPush,isOut:()=>localOut};
+ return{open,close,onState:m=>onState(m),push:sendPush,isOut:()=>localOut,isCart:()=>S?.phase==='play'&&S?.game==='cart',impact(){if(!world)return;const ring=new THREE.Mesh(new THREE.RingGeometry(.25,.42,16),new THREE.MeshBasicMaterial({color:0xffd36a,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.set(P.x,.08,P.z);world.add(ring);let t=0;const step=()=>{if(!ring.parent)return;t+=.08;ring.scale.setScalar(1+t*2.5);ring.material.opacity=Math.max(0,.85-t);if(t>=.85){world.remove(ring);ring.geometry.dispose();ring.material.dispose();}else requestAnimationFrame(step);};requestAnimationFrame(step);}};
 })();
 function mgOpen(){mgUI.open();}
 function mgClose(){mgUI.close();menuOpen();}
 function mgOnState(m){mgUI.onState(m);}
-document.getElementById('mgMode').onclick=()=>{if(netReady&&netSocket&&netSocket.readyState===1){renderer.domElement.requestPointerLock?.();sendLook();netSocket.send(JSON.stringify({type:'mg_quick'}));}else setNetStatus('Not connected to the server yet.','#c0392b');};
+document.getElementById('mgMode').onclick=()=>{if(netReady&&netSocket&&netSocket.readyState===1){sendLook();netSocket.send(JSON.stringify({type:'mg_quick'}));}else setNetStatus('Not connected to the server yet.','#c0392b');};
 function makeRemoteRunner(name){
   const g=createRunnerRig();
   // Player label and a small spawn marker sit outside the animated skeleton.
@@ -2104,7 +2155,7 @@ function connectMultiplayer(){
     else if(m.type==='room_list'){renderRooms(m.rooms||[]);}
     else if(m.type==='room_joined'&&m.room.mode==='minigame'){currentRoom=m.room;mgOpen();}
     else if(m.type==='mg_state'){mgOnState(m);}
-    else if(m.type==='mg_push_hit'){P.vx+=Number(m.vx)||0;P.vz+=Number(m.vz)||0;P.vy=Math.max(P.vy,Number(m.vy)||0);P.ground=false;P.slide=false;P.zip=null;P.climb=false;shk=Math.min(1,shk+.4);}
+    else if(m.type==='mg_push_hit'){P.vx+=Number(m.vx)||0;P.vz+=Number(m.vz)||0;P.vy=Math.max(P.vy,Number(m.vy)||0);P.ground=false;P.slide=false;P.zip=null;P.climb=false;shk=Math.min(1,shk+.4);mgUI.impact();}
     else if(m.type==='room_update'&&m.room.mode==='minigame'){}
     else if(m.type==='room_joined'){document.getElementById('createRoom').disabled=true;currentRoom=m.room;(m.room.players||[]).forEach(upsertRemote);updateRoomPanel(m.room,m.you);setNetStatus('Room joined · waiting for players.','#1a8f4d');}
     else if(m.type==='room_update'){if(currentRoom&&m.room.id===currentRoom.id){(m.room.players||[]).forEach(upsertRemote);updateRoomPanel(m.room,netId);}}
@@ -2298,10 +2349,13 @@ function step(dt){
     const t=Math.max(0,Math.min(1,((ex-z.ax)*vx+(ey-z.ay)*vy+(ez-z.az)*vz)/(z.len*z.len)));
     const dx=z.ax+vx*t-ex,dy=z.ay+vy*t-ey,dz=z.az+vz*t-ez;
     if(dx*dx+dy*dy+dz*dz<9){P.zip={...z,t,s:(-Math.sin(P.yaw)*z.dx-Math.cos(P.yaw)*z.dz)>=0?1:-1};P.slide=false;shk=Math.min(1,shk+.4);break;}}
-  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),wantC=!!keys.KeyC;
+  const cartMode=currentRoom?.mode==='minigame'&&mgUI.isCart();
+  const f=cartMode?(keys.KeyS?0:1):(keys.KeyW?1:0)-(keys.KeyS?1:0),s=cartMode?0:(keys.KeyD?1:0)-(keys.KeyA?1:0),wantC=!!keys.KeyC;
+  if(cartMode){if(keys.KeyA)P.yaw+=dt*1.25;if(keys.KeyD)P.yaw-=dt*1.25;}
   if(cPress){cPress=false;const m=Math.hypot(P.vx,P.vz);if(wantC&&P.ground&&!P.slide&&m>7.5){P.slide=true;P.sx=P.vx/m;P.sz=P.vz/m;P.ss=Math.max(m,11.5);}}
   if(wantC){H=1.0;}else if(H<1.7){H=1.7;if(plats.some(hit))H=1.0;}
-  const sp=adminFly?adminFlySpeed:(P.slide?0:(H<1.7?3:(keys.ShiftLeft||keys.ShiftRight?8.5:6)));
+  const cartSpeed=9.5+Math.min(3.5,Math.max(0,(24-P.z)*.04));
+  const sp=adminFly?adminFlySpeed:(cartMode?(keys.KeyS?0:(keys.ShiftLeft||keys.ShiftRight?cartSpeed+2.5:cartSpeed)):(P.slide?0:(H<1.7?3:(keys.ShiftLeft||keys.ShiftRight?8.5:6))));
   const sin=Math.sin(P.yaw),cos=Math.cos(P.yaw);gunStep(dt);
   if(atk>0){atk-=dt;if(Math.hypot(hd.vx,hd.vy)>6){const fx=-sin,fz=-cos;
     for(const e of foes){if(e.dead)continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);

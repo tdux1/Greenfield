@@ -1,4 +1,4 @@
-PEN PARKOUR v1.51 — CLEAN MINIGAME SYSTEM
+PEN PARKOUR v1.53 — MINIGAME GAMEPLAY & PERFORMANCE PASS
 
 This update rebuilds the minigame flow around the ORIGINAL Pen Parkour player.
 It does not create a second character controller, camera, renderer, or movement system.
@@ -46,3 +46,30 @@ NOTES
 
 TEST STATUS
 JavaScript syntax checks are included in the release validation. A live multi-browser test still needs to be run on your Node server after installing dependencies.
+
+
+VERSION 1.52 — MINIGAME REWORK
+- Rebuilt the minigame HUD with a cleaner lobby, phase labels, player status and progress bar.
+- Joining and every round transition now teleports players using server-authoritative spawn positions.
+- Multiplayer runner states are synchronized into the shared minigame map.
+- Minigame maps are removed and original parkour collision/world objects restored when leaving.
+- Preserves the original Pen Parkour player controller, camera, movement and character rigs.
+- Minigames require 2+ players; 15-second lobby and 15-second rounds.
+
+
+VERSION 1.53 — GAMEPLAY, MAPS, EFFECTS & FPS
+- Cart Downhill now has a visible low-poly wooden cart with rotating wheels for each runner, an auto-roll downhill pace, A/D steering, S braking, and Shift boost.
+- Cart route has clearer track shoulders, gates, lane marks, and a more readable finish arch.
+- Rising Danger starts below the floor instead of eliminating players on spawn; the hazard rises from below the start to the upper route over the round.
+- Rising Danger platforms now have clearer visual accents and warning markers.
+- Falling Tiles uses warning colour pulses before collapse; tile visual/collision updates are throttled instead of running every animation frame.
+- Sumo arena has a rounder visual platform, boundary posts, centre markings, and a push-impact ring effect.
+- Countdown numbers pop on each second; HUD text updates only when its value changes and progress painting is throttled.
+- Mobile minigame panels disable expensive backdrop blur.
+- Preserves the original Pen Parkour player, animation, camera, physics, multiplayer state sync, and room flow.
+
+RELEASE CHECKS
+- Node syntax check: server.js.
+- Node syntax check: inline JavaScript in index.html.
+- ZIP integrity check.
+- Live multiplayer/FPS testing must still be performed on the deployed server with multiple players and target devices.
