@@ -1,11 +1,11 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {WebSocketServer,WebSocket}=require('ws');
-const GAME_VERSION='3.2';
+const GAME_VERSION='4.1';
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'25032011';
 const PORT=Number(process.env.PORT)||8000,ROOT=__dirname;
 const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
 const wss=new WebSocketServer({server,maxPayload:16*1024}),clients=new Map();let nextId=1;
-const globalRoom={id:'global',name:'Global World',map:'greenfield',mode:'world',seed:1196576069,owner:null,players:[],status:'playing',worldClock:0,brokenGlass:new Set()};
+const globalRoom={id:'global',name:'Global World',map:'greenfield',mode:'world',seed:1196576069,owner:null,players:[],status:'playing',worldClock:0,brokenGlass:new Set(),blockEdits:new Map()};
 let activeCart=null,nextCartId=1;
 const broadcast=d=>{for(const sock of clients.keys())send(sock,d);};
 function cartPacket(){return activeCart?{type:'cart_state',cart:{...activeCart}}:{type:'cart_removed'};}
@@ -64,8 +64,8 @@ function pushPlayer(ws,msg){
 wss.on('connection',ws=>{const id=String(nextId++),angle=(Number(id)*2.3999632297),radius=3.2+Math.min(6,Math.sqrt(Number(id))*.42);const spawn={x:Math.cos(angle)*radius,y:.05,z:Math.sin(angle)*radius,yaw:angle+Math.PI};const p={id,name:'Runner',state:{...spawn,pitch:0,vx:0,vy:0,vz:0,ground:true},roomId:null,lastSeen:Date.now(),spectator:false};clients.set(ws,p);send(ws,{type:'welcome',id:p.id,spawn,world:{id:'global',name:'Global World',mode:'world'},cart:activeCart,players:globalRoom.players.map(x=>pub(playerOf(x)))});
 ws.on('message',raw=>{let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m.type!=='string')return;p.lastSeen=Date.now();
 if(m.type==='enter_world'){
- if(p.roomId==='global'){send(ws,{type:'world_entered',spawn:p.state,players:globalRoom.players.filter(x=>x!==ws).map(x=>pub(playerOf(x)))});return;}
- p.roomId='global';globalRoom.players.push(ws);send(ws,{type:'world_entered',spawn:p.state,players:globalRoom.players.filter(x=>x!==ws).map(x=>pub(playerOf(x)))});for(const other of globalRoom.players)if(other!==ws)send(other,{type:'player_join',player:pub(p)});updateRooms();
+ if(p.roomId==='global'){send(ws,{type:'world_entered',spawn:p.state,blockEdits:[...globalRoom.blockEdits.values()],players:globalRoom.players.filter(x=>x!==ws).map(x=>pub(playerOf(x)))});return;}
+ p.roomId='global';globalRoom.players.push(ws);send(ws,{type:'world_entered',spawn:p.state,blockEdits:[...globalRoom.blockEdits.values()],players:globalRoom.players.filter(x=>x!==ws).map(x=>pub(playerOf(x)))});for(const other of globalRoom.players)if(other!==ws)send(other,{type:'player_join',player:pub(p)});updateRooms();
 }
 else if(m.type==='admin_auth'){p.adminAuthAttempts=p.adminAuthAttempts||[];const now=Date.now();p.adminAuthAttempts=p.adminAuthAttempts.filter(t=>now-t<60000);if(p.adminAuthAttempts.length>=5){send(ws,{type:'admin_auth_result',ok:false,message:'Too many attempts. Wait one minute.'});return;}p.adminAuthAttempts.push(now);p.isAdmin=safeEqual(m.password,ADMIN_PASSWORD);send(ws,{type:'admin_auth_result',ok:p.isAdmin,message:p.isAdmin?'Admin access granted.':'Incorrect password.'});}
 else if(m.type==='admin_cmd')adminCommand(ws,m);
@@ -91,6 +91,17 @@ else if(m.type==='cart_enter'){
  activeCart.x=x;activeCart.y=y;activeCart.z=z;activeCart.yaw=yaw;activeCart.speed=speed;activeCart.lastAt=now;
  p.state={...p.state,x,y:y+.45,z,yaw,vx:-Math.sin(yaw)*speed,vy:0,vz:-Math.cos(yaw)*speed,ground:true,cartRide:true};
  broadcast(cartPacket());for(const [other] of clients)if(other!==ws)send(other,{type:'player_state',player:pub(p)});
+ }
+ else if(m.type==='block_edit'&&p.roomId==='global'){
+ const x=Number(m.x),y=Number(m.y),z=Number(m.z),id=Number(m.id);
+ if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||!Number.isSafeInteger(z)||!Number.isInteger(id)||Math.abs(x)>4096||Math.abs(z)>4096||y< -8||y>=24||id<0||id>6)return;
+ const now=Date.now();if(now-(p.lastBlockEditAt||0)<80)return;p.lastBlockEditAt=now;
+ const px=Number(p.state?.x)||0,py=Number(p.state?.y)||0,pz=Number(p.state?.z)||0;
+ const dx=x-px,dy=(y+.5)-(py+1),dz=z-pz;if(dx*dx+dy*dy+dz*dz>64)return;
+ if(id>0&&Math.abs(x-px)<.8&&Math.abs(z-pz)<.8&&y>=Math.floor(py)-1&&y<=Math.floor(py)+2)return;
+ const key=`${x},${y},${z}`;globalRoom.blockEdits.set(key,{x,y,z,id});
+ if(globalRoom.blockEdits.size>12000){const first=globalRoom.blockEdits.keys().next().value;globalRoom.blockEdits.delete(first);}
+ for(const other of globalRoom.players)if(other!==ws)send(other,{type:'block_edit',x,y,z,id});
  }
  else if(m.type==='glass_break'){/* No parkour glass exists in the Global World. */}
  else if(m.type==='get_rooms')send(ws,{type:'room_list',rooms:roomList()});

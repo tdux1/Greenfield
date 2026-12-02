@@ -1,37 +1,15 @@
-Greenfield Global v3.3 — Meadow Haven
+Greenfield Global v4.1 — Voxel World Hotfix
 
-This update adds a first authored 3D exploration region to the existing shared Global World.
+Changes in v4.1:
+- Chunk generation is queued and processed progressively (2 chunks per frame) instead of building the full 7×7 area synchronously on world entry. This reduces join-time freezes and frame spikes.
+- Chunk requests are prioritized by distance to the player; stale queued chunks are discarded when the player moves.
+- Spawn coordinates are applied before the initial chunk queue is created, preventing the first terrain batch from being centered on an old player position.
+- Editing a block rebuilds only already-loaded neighboring chunks at chunk borders.
+- Block edit Y bounds are consistent across client, server, and world snapshots: -8 through 23.
+- Server validates safe integer coordinates, 3D edit reach, edit rate, and placement overlap with the player's body.
+- Existing 16×16 voxel chunks, exposed-face meshing, Three.js frustum culling, six block types, break/place controls, and Global World synchronization are preserved.
 
-Meadow Haven includes:
-- A connected winding dirt trail with readable route branches.
-- A modeled timber-and-plaster outpost cabin with roof, porch, door, windows and chimney.
-- A shoreline lake with water, rock edging and a wooden dock.
-- An ancient circular sanctuary with broken columns and lintel pieces.
-- Low-poly tree clusters, mossy boulders, lanterns, a footbridge and restrained flower patches.
-- Soft green lighting, atmospheric fog and directional shadows.
-- Basic collision volumes for tree trunks, rocks, cabin walls, dock, bridge and ruin columns.
-- A collider opening below the lake so it is not a walkable flat surface.
+Run: npm install && npm start
+Then hard refresh the browser (Ctrl+F5). Replace index.html, server.js, and package.json in the repository.
 
-The map is built from real Three.js mesh geometry and materials at runtime; it does not depend on external model downloads. It is a deliberately scoped first region, not six placeholder regions.
-
-Run:
-  npm install
-  npm start
-
-Then open the server URL and hard-refresh with Ctrl+F5.
-
-Multiplayer:
-All players still join the same Global World on the same server process. The server assigns arrivals around the central Meadow Haven clearing.
-
-Validation:
-The client inline JavaScript and server JavaScript pass Node syntax checks. A live browser/multiplayer test and FPS measurement were not completed in this environment. The environment uses procedural low-poly assets; the current version does not yet include imported professionally sculpted GLB assets or a full quest/event system.
-
-
-Version 3.3 changes:
-- The game now opens to the main menu instead of joining the Global World automatically.
-- Settings, Controls and Character customization remain accessible before joining and after pressing M / Escape.
-- Click ENTER GLOBAL WORLD when ready; only then is the player added to global multiplayer presence.
-
-
-Version 3.3 hotfix:
-- Fixed a fatal JavaScript initialization-order error: scene lights were added before the scene was constructed. This stopped the client script before menu controls and multiplayer setup could initialize.
+Validation: client inline JavaScript syntax, server JavaScript syntax, package JSON, and ZIP integrity checked. A live browser and two-player session have not been run here.
