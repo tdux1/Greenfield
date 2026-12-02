@@ -1,6 +1,6 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {WebSocketServer,WebSocket}=require('ws');
-const GAME_VERSION='4.1';
+const GAME_VERSION='4.0';
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'25032011';
 const PORT=Number(process.env.PORT)||8000,ROOT=__dirname;
 const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
@@ -94,11 +94,9 @@ else if(m.type==='cart_enter'){
  }
  else if(m.type==='block_edit'&&p.roomId==='global'){
  const x=Number(m.x),y=Number(m.y),z=Number(m.z),id=Number(m.id);
- if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||!Number.isSafeInteger(z)||!Number.isInteger(id)||Math.abs(x)>4096||Math.abs(z)>4096||y< -8||y>=24||id<0||id>6)return;
- const now=Date.now();if(now-(p.lastBlockEditAt||0)<80)return;p.lastBlockEditAt=now;
- const px=Number(p.state?.x)||0,py=Number(p.state?.y)||0,pz=Number(p.state?.z)||0;
- const dx=x-px,dy=(y+.5)-(py+1),dz=z-pz;if(dx*dx+dy*dy+dz*dz>64)return;
- if(id>0&&Math.abs(x-px)<.8&&Math.abs(z-pz)<.8&&y>=Math.floor(py)-1&&y<=Math.floor(py)+2)return;
+ if(!Number.isInteger(x)||!Number.isInteger(y)||!Number.isInteger(z)||!Number.isInteger(id)||Math.abs(x)>4096||Math.abs(z)>4096||y< -8||y>=24||id<0||id>6)return;
+ const now=Date.now();if(now-(p.lastBlockEditAt||0)<70)return;p.lastBlockEditAt=now;
+ const dx=x-(Number(p.state?.x)||0),dz=z-(Number(p.state?.z)||0);if(dx*dx+dz*dz>100)return;
  const key=`${x},${y},${z}`;globalRoom.blockEdits.set(key,{x,y,z,id});
  if(globalRoom.blockEdits.size>12000){const first=globalRoom.blockEdits.keys().next().value;globalRoom.blockEdits.delete(first);}
  for(const other of globalRoom.players)if(other!==ws)send(other,{type:'block_edit',x,y,z,id});
