@@ -1,8 +1,8 @@
 {
-  "name": "pen-parkour",
-  "version": "2.2.0",
+  "name": "greenfield-global",
+  "version": "3.0.0",
   "private": true,
-  "description": "Pen Parkour \u2014 authored multiplayer parkour course with vertical climbing, shared glass bridge, and drivable cart",
+  "description": "Greenfield Global World \u2014 shared multiplayer grassland",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "gameVersion": "2.2"
+  "gameVersion": "3.0"
 }
