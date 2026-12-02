@@ -1,6 +1,6 @@
 {
   "name": "pen-parkour",
-  "version": "1.53.0",
+  "version": "1.55.0",
   "private": true,
   "description": "Pen Parkour with clean shared multiplayer minigames using the original parkour controller",
   "main": "server.js",
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "gameVersion": "1.53"
+  "gameVersion": "1.55"
 }

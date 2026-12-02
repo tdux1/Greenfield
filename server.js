@@ -1,6 +1,6 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {WebSocketServer,WebSocket}=require('ws');
-const GAME_VERSION='1.53';
+const GAME_VERSION='1.55';
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'25032011';
 const PORT=Number(process.env.PORT)||8000,ROOT=__dirname;
 const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
@@ -38,7 +38,7 @@ function mgInit(p){
 function mgSpawnFor(game,index,total){
  if(game==='cart')return{x:(index%2?2.4:-2.4),y:0,z:24+Math.floor(index/2)*1.6,yaw:0};
  if(game==='lava')return{x:(index%2?1.5:-1.5),y:0,z:14+Math.floor(index/2)*1.3,yaw:0};
- if(game==='tiles')return{x:(index%4-1.5)*1.4,y:0,z:((Math.floor(index/4))*1.4),yaw:0};
+ if(game==='tiles')return{x:(index%4-1.5)*3.05,y:8,z:(Math.floor(index/4)-.5)*3.05,yaw:0};
  if(game==='sumo'){const a=(Math.PI*2*index)/Math.max(2,total);return{x:Math.sin(a)*4,y:0,z:Math.cos(a)*4,yaw:0};}
  return{x:(index%4-1.5)*3,y:0,z:(Math.floor(index/4)-.5)*5,yaw:0};
 }
@@ -90,7 +90,7 @@ function mgTick(r){
   if(ps.length>=2&&now>=m.endsAt)mgStartRound(r);
   else if(ps.length<2&&now>=m.endsAt){m.endsAt=now+5000;mgSync(r);}
  }else if(m.phase==='intro'){
-  if(now>=m.endsAt)mgEnter(r,'play',15000);
+  if(now>=m.endsAt)mgEnter(r,'play',m.game==='tiles'?45000:15000);
  }else if(m.phase==='play'){
   const w=m.world;
   if(m.game==='lava'){
@@ -103,11 +103,18 @@ function mgTick(r){
    if(m.game==='cart'&&z<=-46){mgFinish(r,p.id,'finish');break;}
    if(m.game==='lava'&&y<w.lava+.25){p.mgAlive=false;continue;}
    if(m.game==='tiles'){
-    const tx=Math.floor((x+8)/2),tz=Math.floor((z+8)/2);
-    if(tx>=0&&tx<8&&tz>=0&&tz<8){
-     const key=tx+','+tz;
-     if(!w.tiles[key])w.tiles[key]=now+700;
-     else if(now>=w.tiles[key])p.mgAlive=false;
+    // Three stacked 6x6 decks. A tile is triggered by contact, then its
+    // collision is removed after a very short visual drop cue.
+    const levels=[8,4,0];let layer=-1,best=1.15;
+    for(let li=0;li<levels.length;li++){
+     const d=Math.abs(y-levels[li]);if(d<best){best=d;layer=li;}
+    }
+    if(layer>=0){
+     const tx=Math.floor((x+9.15)/3.05),tz=Math.floor((z+9.15)/3.05);
+     if(tx>=0&&tx<6&&tz>=0&&tz<6){
+      const key=layer+':'+tx+','+tz;
+      if(!w.tiles[key])w.tiles[key]=now+120;
+     }
     }
    }
    if(m.game==='sumo'&&Math.hypot(x,z)>8.8)p.mgAlive=false;

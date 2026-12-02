@@ -1,75 +1,47 @@
-PEN PARKOUR v1.53 — MINIGAME GAMEPLAY & PERFORMANCE PASS
+PEN PARKOUR v1.55 — CART RIDING + THREE-LEVEL FALLING TILES
 
-This update rebuilds the minigame flow around the ORIGINAL Pen Parkour player.
-It does not create a second character controller, camera, renderer, or movement system.
+This update improves two current minigames while preserving the original Pen Parkour controller, camera, movement, physics, player rigs and multiplayer sync.
 
 INSTALL
 1. Stop your current Node server.
 2. Replace index.html, server.js, and package.json with these files.
-3. In the project folder, run: npm install
-4. Start the server: npm start
-5. Open the game in two or more browser windows/devices and connect to the same server.
-6. Choose Minigames from the main menu.
+3. Run: npm install
+4. Start: npm start
+5. Test with at least two browser windows/devices.
 
-HOW THE ROTATION WORKS
-- Players enter one shared minigame lobby.
-- At least 2 players are required to start.
-- Lobby countdown: 15 seconds.
-- A random minigame is selected (the same game will not repeat immediately).
-- Intro countdown: 2.5 seconds.
-- Each minigame round lasts 15 seconds.
-- Results: 4 seconds, then the next 15-second lobby countdown begins.
-- Up to 8 players can join a lobby.
+CART DOWNHILL
+- The cart is a rideable vehicle with the player seated inside it, not a decorative object below a standing runner.
+- The existing player rig switches to a seated pose in both local and remote views.
+- Cart follows the authoritative player position; wheels animate from movement.
+- Existing steering/braking/boost controls and original movement/camera system are retained.
 
-MINIGAMES
-- Cart Downhill: race down the track, dodge rocks, reach the finish.
-- Rising Danger: climb the parkour platforms as the hazard rises.
-- Falling Tiles: tiles collapse 0.7 seconds after first contact.
-- Sumo: stay inside the ring; press F to push a nearby runner you are facing.
+FALLING TILES
+- Rebuilt as three vertically stacked floors.
+- Each tile is substantially larger than before.
+- Touching a tile triggers its collapse immediately, with a short visual drop cue.
+- The player falls through to the next floor; the objective is to be the last survivor.
+- Tile state and elimination are server-authoritative. The round lasts up to 45 seconds.
+
+OTHER MINIGAMES
+- Rising Danger and Sumo retain their existing gameplay.
 
 CONTROLS
-Uses the original Pen Parkour controls and camera:
-- WASD: move
-- Mouse: look / rotate camera (click the 3D world or Capture mouse)
+- WASD: move / steer
+- Mouse: look / rotate camera
 - Space: jump
-- Shift: sprint
-- C: slide
-- E: interact with existing traversal objects where available
-- F: push in Sumo only
+- Shift: sprint / cart boost
+- S: cart brake
+- A/D: cart steering
+- F: Sumo push
 - V: switch camera distance
 
-NOTES
-- Multiplayer player positions use the normal Pen Parkour state-sync message.
-- Minigame maps temporarily replace the course collision set, then restore it on Leave.
-- The server controls round phases, scoring, tile collapse, rising hazard, ring elimination, and Sumo push validation.
-- The existing player model, animation, physics, camera, and renderer remain in use.
+PERFORMANCE / COMPATIBILITY
+- Reuses the original player and remote-player rigs; no second controller, camera, or renderer is created.
+- Falling tile visuals and collision updates are throttled.
+- Uses a fixed 6x6 grid per floor (108 tile meshes total), reused for every player view.
 
-TEST STATUS
-JavaScript syntax checks are included in the release validation. A live multi-browser test still needs to be run on your Node server after installing dependencies.
-
-
-VERSION 1.52 — MINIGAME REWORK
-- Rebuilt the minigame HUD with a cleaner lobby, phase labels, player status and progress bar.
-- Joining and every round transition now teleports players using server-authoritative spawn positions.
-- Multiplayer runner states are synchronized into the shared minigame map.
-- Minigame maps are removed and original parkour collision/world objects restored when leaving.
-- Preserves the original Pen Parkour player controller, camera, movement and character rigs.
-- Minigames require 2+ players; 15-second lobby and 15-second rounds.
-
-
-VERSION 1.53 — GAMEPLAY, MAPS, EFFECTS & FPS
-- Cart Downhill now has a visible low-poly wooden cart with rotating wheels for each runner, an auto-roll downhill pace, A/D steering, S braking, and Shift boost.
-- Cart route has clearer track shoulders, gates, lane marks, and a more readable finish arch.
-- Rising Danger starts below the floor instead of eliminating players on spawn; the hazard rises from below the start to the upper route over the round.
-- Rising Danger platforms now have clearer visual accents and warning markers.
-- Falling Tiles uses warning colour pulses before collapse; tile visual/collision updates are throttled instead of running every animation frame.
-- Sumo arena has a rounder visual platform, boundary posts, centre markings, and a push-impact ring effect.
-- Countdown numbers pop on each second; HUD text updates only when its value changes and progress painting is throttled.
-- Mobile minigame panels disable expensive backdrop blur.
-- Preserves the original Pen Parkour player, animation, camera, physics, multiplayer state sync, and room flow.
-
-RELEASE CHECKS
-- Node syntax check: server.js.
-- Node syntax check: inline JavaScript in index.html.
-- ZIP integrity check.
-- Live multiplayer/FPS testing must still be performed on the deployed server with multiple players and target devices.
+VALIDATION
+- Node syntax check passed for server.js.
+- Node syntax check passed for inline JavaScript in index.html.
+- ZIP integrity check passed.
+- Live multiplayer and measured FPS still require testing on the deployed server with multiple devices.
