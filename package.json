@@ -1,6 +1,6 @@
 {
   "name": "greenfield-global",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "Greenfield Global World \u2014 shared multiplayer grassland",
   "main": "server.js",
@@ -13,5 +13,5 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "gameVersion": "3.0"
+  "gameVersion": "3.1"
 }

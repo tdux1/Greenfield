@@ -1,6 +1,6 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {WebSocketServer,WebSocket}=require('ws');
-const GAME_VERSION='3.0';
+const GAME_VERSION='3.1';
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'25032011';
 const PORT=Number(process.env.PORT)||8000,ROOT=__dirname;
 const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
@@ -61,7 +61,7 @@ function pushPlayer(ws,msg){
 
 
 
-wss.on('connection',ws=>{const id=String(nextId++),angle=(Number(id)*2.3999632297),radius=8+Math.sqrt(Number(id))*1.35;const spawn={x:Math.cos(angle)*radius,y:.05,z:Math.sin(angle)*radius,yaw:angle+Math.PI};const p={id,name:'Runner',state:{...spawn,pitch:0,vx:0,vy:0,vz:0,ground:true},roomId:'global',lastSeen:Date.now(),spectator:false};clients.set(ws,p);globalRoom.players.push(ws);send(ws,{type:'welcome',id:p.id,spawn,world:{id:'global',name:'Global World',mode:'world'},cart:activeCart,players:globalRoom.players.filter(x=>x!==ws).map(x=>pub(playerOf(x)))});for(const other of globalRoom.players)if(other!==ws)send(other,{type:'player_join',player:pub(p)});updateRooms();
+wss.on('connection',ws=>{const id=String(nextId++),angle=(Number(id)*2.3999632297),radius=3.2+Math.min(6,Math.sqrt(Number(id))*.42);const spawn={x:Math.cos(angle)*radius,y:.05,z:Math.sin(angle)*radius,yaw:angle+Math.PI};const p={id,name:'Runner',state:{...spawn,pitch:0,vx:0,vy:0,vz:0,ground:true},roomId:'global',lastSeen:Date.now(),spectator:false};clients.set(ws,p);globalRoom.players.push(ws);send(ws,{type:'welcome',id:p.id,spawn,world:{id:'global',name:'Global World',mode:'world'},cart:activeCart,players:globalRoom.players.filter(x=>x!==ws).map(x=>pub(playerOf(x)))});for(const other of globalRoom.players)if(other!==ws)send(other,{type:'player_join',player:pub(p)});updateRooms();
 ws.on('message',raw=>{let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m.type!=='string')return;p.lastSeen=Date.now();
 if(m.type==='admin_auth'){p.adminAuthAttempts=p.adminAuthAttempts||[];const now=Date.now();p.adminAuthAttempts=p.adminAuthAttempts.filter(t=>now-t<60000);if(p.adminAuthAttempts.length>=5){send(ws,{type:'admin_auth_result',ok:false,message:'Too many attempts. Wait one minute.'});return;}p.adminAuthAttempts.push(now);p.isAdmin=safeEqual(m.password,ADMIN_PASSWORD);send(ws,{type:'admin_auth_result',ok:p.isAdmin,message:p.isAdmin?'Admin access granted.':'Incorrect password.'});}
 else if(m.type==='admin_cmd')adminCommand(ws,m);

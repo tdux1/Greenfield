@@ -1,35 +1,27 @@
-GREENFIELD GLOBAL WORLD v3.0
+Greenfield Global v3.1 — Meadow Haven
 
-OVERVIEW
-- One always-running global multiplayer world. Every connection joins automatically.
-- No solo mode, no co-op room browser, no room creation, no host/start flow.
-- The previous parkour chunk/level generator is no longer started or streamed.
-- A wide 1,800 x 1,800 grass field uses a soft green hand-drawn grass texture.
-- Player movement, character customization, global chat, admin tools and the drivable cart are retained.
-- Players spawn in a loose expanding ring so new arrivals do not stack on top of each other.
+This update adds a first authored 3D exploration region to the existing shared Global World.
 
-INSTALL
-1. Stop the old server.
-2. Replace index.html, server.js and package.json with these files.
-3. Run: npm install
-4. Run: npm start
-5. Open the server URL and hard-refresh with Ctrl+F5.
+Meadow Haven includes:
+- A connected winding dirt trail with readable route branches.
+- A modeled timber-and-plaster outpost cabin with roof, porch, door, windows and chimney.
+- A shoreline lake with water, rock edging and a wooden dock.
+- An ancient circular sanctuary with broken columns and lintel pieces.
+- Low-poly tree clusters, mossy boulders, lanterns, a footbridge and restrained flower patches.
+- Soft green lighting, atmospheric fog and directional shadows.
+- Basic collision volumes for tree trunks, rocks, cabin walls, dock, bridge and ruin columns.
+- A collider opening below the lake so it is not a walkable flat surface.
 
-MULTIPLAYER
-- Each WebSocket connection is automatically added to the same Global World.
-- Player state, join/leave, chat, push interactions and cart state are shared globally.
-- There is no room capacity or room owner.
-- The server currently runs one process/in-memory world. For multiple server instances or very large populations, a shared state service and spatial interest management will be needed.
+The map is built from real Three.js mesh geometry and materials at runtime; it does not depend on external model downloads. It is a deliberately scoped first region, not six placeholder regions.
 
-CONTROLS
-- WASD: move; Space: jump; Shift: sprint; C: slide; V: camera; G: dance.
-- E: enter/exit nearby cart; F: push a nearby player; /: global chat; M: world menu.
+Run:
+  npm install
+  npm start
 
-ADMIN
-- Press ` (Backquote) to open the admin console.
-- Set ADMIN_PASSWORD in the server environment.
-- Commands: /cart, /fly, /kill, /kick.
+Then open the server URL and hard-refresh with Ctrl+F5.
 
-VALIDATION
-- Client inline JavaScript and server JavaScript pass Node syntax checks.
-- A live browser/multi-client test was not available in this environment.
+Multiplayer:
+All players still join the same Global World on the same server process. The server assigns arrivals around the central Meadow Haven clearing.
+
+Validation:
+The client inline JavaScript and server JavaScript pass Node syntax checks. A live browser/multiplayer test and FPS measurement were not completed in this environment. The environment uses procedural low-poly assets; the current version does not yet include imported professionally sculpted GLB assets or a full quest/event system.
