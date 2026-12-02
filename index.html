@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="4.0">
+<meta name="game-version" content="4.1">
 <title>Greenfield · Meadow Haven</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -210,7 +210,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="boil" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"></feTurbulence><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Greenfield</h1><span class="ver">v4.0</span></div>
+<div class="top"><h1>✎ Greenfield</h1><span class="ver">v4.1</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -247,7 +247,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const GAME_VERSION='4.0';
+const GAME_VERSION='4.1';
 const PAPER=0xf4f1e6,INK=0x1d1d1f,RED=0xc0392b,GRN=0x1a8f4d;
 let rngState=0x51a7c0de,sharedWorldSeed=0x51a7c0de;
 function rnd(){rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296;}
@@ -1324,7 +1324,7 @@ function buildMeadowHaven(){const root=new THREE.Group();root.name='Meadow Haven
  return root;}
 
 // ---- Streamed voxel terrain (Minecraft-style) ----
-const VOX={SIZE:16,MIN_Y:-8,MAX_Y:24,LOAD:3,RENDER:4,blocks:new Map(),chunks:new Map(),edits:new Map(),materials:null,ray:new THREE.Raycaster(),center:new THREE.Vector2(0,0),lastStream:'',selected:1};
+const VOX={SIZE:16,MIN_Y:-8,MAX_Y:24,LOAD:3,chunks:new Map(),edits:new Map(),pending:new Map(),materials:null,ray:new THREE.Raycaster(),center:new THREE.Vector2(0,0),lastStream:'',selected:1};
 const VBLOCKS=[null,{name:'Grass',color:0x79a85a},{name:'Dirt',color:0x98704b},{name:'Stone',color:0x858b83},{name:'Sand',color:0xd7c48b},{name:'Wood',color:0x805536},{name:'Leaves',color:0x5f914d}];
 VOX.materials=VBLOCKS.slice(1).map(b=>new THREE.MeshLambertMaterial({color:b.color}));
 const vkey=(x,y,z)=>`${x},${y},${z}`, ckey=(x,z)=>`${x},${z}`;
@@ -1354,20 +1354,42 @@ function buildVoxelChunk(cx,cz){
  for(let i=0;i<6;i++)if(indices[i].length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions[i],3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals[i],3));g.setIndex(indices[i]);g.computeBoundingSphere();const mesh=new THREE.Mesh(g,VOX.materials[i]);mesh.frustumCulled=true;mesh.castShadow=false;mesh.receiveShadow=true;mesh.userData.voxelChunk=key;group.add(mesh);}
  scene.add(group);VOX.chunks.set(key,{group,cx,cz,faceCount});
 }
-function rebuildVoxelAt(x,z){const cx=Math.floor(x/VOX.SIZE),cz=Math.floor(z/VOX.SIZE);buildVoxelChunk(cx,cz);const lx=((x%VOX.SIZE)+VOX.SIZE)%VOX.SIZE,lz=((z%VOX.SIZE)+VOX.SIZE)%VOX.SIZE;if(lx===0)buildVoxelChunk(cx-1,cz);if(lx===15)buildVoxelChunk(cx+1,cz);if(lz===0)buildVoxelChunk(cx,cz-1);if(lz===15)buildVoxelChunk(cx,cz+1);}
-function streamVoxelChunks(force=false){const cx=Math.floor(P.x/VOX.SIZE),cz=Math.floor(P.z/VOX.SIZE),stamp=`${cx},${cz}`;if(!force&&stamp===VOX.lastStream)return;VOX.lastStream=stamp;
- for(let x=cx-VOX.LOAD;x<=cx+VOX.LOAD;x++)for(let z=cz-VOX.LOAD;z<=cz+VOX.LOAD;z++){const k=ckey(x,z);if(!VOX.chunks.has(k))buildVoxelChunk(x,z);}
- for(const [k,c] of VOX.chunks){if(Math.abs(c.cx-cx)>VOX.LOAD||Math.abs(c.cz-cz)>VOX.LOAD){scene.remove(c.group);c.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});VOX.chunks.delete(k);}}
+function rebuildVoxelAt(x,z){
+ const cx=Math.floor(x/VOX.SIZE),cz=Math.floor(z/VOX.SIZE);
+ if(VOX.chunks.has(ckey(cx,cz)))buildVoxelChunk(cx,cz);
+ const lx=((x%VOX.SIZE)+VOX.SIZE)%VOX.SIZE,lz=((z%VOX.SIZE)+VOX.SIZE)%VOX.SIZE;
+ const neighbors=[];if(lx===0)neighbors.push([cx-1,cz]);if(lx===15)neighbors.push([cx+1,cz]);if(lz===0)neighbors.push([cx,cz-1]);if(lz===15)neighbors.push([cx,cz+1]);
+ for(const [nx,nz] of neighbors)if(VOX.chunks.has(ckey(nx,nz)))buildVoxelChunk(nx,nz);
+}
+function streamVoxelChunks(force=false){
+ const cx=Math.floor(P.x/VOX.SIZE),cz=Math.floor(P.z/VOX.SIZE),stamp=`${cx},${cz}`;
+ if(!force&&stamp===VOX.lastStream)return;VOX.lastStream=stamp;
+ const wanted=new Set();
+ for(let x=cx-VOX.LOAD;x<=cx+VOX.LOAD;x++)for(let z=cz-VOX.LOAD;z<=cz+VOX.LOAD;z++){
+  const k=ckey(x,z);wanted.add(k);
+  if(!VOX.chunks.has(k)&&!VOX.pending.has(k))VOX.pending.set(k,{cx:x,cz:z,d:(x-cx)*(x-cx)+(z-cz)*(z-cz)});
+ }
+ for(const [k,c] of VOX.chunks){if(!wanted.has(k)){scene.remove(c.group);c.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});VOX.chunks.delete(k);}}
+ for(const k of VOX.pending.keys())if(!wanted.has(k))VOX.pending.delete(k);
+}
+function processVoxelChunkQueue(limit=2){
+ if(!VOX.pending.size)return;
+ const centerX=Math.floor(P.x/VOX.SIZE),centerZ=Math.floor(P.z/VOX.SIZE);
+ const jobs=[...VOX.pending.entries()].sort((a,b)=>((a[1].cx-centerX)**2+(a[1].cz-centerZ)**2)-((b[1].cx-centerX)**2+(b[1].cz-centerZ)**2));
+ for(let i=0;i<Math.min(limit,jobs.length);i++){
+  const [key,job]=jobs[i];VOX.pending.delete(key);
+  if(!VOX.chunks.has(key)&&Math.abs(job.cx-centerX)<=VOX.LOAD&&Math.abs(job.cz-centerZ)<=VOX.LOAD)buildVoxelChunk(job.cx,job.cz);
+ }
 }
 function voxelSurfaceAt(x,z){const ix=Math.floor(x),iz=Math.floor(z);for(let y=VOX.MAX_Y-1;y>=VOX.MIN_Y;y--)if(getVoxel(ix,y,iz))return y+1;return VOX.MIN_Y;}
 function voxelPlatformsNear(){const out=[],x0=Math.floor(P.x)-2,x1=Math.floor(P.x)+2,z0=Math.floor(P.z)-2,z1=Math.floor(P.z)+2;for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const h=voxelSurfaceAt(x,z);out.push({x0:x-.5,x1:x+.5,z0:z-.5,z1:z+.5,y0:h-1,y1:h});}return out;}
-function voxelTarget(){VOX.ray.setFromCamera(VOX.center,camera);VOX.ray.far=7;const meshes=[];for(const c of VOX.chunks.values())for(const m of c.group.children)meshes.push(m);const hits=VOX.ray.intersectObjects(meshes,false);if(!hits.length)return null;const hit=hits[0],n=hit.face?.normal;if(!n)return null;const p=hit.point.clone().addScaledVector(n,-.015);return {x:Math.floor(p.x+.5),y:Math.floor(p.y+.5),z:Math.floor(p.z+.5),normal:n.clone(),point:hit.point};}
-function editVoxel(place){if(!playing||gameMode!=='world'||!document.pointerLockElement)return;const t=voxelTarget();if(!t)return;let x=t.x,y=t.y,z=t.z,id=0;if(place){x+=Math.round(t.normal.x);y+=Math.round(t.normal.y);z+=Math.round(t.normal.z);id=VOX.selected;if(y<VOX.MIN_Y||y>=VOX.MAX_Y||Math.abs(x-P.x)>7||Math.abs(z-P.z)>7)return;const px=Math.floor(P.x+.5),pz=Math.floor(P.z+.5),py=Math.floor(P.y);if(x===px&&z===pz&&y>=py-1&&y<=py+2)return;}else{if(y<VOX.MIN_Y||y>=VOX.MAX_Y)return;}
- const k=vkey(x,y,z),current=getVoxel(x,y,z);if(place&&current||!place&&!current)return;if(place&&Math.hypot(x-P.x,z-P.z)<.8&&y>=P.y-1&&y<=P.y+2)return;
+function voxelTarget(){VOX.ray.setFromCamera(VOX.center,camera);VOX.ray.far=6;const meshes=[];for(const c of VOX.chunks.values())for(const m of c.group.children)meshes.push(m);const hits=VOX.ray.intersectObjects(meshes,false);if(!hits.length)return null;const hit=hits[0],n=hit.face?.normal;if(!n)return null;const p=hit.point.clone().addScaledVector(n,-.015);return {x:Math.floor(p.x+.5),y:Math.floor(p.y+.5),z:Math.floor(p.z+.5),normal:n.clone(),point:hit.point};}
+function editVoxel(place){if(!playing||gameMode!=='world'||!document.pointerLockElement)return;const t=voxelTarget();if(!t)return;let x=t.x,y=t.y,z=t.z,id=0;if(place){x+=Math.round(t.normal.x);y+=Math.round(t.normal.y);z+=Math.round(t.normal.z);id=VOX.selected;if(y<VOX.MIN_Y||y>=VOX.MAX_Y||Math.abs(x-P.x)>7||Math.abs(z-P.z)>7)return;const px=Math.floor(P.x+.5),pz=Math.floor(P.z+.5),py=Math.floor(P.y);if(Math.abs(x-P.x)<.8&&Math.abs(z-P.z)<.8&&y>=py-1&&y<=py+2)return;}else{if(y<VOX.MIN_Y||y>=VOX.MAX_Y)return;}
+ const k=vkey(x,y,z),current=getVoxel(x,y,z);if(place&&current||!place&&!current)return;if(place&&Math.abs(x-P.x)<.8&&Math.abs(z-P.z)<.8&&y>=Math.floor(P.y)-1&&y<=Math.floor(P.y)+2)return;
  VOX.edits.set(k,id);rebuildVoxelAt(x,z);if(netSocket?.readyState===WebSocket.OPEN)netSocket.send(JSON.stringify({type:'block_edit',x,y,z,id}));pop.textContent=place?'BLOCK PLACED':'BLOCK BROKEN';popA=.45;
 }
-function applyVoxelEdit(m){if(!Number.isInteger(m.x)||!Number.isInteger(m.y)||!Number.isInteger(m.z)||!Number.isInteger(m.id)||m.y<VOX.MIN_Y||m.y>VOX.MAX_Y||m.id<0||m.id>6)return;const k=vkey(m.x,m.y,m.z);VOX.edits.set(k,m.id);rebuildVoxelAt(m.x,m.z);}
-function resetVoxelWorld(edits=[]){for(const c of VOX.chunks.values()){scene.remove(c.group);c.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}VOX.chunks.clear();VOX.edits.clear();for(const e of edits)if(e&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.y>=VOX.MIN_Y&&e.y<=VOX.MAX_Y&&e.id>=0&&e.id<=6)VOX.edits.set(vkey(e.x,e.y,e.z),e.id);VOX.lastStream='';streamVoxelChunks(true);}
+function applyVoxelEdit(m){if(!Number.isInteger(m.x)||!Number.isInteger(m.y)||!Number.isInteger(m.z)||!Number.isInteger(m.id)||m.y<VOX.MIN_Y||m.y>=VOX.MAX_Y||m.id<0||m.id>6)return;const k=vkey(m.x,m.y,m.z);VOX.edits.set(k,m.id);rebuildVoxelAt(m.x,m.z);}
+function resetVoxelWorld(edits=[]){for(const c of VOX.chunks.values()){scene.remove(c.group);c.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}VOX.chunks.clear();VOX.pending.clear();VOX.edits.clear();for(const e of edits)if(e&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.y>=VOX.MIN_Y&&e.y<VOX.MAX_Y&&e.id>=0&&e.id<=6)VOX.edits.set(vkey(e.x,e.y,e.z),e.id);VOX.lastStream='';streamVoxelChunks(true);}
 // -----------------------------------------------------------------
 
 function initGlobalField(spawn=null){
@@ -1376,9 +1398,10 @@ function initGlobalField(spawn=null){
  objs=[];plats=[];hz=[];pads=[];zips=[];foes=[];ladders=[];arrows=[];rag=[];movers=[];fades=[];sweepers=[];killers=[];chunks=[];flags=[];loadedChunks=0;curExit=null;curD=0;curChunkIdx=0;curChunkName='Greenfield';
  if(globalGround){scene.remove(globalGround);globalGround.geometry.dispose();globalGround.material.map?.dispose();globalGround.material.dispose();globalGround=null;}
  if(meadowRegion){scene.remove(meadowRegion);meadowRegion.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});}});meadowRegion=null;}
- const top=terrainHeight(Math.floor(Number(spawn?.x)||0),Math.floor(Number(spawn?.z)||12));
+ const sx=Number(spawn?.x)||0,sz=Number(spawn?.z)||12,top=terrainHeight(Math.floor(sx),Math.floor(sz));
+ P.x=sx;P.y=top;P.z=sz;P.vx=P.vy=P.vz=0;P.ground=true;P.yaw=Number(spawn?.yaw)||0;P.hp=100;cp={x:P.x,y:top,z:P.z,p:null};
  globalGroundCollider=[];resetVoxelWorld(spawn?.blockEdits||[]);scene.background=new THREE.Color(0xc9dfb5);scene.fog=new THREE.Fog(0xc9dfb5,85,190);fillM.color.set(0xc9dfb5);
- skyTarget.setHex(0xc9dfb5);P.x=Number(spawn?.x)||0;P.y=top;P.z=Number(spawn?.z)||12;P.vx=P.vy=P.vz=0;P.ground=true;P.yaw=Number(spawn?.yaw)||0;P.hp=100;cp={x:P.x,y:top,z:P.z,p:null};dist=0;score=0;maxChunk=0;completedLevels=0;gameMode='world';pvpMatch='global';parkourRoom=false;roomOwner=false;matchStartedAt=Date.now();
+ skyTarget.setHex(0xc9dfb5);dist=0;score=0;maxChunk=0;completedLevels=0;gameMode='world';pvpMatch='global';parkourRoom=false;roomOwner=false;matchStartedAt=Date.now();
 }
 
 let _shTex=null;
@@ -2543,7 +2566,7 @@ function fmtTime(ms){const sec=Math.max(0,Math.floor(ms/1000)),m=String(Math.flo
 function loop(now){
   
   const rd=Math.min(.033,(now-last)/1000);dynAcc+=now-last;dynN++;last=now;dynT+=rd;if(dynT>1.5){const avg=dynAcc/dynN;dynAcc=dynN=dynT=0;const o=dynScale;if(avg>21)dynScale=Math.max(S.quality===0?.5:.6,dynScale-.1);else if(avg<14.5)dynScale=Math.min(1,dynScale+.05);if(o!==dynScale)resizeGameViewport();}if(pvpMatch)gt=(Date.now()+serverClockOffset-matchStartedAt)/1000;slow-=rd;const dt=rd*(slow>0?slowS:1);
-  if(playing){if(gameMode==='world')streamVoxelChunks();step(dt);if(!pvpMatch&&!false)updFoes(dt);updArrows(dt);sendNetState(rd);sendWorldSnapshot(rd);}updateRemotePlayers(rd);updRag(dt);updParts(dt);updCorpses(dt);updSky(dt);
+  if(playing){if(gameMode==='world'){streamVoxelChunks();processVoxelChunkQueue(2);}step(dt);if(!pvpMatch&&!false)updFoes(dt);updArrows(dt);sendNetState(rd);sendWorldSnapshot(rd);}updateRemotePlayers(rd);updRag(dt);updParts(dt);updCorpses(dt);updSky(dt);
   P.eye+=((P.slide?.6:H-.1)-P.eye)*Math.min(1,dt*12);
   P.roll+=((P.slide?.07:0)+(P.zip?Math.sin(gt*2.5)*.05:0)-(P.vx*Math.cos(P.yaw)-P.vz*Math.sin(P.yaw))*.004-P.roll)*Math.min(1,dt*10);
   P.dip*=Math.exp(-dt*6);flash=Math.max(0,flash-dt*1.5);
