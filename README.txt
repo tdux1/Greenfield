@@ -1,4 +1,4 @@
-Greenfield Global v3.1 — Meadow Haven
+Greenfield Global v3.2 — Meadow Haven
 
 This update adds a first authored 3D exploration region to the existing shared Global World.
 
@@ -25,3 +25,9 @@ All players still join the same Global World on the same server process. The ser
 
 Validation:
 The client inline JavaScript and server JavaScript pass Node syntax checks. A live browser/multiplayer test and FPS measurement were not completed in this environment. The environment uses procedural low-poly assets; the current version does not yet include imported professionally sculpted GLB assets or a full quest/event system.
+
+
+Version 3.2 changes:
+- The game now opens to the main menu instead of joining the Global World automatically.
+- Settings, Controls and Character customization remain accessible before joining and after pressing M / Escape.
+- Click ENTER GLOBAL WORLD when ready; only then is the player added to global multiplayer presence.

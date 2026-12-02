@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="game-version" content="3.1">
+<meta name="game-version" content="3.2">
 <title>Greenfield · Meadow Haven</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -210,7 +210,7 @@ html.lowfx :is(#hud,#matchTimer,#feed div)::before{display:none}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="boil" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"></feTurbulence><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>
 <div id="hud"></div><div id="feed"></div><div id="dfx"></div><div id="cpmsg">✓ CHECKPOINT</div><div id="paper"></div><div id="matchTimer">00:00</div><div id="cross"></div><div id="slash" style="position:fixed;left:50%;top:50%;width:70vw;height:10px;transform:translate(-50%,-50%) scaleX(.2);opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff 15%,#111 50%,#fff 85%,transparent);box-shadow:0 0 14px #c0392b"></div><div id="flash"></div><div id="pop" style="position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:30px;color:#c0392b;opacity:0;pointer-events:none"></div>
 <div id="ov"><div class="card">
-<div class="top"><h1>✎ Greenfield</h1><span class="ver">v3.0</span></div>
+<div class="top"><h1>✎ Greenfield</h1><span class="ver">v3.2</span></div>
 <div id="menuControls">
 <div class="nameRow"><input id="playerName" maxlength="16" value="Runner" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Runner name"></div>
 <div id="netStatus">Connecting…</div>
@@ -1333,7 +1333,7 @@ function initGlobalField(spawn=null){
  // A collider opening beneath the lake means the shoreline and dock are reachable, but the water is not a fake floor.
  const lake={x0:14,x1:40,z0:-29,z1:-9};globalGroundCollider=[[-size/2,lake.x0,-size/2,size/2],[lake.x1,size/2,-size/2,size/2],[lake.x0,lake.x1,-size/2,lake.z0],[lake.x0,lake.x1,lake.z1,size/2]].map(r=>({x0:r[0],x1:r[1],z0:r[2],z1:r[3],y0:-1.5,y1:top,x:(r[0]+r[1])/2,z:(r[2]+r[3])/2}));plats.push(...globalGroundCollider);
  meadowRegion=buildMeadowHaven();scene.background=new THREE.Color(0xdce9cf);scene.fog=new THREE.Fog(0xdce9cf,120,280);fillM.color.set(0xdce9cf);
- skyTarget.setHex(0xdce9cf);P.x=Number(spawn?.x)||0;P.y=top;P.z=Number(spawn?.z)||12;P.vx=P.vy=P.vz=0;P.ground=true;P.yaw=Number(spawn?.yaw)||0;P.hp=100;cp={x:P.x,y:top,z:P.z,p:globalGroundCollider};dist=0;score=0;maxChunk=0;completedLevels=0;gameMode='world';pvpMatch='global';currentRoom={id:'global',name:'Global World',mode:'world',status:'playing'};parkourRoom=false;roomOwner=false;matchStartedAt=Date.now();
+ skyTarget.setHex(0xdce9cf);P.x=Number(spawn?.x)||0;P.y=top;P.z=Number(spawn?.z)||12;P.vx=P.vy=P.vz=0;P.ground=true;P.yaw=Number(spawn?.yaw)||0;P.hp=100;cp={x:P.x,y:top,z:P.z,p:globalGroundCollider};dist=0;score=0;maxChunk=0;completedLevels=0;gameMode='world';pvpMatch='global';parkourRoom=false;roomOwner=false;matchStartedAt=Date.now();
 }
 
 let _shTex=null;
@@ -1908,8 +1908,8 @@ function requestLandscapeOnMobile(){
   const lock=()=>{try{const p=screen.orientation?.lock?.('landscape');if(p&&typeof p.catch==='function')p.catch(()=>{});}catch(e){}};
   try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen){const p=document.documentElement.requestFullscreen();if(p&&typeof p.then==='function')p.then(lock).catch(()=>{});else lock();}else lock();}catch(e){}
 }
-function menuOpen(){if(document.pointerLockElement)document.exitPointerLock();ov.style.display="flex";playing=!!(netReady&&currentRoom);document.getElementById('menuControls').style.display='none';document.getElementById('matchReady').style.display=playing?'block':'none';document.getElementById('matchReadyTitle').textContent='GLOBAL WORLD';document.getElementById('matchReadyText').textContent='You are still connected to the shared world. Click below to continue.';document.getElementById('enterMatch').textContent='▶ RETURN TO WORLD';document.getElementById('matchTimer').style.display='none';}
-function startParkour(){requestLandscapeOnMobile();cameraDistanceTarget=S.thirdPerson?3.4:0;gameMode="world";if(!currentRoom)initGlobalField();ov.style.display="none";document.getElementById("menuControls").style.display="none";document.getElementById("matchReady").style.display="none";playing=true;renderer.domElement.requestPointerLock();}
+function menuOpen(){if(document.pointerLockElement)document.exitPointerLock();ov.style.display="flex";playing=!!(netReady&&currentRoom);document.getElementById('menuControls').style.display='block';document.getElementById('matchReady').style.display='none';runModeBtn.textContent=playing?'▶ RETURN TO GLOBAL WORLD':'▶ ENTER GLOBAL WORLD';document.getElementById('matchTimer').style.display='none';}
+function startParkour(){if(!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN){setNetStatus('Connecting to server…','#8a5a00');return;}if(!currentRoom){runModeBtn.disabled=true;runModeBtn.textContent='JOINING GLOBAL WORLD…';setNetStatus('Joining Global World…','#8a5a00');netSocket.send(JSON.stringify({type:'enter_world'}));return;}requestLandscapeOnMobile();cameraDistanceTarget=S.thirdPerson?3.4:0;gameMode="world";ov.style.display="none";document.getElementById("menuControls").style.display="none";document.getElementById("matchReady").style.display="none";playing=true;renderer.domElement.requestPointerLock();}
 function clearArena(){for(const p of arenaPieces){scene.remove(p.g);plats=plats.filter(x=>x!==p);objs=objs.filter(o=>o.g!==p.g);}for(const g of arenaDecor){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.map)o.material.map.dispose();});objs=objs.filter(o=>o.g!==g);}zips=zips.filter(z=>!arenaZipRefs.includes(z));ladders=ladders.filter(l=>!arenaLadderRefs.includes(l));pads=pads.filter(d=>!arenaPadRefs.includes(d));movers=movers.filter(m=>!arenaMoverRefs.includes(m));arenaPieces=[];arenaDecor=[];arenaZipRefs=[];arenaLadderRefs=[];arenaPadRefs=[];arenaMoverRefs=[];}
 function arenaLine(points,color=INK){const g=new THREE.Group();g.add(lineG(points,color));reg(g,0);arenaDecor.push(g);return g;}
 function arenaSign(x,y,z,label,color=INK){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.clearRect(0,0,512,128);ctx.strokeStyle='#1d1d1f';ctx.lineWidth=7;ctx.strokeRect(8,8,496,112);ctx.font='bold 48px Segoe Print, Comic Sans MS, cursive';ctx.textAlign='center';ctx.fillStyle='#1d1d1f';ctx.fillText(label,256,82);const tex=new THREE.CanvasTexture(c),m=new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false});const q=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),m);q.position.set(x,y,z);q.rotation.y=0;scene.add(q);arenaDecor.push(q);}
@@ -2194,7 +2194,7 @@ function connectMultiplayer(){
   const protocol=location.protocol==='https:'?'wss:':'ws:';
   netSocket=new WebSocket(protocol+'//'+location.host);
   netSocket.addEventListener('open',()=>{
-    netReady=true;setNetStatus('Connected · joining the run…','#1a8f4d');
+    netReady=true;setNetStatus('Connected · choose when to enter.','#1a8f4d');
     const name=(nameInput.value||'Runner').trim().slice(0,16)||'Runner';
     netSocket.send(JSON.stringify({type:'join',name,look:lookArr(myLook)}));
   });
@@ -2203,7 +2203,8 @@ function connectMultiplayer(){
     if(m.type==='chat_message'){addChatLine(m.name,m.message,m.channel||'global');}
     else if(m.type==='chat_error'){addChatLine('',m.message||'Chat message failed.',chatChannel,true);}
     else if(m.type==='welcome'){
-      netId=m.id;(m.players||[]).forEach(upsertRemote);if(m.cart)renderCart(m.cart);currentRoom={id:'global',name:'Global World',mode:'world',status:'playing'};pvpMatch='global';parkourRoom=false;roomOwner=false;gameMode='world';initGlobalField(m.spawn||null);document.getElementById('menuControls').style.display='none';document.getElementById('matchReady').style.display='block';document.getElementById('matchReadyTitle').textContent='GLOBAL WORLD';document.getElementById('matchReadyText').textContent='You have joined the shared world. Click below to explore.';document.getElementById('enterMatch').textContent='▶ ENTER GLOBAL WORLD';ov.style.display='flex';setNetStatus('Global World · '+(m.players.length+1)+' online','#1a8f4d');
+      netId=m.id;(m.players||[]).forEach(upsertRemote);if(m.cart)renderCart(m.cart);currentRoom=null;pvpMatch=null;parkourRoom=false;roomOwner=false;gameMode='world';runModeBtn.disabled=false;runModeBtn.textContent='▶ ENTER GLOBAL WORLD';document.getElementById('menuControls').style.display='block';document.getElementById('matchReady').style.display='none';ov.style.display='flex';setNetStatus('Connected · '+(m.players?.length||0)+' explorers online. Enter when ready.','#1a8f4d');
+    }else if(m.type==='world_entered'){runModeBtn.disabled=false;currentRoom={id:'global',name:'Global World',mode:'world',status:'playing'};pvpMatch='global';parkourRoom=false;roomOwner=false;gameMode='world';initGlobalField(m.spawn||null);(m.players||[]).forEach(upsertRemote);setNetStatus('Global World · '+((m.players||[]).length+1)+' online','#1a8f4d');startParkour();
     }else if(m.type==='player_join'){upsertRemote(m.player);setNetStatus('Global World · '+(remotePlayers.size+1)+' online','#1a8f4d');}
     else if(m.type==='world_presence'){setNetStatus('Global World · '+(Number(m.count)||1)+' online','#1a8f4d');}
     else if(m.type==='cart_state'){renderCart(m.cart);}
@@ -2245,7 +2246,7 @@ let worldSyncClock=0;
 function sendWorldSnapshot(dt){if(gameMode!=='pvp'||parkourRoom||!pvpMatch||!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN)return;worldSyncClock-=dt;if(worldSyncClock>0)return;worldSyncClock=.12;if(parkourRoom){let farthest=P.z;for(const r of remotePlayers.values())if(r.target)farthest=Math.min(farthest,r.target.z);while(cur.z>farthest-150)cur=next(cur);}const enemies=foes.slice(-60).map(e=>({id:e.id,x:e.x,y:e.y,z:e.z,hp:e.hp,dead:!!e.dead,yaw:e.g.rotation.y,st:e.st,t:e.t,dir:e.dir,ph:e.ph,legL:e.lL.rotation.x,legR:e.lR.rotation.x,armL:e.aL.rotation.x,armR:e.aR.rotation.x}));netSocket.send(JSON.stringify({type:'world_snapshot',roomId:pvpMatch,clock:(Date.now()+serverClockOffset-matchStartedAt)/1000,enemies}));}
 function applyWorldSnapshot(m){gt=Number(m.clock)||gt;const states=new Map((m.enemies||[]).map(e=>[e.id,e]));for(const e of foes){const q=states.get(e.id);if(!q)continue;e.x=q.x;e.y=q.y;e.z=q.z;e.hp=q.hp;e.dead=!!q.dead;e.g.position.set(e.x,e.y,e.z);e.g.rotation.y=q.yaw||0;e.st=q.st||e.st;e.t=q.t||0;e.dir=q.dir||e.dir;e.ph=q.ph||0;e.lL.rotation.x=q.legL||0;e.lR.rotation.x=q.legR||0;e.aL.rotation.x=q.armL||0;e.aR.rotation.x=q.armR||0;e.bar.visible=!e.dead;e.g.visible=!e.dead;e.bar.position.set(e.x,e.y+2.1,e.z);e.bar.scale.x=Math.max(.001,e.hp/150);if(e.dead)e.g.visible=false;}}
 function sendNetState(dt){
-  if(!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN)return;
+  if(!currentRoom||!netReady||!netSocket||netSocket.readyState!==WebSocket.OPEN)return;
   netClock-=dt;if(netClock>0)return;netClock=1/20;
   netSocket.send(JSON.stringify({type:'state',state:{
     x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,vx:P.vx,vy:P.vy,vz:P.vz,ground:!!P.ground,slide:!!P.slide,zip:!!P.zip,
@@ -2384,7 +2385,7 @@ addEventListener("mousemove",e=>{
   hd.vx+=e.movementX*.012;hd.vy+=e.movementY*.008;msx=msx*.7+e.movementX*.3;msy=msy*.7+e.movementY*.3;
 });
 const ov=document.getElementById("ov"),hud=document.getElementById("hud"),fl=document.getElementById("flash");
-document.getElementById('enterMatch').onclick=e=>{e.stopPropagation();requestLandscapeOnMobile();renderer.domElement.requestPointerLock();};
+document.getElementById('enterMatch').onclick=e=>{e.stopPropagation();startParkour();};
 document.getElementById('menuControls').addEventListener('click',e=>e.stopPropagation());
 document.getElementById('matchReady').addEventListener('click',e=>e.stopPropagation());
 addEventListener('mouseup',e=>{if(e.button===2)aimOn=false;else mDown=false;});addEventListener('contextmenu',e=>e.preventDefault());
@@ -2399,7 +2400,7 @@ document.addEventListener("pointerlockchange",()=>{
   // Escape only releases the mouse. It must not pause or terminate the shared server match.
   playing=locked||inOnlineMatch;
   ov.style.display=locked?"none":"flex";
-  if(!locked&&inOnlineMatch){document.getElementById("menuControls").style.display="none";document.getElementById("matchReady").style.display="block";document.getElementById("matchReadyTitle").textContent="GLOBAL WORLD";document.getElementById("matchReadyText").textContent="The Global World is still live. Click Enter World to continue.";document.getElementById("enterMatch").textContent="▶ RETURN TO WORLD";}
+  if(!locked){document.getElementById("menuControls").style.display="block";document.getElementById("matchReady").style.display="none";runModeBtn.textContent=inOnlineMatch?"▶ RETURN TO GLOBAL WORLD":"▶ ENTER GLOBAL WORLD";}
 });
 
 function hit(p){return P.x+R>p.x0&&P.x-R<p.x1&&P.z+R>p.z0&&P.z-R<p.z1&&P.y+H>p.y0+.001&&P.y<p.y1-.001;}
