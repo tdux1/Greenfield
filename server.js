@@ -1,6 +1,6 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {WebSocketServer,WebSocket}=require('ws');
-const GAME_VERSION='1.55';
+const GAME_VERSION='1.56';
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'25032011';
 const PORT=Number(process.env.PORT)||8000,ROOT=__dirname;
 const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
@@ -44,7 +44,7 @@ function mgSpawnFor(game,index,total){
 }
 function mgSync(r){
  const m=r.mg,now=Date.now(),ps=mgPlayers(r);
- sendRoom(r,{type:'mg_state',phase:m.phase,round:m.round,left:Math.max(0,m.endsAt-now),game:m.game,seed:m.seed,
+ sendRoom(r,{type:'mg_state',now,phase:m.phase,round:m.round,left:Math.max(0,m.endsAt-now),game:m.game,seed:m.seed,
   players:ps.map((p,i)=>({id:p.id,name:p.name,look:p.look||[0,0,0,0],pts:p.mgPts||0,alive:p.mgAlive!==false,spawn:p.mgSpawn||mgSpawnFor('lobby',i,ps.length),state:p.state||{x:0,y:0,z:0}})),
   world:m.world||{},results:m.results||[]});
 }
@@ -128,7 +128,8 @@ function mgTick(r){
    const alive=ps.filter(p=>p.mgAlive);let winner=null;
    if(m.game==='cart')winner=alive.slice().sort((a,b)=>(Number(a.state?.z)||0)-(Number(b.state?.z)||0))[0]?.id||null;
    else if(m.game==='lava')winner=alive.slice().sort((a,b)=>(Number(b.state?.y)||0)-(Number(a.state?.y)||0))[0]?.id||null;
-   else if(alive.length)winner=alive.slice().sort((a,b)=>(Number(a.state?.y)||0)-(Number(b.state?.y)||0))[0].id;
+   else if(m.game==='sumo'&&alive.length)winner=alive.slice().sort((a,b)=>Math.hypot(Number(a.state?.x)||0,Number(a.state?.z)||0)-Math.hypot(Number(b.state?.x)||0,Number(b.state?.z)||0))[0].id;
+   else if(alive.length)winner=alive.slice().sort((a,b)=>(Number(b.state?.y)||0)-(Number(a.state?.y)||0))[0].id;
    mgFinish(r,winner,'time');
   }
  }else if(m.phase==='results'&&now>=m.endsAt){
@@ -143,7 +144,7 @@ function mgQuick(ws){
  const p=playerOf(ws);if(!p)return;
  if(p.roomId&&!rooms.has(p.roomId))p.roomId=null;
  if(p.roomId){send(ws,{type:'error',message:'Leave your current room first.'});return;}
- let r=[...rooms.values()].find(x=>x.mode==='minigame'&&x.mg?.phase==='lobby'&&x.players.length<8);
+ let r=[...rooms.values()].find(x=>x.mode==='minigame'&&(x.mg?.phase==='lobby'||x.mg?.phase==='results')&&x.players.length<8);
  if(!r){
   const id=String(nextRoom++);
   r={id,mode:'minigame',name:'Parkour Minigames',map:'parkour-minigames',seed:1,owner:ws,players:[],status:'waiting',worldClock:0,
