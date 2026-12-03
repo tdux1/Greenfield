@@ -1,15 +1,20 @@
-Greenfield Global v4.1 — Voxel World Hotfix
+Greenfield Global v4.2 — Minecraft-style update
 
-Changes in v4.1:
-- Chunk generation is queued and processed progressively (2 chunks per frame) instead of building the full 7×7 area synchronously on world entry. This reduces join-time freezes and frame spikes.
-- Chunk requests are prioritized by distance to the player; stale queued chunks are discarded when the player moves.
-- Spawn coordinates are applied before the initial chunk queue is created, preventing the first terrain batch from being centered on an old player position.
-- Editing a block rebuilds only already-loaded neighboring chunks at chunk borders.
-- Block edit Y bounds are consistent across client, server, and world snapshots: -8 through 23.
-- Server validates safe integer coordinates, 3D edit reach, edit rate, and placement overlap with the player's body.
-- Existing 16×16 voxel chunks, exposed-face meshing, Three.js frustum culling, six block types, break/place controls, and Global World synchronization are preserved.
+What changed
+- Textured blocks: terrain now uses pixel textures cut from your atlas (embedded in index.html, no extra files).
+  Grass (top/side/bottom), dirt, stone, sand, log (ring top + bark side), leaves, cobblestone, planks, bricks.
+- Smooth ambient-occlusion shading on block corners, deterministic trees (same on every client), blocky sky/fog.
+- Break/place fixed: the old mesh raycast rounded the vertical position wrong and picked the wrong block. It now uses an
+  exact voxel ray from the player's eye (reach 5). Placement is refused inside the player's body; the server mirrors that check.
+- Collision fixed: voxel columns were offset half a block and trees/overhangs were not solid. Solid spans are now used.
+- Controls: Left click breaks, Right click places (hold to repeat), 1-9 or scroll wheel selects a block, Shift+scroll = camera zoom.
+  Hotbar with block icons, black selection outline, break particles, simple sounds, held block in first person.
+- Pen/sketch style removed: paper background, doodle backdrop, wobbly outlines, hand-drawn UI and fonts, stick-figure avatar.
+  Players are now blocky characters (shirt/pants colours replace the old body/ring colours).
+- Server: block ids 0-9 accepted, body-overlap check matches the client.
 
-Run: npm install && npm start
-Then hard refresh the browser (Ctrl+F5). Replace index.html, server.js, and package.json in the repository.
+Run: npm install && npm start, then hard refresh (Ctrl+F5).
+Replace index.html, server.js, package.json.
 
-Validation: client inline JavaScript syntax, server JavaScript syntax, package JSON, and ZIP integrity checked. A live browser and two-player session have not been run here.
+Validation: client and server JavaScript syntax checked; voxel ray, surface, collision, trees and place/break logic unit-tested in Node.
+A live WebGL browser session was not run here, so please check visuals (especially the first-person hand position) in a browser.
