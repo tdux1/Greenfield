@@ -2897,5 +2897,33 @@ addEventListener("orientationchange",()=>requestAnimationFrame(resizeGameViewpor
 })();
 </script>
 
+
+<script id="greenfield-menu-layer-fix">
+(()=>{
+  const overlay=document.getElementById('ov');
+  if(!overlay) return;
+  const gameplayLayers=['hud','cross','chatHint','survivalHud','matchTimer'];
+  function syncMenuLayers(){
+    const menuVisible=getComputedStyle(overlay).display!=='none';
+    document.documentElement.classList.toggle('greenfield-menu-open',menuVisible);
+    for(const id of gameplayLayers){
+      const el=document.getElementById(id);
+      if(!el) continue;
+      if(menuVisible){
+        el.style.setProperty('display','none','important');
+      }else{
+        el.style.removeProperty('display');
+        if(id==='survivalHud' && window.__mcCreative) el.style.setProperty('display','none','important');
+      }
+    }
+  }
+  const observer=new MutationObserver(syncMenuLayers);
+  observer.observe(overlay,{attributes:true,attributeFilter:['style','class','hidden']});
+  window.addEventListener('pageshow',syncMenuLayers);
+  window.addEventListener('resize',syncMenuLayers);
+  syncMenuLayers();
+})();
+</script>
+
 </body>
 </html>
