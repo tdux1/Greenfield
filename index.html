@@ -2238,13 +2238,14 @@ function buildSettingsUI(){
   syncSettingsUI();
 }
 function togglePanel(panel,btn,otherPanel,otherBtn){
-  if(panel.style.display==='none'){const lp=document.getElementById('lookPanel');if(lp){lp.style.display='none';document.getElementById('lookToggle').classList.remove('on');prevOn=false;}}
+  if(!panel||!btn)return;
+  if(panel.style.display==='none'){const lp=document.getElementById('lookPanel');if(lp){lp.style.display='none';document.getElementById('lookToggle')?.classList.remove('on');prevOn=false;}}
   const open=panel.style.display==='none';panel.style.display=open?'block':'none';btn.classList.toggle('on',open);
-  if(open){otherPanel.style.display='none';otherBtn.classList.remove('on');panel.scrollIntoView({block:'nearest',behavior:'smooth'});}
+  if(open){if(otherPanel)otherPanel.style.display='none';if(otherBtn)otherBtn.classList.remove('on');panel.scrollIntoView({block:'nearest',behavior:'smooth'});}
 }
 buildSettingsUI();{const r=settingCtl.quality.input.closest('label'),t=document.createElement('div');t.style.cssText='display:flex;justify-content:space-between;font:11px/1.2 Arial,sans-serif;opacity:.7;margin:-4px 2px 8px';t.innerHTML=QN.map(n=>'<span>'+n+'</span>').join('');r.after(t);}applySettings();
 settingsToggle.onclick=e=>{e.stopPropagation();togglePanel(settingsPanel,settingsToggle,controlsPanel,controlsToggle);};
-controlsToggle.onclick=e=>{e.stopPropagation();togglePanel(controlsPanel,controlsToggle,settingsPanel,settingsToggle);};
+if(controlsToggle)controlsToggle.onclick=e=>{e.stopPropagation();togglePanel(controlsPanel,controlsToggle,settingsPanel,settingsToggle);};
 document.getElementById('resetSettings').onclick=e=>{e.stopPropagation();for(const d of SETTINGS_DEF)if(d.k)S[d.k]=d.d;applySettings();saveSettings();syncSettingsUI();};
 settingsPanel.addEventListener('click',e=>e.stopPropagation());controlsPanel.addEventListener('click',e=>e.stopPropagation());
 
@@ -2833,6 +2834,11 @@ addEventListener("resize",resizeGameViewport,{passive:true});
 addEventListener("orientationchange",()=>requestAnimationFrame(resizeGameViewport),{passive:true});
 </script>
 
+<style id="mc5-menu-input-fix">
+#ov{z-index:1000000!important;pointer-events:auto!important}
+#ov[style*="display: none"]{pointer-events:none!important}
+#ov .card,#ov .card *{pointer-events:auto}
+</style>
 <style id="mc5-ui">
 #adminOverlay,#adminOpenBtn,#lookPanel,#lookToggle,#controlsPanel,#controlsToggle,#roomPanel,#matchReady,#matchTimer,#cpmsg,#feed,#slash{display:none!important}
 #modeBadge{display:inline-flex;align-items:center;padding:8px 12px;background:#283b28;color:#d9f5c4;border:2px solid #111;font:700 12px ui-monospace,monospace;letter-spacing:1px}
