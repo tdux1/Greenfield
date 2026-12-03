@@ -2,7 +2,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const {WebSocketServer,WebSocket}=require('ws');
 const GAME_VERSION='5.0';
 const PORT=Number(process.env.PORT)||8000,ROOT=__dirname;
-const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
+const server=http.createServer((req,res)=>{const pathname=decodeURIComponent((req.url||'/').split('?')[0]);if(pathname==='/healthz'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({ok:true,version:GAME_VERSION,online:globalRoom.players.length}));}const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');const file=path.resolve(ROOT,relative);if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html')){res.writeHead(403);return res.end('Forbidden');}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found');}const ext=path.extname(file).toLowerCase(),types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});});
 const wss=new WebSocketServer({server,maxPayload:16*1024}),clients=new Map();let nextId=1;
 const globalRoom={id:'global',name:'Global World',map:'greenfield',mode:'world',seed:1196576069,owner:null,players:[],status:'playing',worldClock:0,brokenGlass:new Set(),blockEdits:new Map()};
 let activeCart=null,nextCartId=1;
@@ -59,7 +59,7 @@ function pushPlayer(ws,msg){
 
 
 
-wss.on('connection',ws=>{const id=String(nextId++),angle=(Number(id)*2.3999632297),radius=3.2+Math.min(6,Math.sqrt(Number(id))*.42);const spawn={x:Math.cos(angle)*radius,y:.05,z:Math.sin(angle)*radius,yaw:angle+Math.PI};const p={id,name:'Runner',state:{...spawn,pitch:0,vx:0,vy:0,vz:0,ground:true},roomId:null,lastSeen:Date.now(),spectator:false};clients.set(ws,p);send(ws,{type:'welcome',id:p.id,spawn,world:{id:'global',name:'Global World',mode:'world'},cart:activeCart,players:globalRoom.players.map(x=>pub(playerOf(x)))});
+wss.on('connection',ws=>{ws.isAlive=true;ws.on('pong',()=>{ws.isAlive=true;});const id=String(nextId++),angle=(Number(id)*2.3999632297),radius=3.2+Math.min(6,Math.sqrt(Number(id))*.42);const spawn={x:Math.cos(angle)*radius,y:.05,z:Math.sin(angle)*radius,yaw:angle+Math.PI};const p={id,name:'Runner',state:{...spawn,pitch:0,vx:0,vy:0,vz:0,ground:true},roomId:null,lastSeen:Date.now(),spectator:false};clients.set(ws,p);send(ws,{type:'welcome',id:p.id,spawn,world:{id:'global',name:'Global World',mode:'world'},cart:activeCart,players:globalRoom.players.map(x=>pub(playerOf(x)))});
 ws.on('message',raw=>{let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m.type!=='string')return;p.lastSeen=Date.now();
 if(m.type==='enter_world'){
  if(p.roomId==='global'){send(ws,{type:'world_entered',spawn:p.state,blockEdits:[...globalRoom.blockEdits.values()],players:globalRoom.players.filter(x=>x!==ws).map(x=>pub(playerOf(x)))});return;}
@@ -112,5 +112,8 @@ else if(m.type==='push_request')pushPlayer(ws,m);
 else if(m.type==='died')diedMsg(ws,m);
 });ws.on('close',()=>{if(activeCart?.driver===p.id){activeCart.driver=null;p.cartRide=false;broadcast(cartPacket());}leaveRoom(ws);clients.delete(ws);updateRooms();});});
 
+// Heartbeat keeps stale sockets from remaining in the shared player list.
+const heartbeat=setInterval(()=>{for(const ws of wss.clients){if(ws.isAlive===false){ws.terminate();continue;}ws.isAlive=false;try{ws.ping();}catch{ws.terminate();}}},30000);
+server.on('close',()=>clearInterval(heartbeat));
 // The global world remains available continuously; no host, queue or room lifecycle.
 server.listen(PORT,'0.0.0.0',()=>console.log(`Greenfield Global v${GAME_VERSION} server listening on ${PORT}`));
