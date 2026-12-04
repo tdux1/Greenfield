@@ -2354,7 +2354,7 @@ function startPreview(){
   loop();
 }
 lookToggle.onclick=e=>{e.stopPropagation();const open=lookPanel.style.display==='none';lookPanel.style.display=open?'block':'none';lookToggle.classList.toggle('on',open);
-  if(open){settingsPanel.style.display='none';controlsPanel.style.display='none';settingsToggle.classList.remove('on');controlsToggle.classList.remove('on');startPreview();}else prevOn=false;};
+  if(open){settingsPanel.style.display='none';if(controlsPanel)controlsPanel.style.display='none';settingsToggle.classList.remove('on');if(controlsToggle)controlsToggle.classList.remove('on');startPreview();}else prevOn=false;};
 lookPanel.addEventListener('click',e=>e.stopPropagation());
 // One continuous co-op parkour course.
 function makeRemoteRunner(name){
@@ -2399,8 +2399,9 @@ function connectMultiplayer(){
   if(location.protocol==='file:'){setNetStatus('Run the game through the multiplayer server (not by opening the HTML file).','#c0392b');return;}
   const protocol=location.protocol==='https:'?'wss:':'ws:';
   const socket=new WebSocket(protocol+'//'+location.host);netSocket=socket;
+  const connectGuard=setTimeout(()=>{if(netSocket===socket&&socket.readyState===WebSocket.CONNECTING)setNetStatus('Server connection timed out · retrying…','#c0392b');},10000);
   socket.addEventListener('open',()=>{
-    if(netSocket!==socket)return;netReconnectDelay=1000;netReady=true;setNetStatus('Connected · choose when to enter.','#1a8f4d');
+    if(netSocket!==socket)return;clearTimeout(connectGuard);netReconnectDelay=1000;netReady=true;setNetStatus('Connected · choose when to enter.','#1a8f4d');
     const name=(nameInput.value||'Runner').trim().slice(0,16)||'Runner';
     netSocket.send(JSON.stringify({type:'join',name,look:lookArr(myLook)}));
   });
@@ -2447,7 +2448,7 @@ function connectMultiplayer(){
     else if(m.type==='room_left'){netWasInWorld=false;mgClose();clearRemotes();document.getElementById('createRoom').disabled=false;document.getElementById('startRoom').style.display='none';document.getElementById('leaveRoom').style.display='none';currentRoom=null;roomOwner=false;}
     else if(m.type==='error'){setNetStatus(m.message||'Multiplayer server error.','#c0392b');}
   });
-  socket.addEventListener('close',()=>{if(netSocket!==socket)return;netReady=false;adminUnlocked=false;adminHudDetails=false;adminFly=false;setNetStatus('Connection lost · reconnecting…','#c0392b');if(!netManualClose){const delay=netReconnectDelay;netReconnectDelay=Math.min(15000,Math.round(netReconnectDelay*1.8));netReconnectTimer=setTimeout(()=>{if(!document.hidden)connectMultiplayer();},delay);}});
+  socket.addEventListener('close',()=>{clearTimeout(connectGuard);if(netSocket!==socket)return;netReady=false;adminUnlocked=false;adminHudDetails=false;adminFly=false;setNetStatus('Connection lost · reconnecting…','#c0392b');if(!netManualClose){const delay=netReconnectDelay;netReconnectDelay=Math.min(15000,Math.round(netReconnectDelay*1.8));netReconnectTimer=setTimeout(()=>{if(!document.hidden)connectMultiplayer();},delay);}});
   socket.addEventListener('error',()=>setNetStatus('Server unreachable · retrying…','#c0392b')); 
 }
 let worldSyncClock=0;
