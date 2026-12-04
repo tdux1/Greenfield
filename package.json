@@ -1,8 +1,8 @@
 {
-  "name": "greenfield-global",
-  "version": "5.0.0",
+  "name": "pen-parkour",
+  "version": "1.51.0",
   "private": true,
-  "description": "Minecraft-style shared voxel survival and creative world",
+  "description": "Pen Parkour with clean shared multiplayer minigames using the original parkour controller",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -11,7 +11,7 @@
     "node": ">=18"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.1"
   },
-  "gameVersion": "5.0"
+  "gameVersion": "1.51"
 }
