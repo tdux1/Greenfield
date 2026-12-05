@@ -8,6 +8,7 @@ const MAX_ID=63,MIN_Y=-8,MAX_Y=24,LIMIT=4096,MAX_EDITS=60000;
 const server=http.createServer((req,res)=>{
  const p=(req.url||'/').split('?')[0];
  if(p==='/'||p==='/index.html'){fs.readFile(INDEX,(err,data)=>{if(err){res.writeHead(500);return res.end('index.html missing');}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});res.end(data);});return;}
+ if(p==='/textures.js'){fs.readFile(path.join(__dirname,'textures.js'),(err,data)=>{if(err){res.writeHead(500);return res.end('textures.js missing');}res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'});res.end(data);});return;}
  res.writeHead(404);res.end('Not found');
 });
 const wss=new WebSocketServer({server,maxPayload:8*1024});
