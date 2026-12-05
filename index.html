@@ -273,7 +273,10 @@ const hemi=new THREE.HemisphereLight(0xf3ffe9,0x647b50,.8),sunL=new THREE.Direct
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 
-// ---- block atlas and texture controls live in textures.js ----
+// ---- block materials and texture controls ----
+const VOXMAT=new THREE.MeshLambertMaterial({vertexColors:true});
+const WATERMAT=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide});
+const HELDMAT=new THREE.MeshBasicMaterial({vertexColors:true,depthTest:false,fog:false,transparent:true});
 const ATLAS={img:null,avg:{},onload:[]};
 GreenfieldTextures.load(THREE,renderer,[VOXMAT,WATERMAT,HELDMAT],ATLAS);
 const tileRect=t=>{const c=t%8,r=(t/8)|0,e=1/256,ev=1/160;return [c/8+e,(c+1)/8-e,1-(r+1)/5+ev,1-r/5-ev];};
