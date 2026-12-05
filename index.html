@@ -190,21 +190,29 @@ function setEdit(x,y,z,id,act){
  const k=vkey(x,y,z);W.edits.set(k,id);if(id!==0)W.flow.delete(k);if(id&&y+1>W.editTop)W.editTop=y+1;
  if(act)activateAround(x,y,z);
 }
-function setFlow(x,y,z,l,out){const k=vkey(x,y,z);if(l>0)W.flow.set(k,l);else W.flow.delete(k);out.push([x,z]);activateAround(x,y,z);}
+function setFlow(x,y,z,l,out,levelCache){
+ const k=vkey(x,y,z),previous=W.flow.get(k)||0;
+ if(previous===l)return false;
+ if(l>0)W.flow.set(k,l);else W.flow.delete(k);
+ if(levelCache)levelCache.delete(k);
+ out.push([x,z]);activateAround(x,y,z);return true;
+}
 // One simulation tick (call ~5x/second). Returns changed [x,z] cells so the caller can re-mesh.
 function tickWater(max=300){
  const out=[];if(!W.active.size)return out;
+ // Reuse water-level reads within this batch; flow updates invalidate only their own cell.
+ const levelCache=new Map(),level=(x,y,z)=>{const k=vkey(x,y,z);if(levelCache.has(k))return levelCache.get(k);const value=wLevel(x,y,z);levelCache.set(k,value);return value;};
  const batch=[];for(const [k,p] of W.active){batch.push(p);W.active.delete(k);if(batch.length>=max)break;}
  for(const [x,y,z] of batch){
-  const L=wLevel(x,y,z);if(!L)continue;
+  const L=level(x,y,z);if(!L)continue;
   if(L<8){ // flowing water needs water above or a stronger side neighbour, otherwise it drains
-   let sup=wLevel(x,y+1,z)>0;if(!sup)for(const d of WD)if(wLevel(x+d[0],y,z+d[1])>L){sup=true;break;}
-   if(!sup){setFlow(x,y,z,0,out);continue;}
+   let sup=level(x,y+1,z)>0;if(!sup)for(const d of WD)if(level(x+d[0],y,z+d[1])>L){sup=true;break;}
+   if(!sup){setFlow(x,y,z,0,out,levelCache);continue;}
   }
   const below=y>MIN_Y?getVoxel(x,y-1,z):1;
-  if(y>MIN_Y&&!isSolid(below)&&wLevel(x,y-1,z)<7)setFlow(x,y-1,z,7,out); // fall
+  if(y>MIN_Y&&!isSolid(below)&&level(x,y-1,z)<7)setFlow(x,y-1,z,7,out,levelCache); // fall
   if(L>1&&isSolid(below)){ // spread sideways on a floor
-   for(const d of WD){const nx=x+d[0],nz=z+d[1];if(isSolid(getVoxel(nx,y,nz)))continue;if(wLevel(nx,y,nz)<L-1)setFlow(nx,y,nz,L-1,out);}
+   for(const d of WD){const nx=x+d[0],nz=z+d[1];if(isSolid(getVoxel(nx,y,nz)))continue;if(level(nx,y,nz)<L-1)setFlow(nx,y,nz,L-1,out,levelCache);}
   }
  }
  return out;
@@ -289,7 +297,7 @@ const VFACE=[[[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5],[.5,-.5,.5]],[[-.5,-.5,.5],[-.
 const FUV=[[[1,0],[1,1],[0,1],[0,0]],[[1,0],[1,1],[0,1],[0,0]],[[0,1],[0,0],[1,0],[1,1]],[[0,0],[0,1],[1,1],[1,0]],[[1,0],[1,1],[0,1],[0,0]],[[1,0],[1,1],[0,1],[0,0]]];
 const FAXIS=[0,0,1,1,2,2],AOB=[.5,.68,.84,1],SHADE=[.9,.9,1,.72,.82,.82];
 const VAO=VFACE.map((vs,f)=>{const a=FAXIS[f],t1=(a+1)%3,t2=(a+2)%3;return vs.map(q=>{const o1=[0,0,0],o2=[0,0,0];o1[t1]=Math.sign(q[t1]);o2[t2]=Math.sign(q[t2]);return [o1,o2];});});
-const CH={map:new Map(),pending:new Map(),load:4,last:''};
+const CH={map:new Map(),pending:new Map(),waterDirty:new Set(),load:4,last:''};
 const ckey=(x,z)=>x+','+z;
 function disposeChunk(c){if(!c)return;for(const k of ['mesh','water','glass']){if(c[k]){scene.remove(c[k]);c[k].geometry.dispose();c[k]=null;}}}
 function geo(a){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(a.nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(a.uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(a.col,3));g.setIndex(a.idx);g.computeBoundingSphere();return g;}
@@ -328,7 +336,7 @@ function lightAt(L,x,y,z){
  const i=(lx*L.S+lz)*L.H+(y-MIN_Y),a=L.sky[i],b=L.blk[i];return a>b?a:b;
 }
 function buildChunk(cx,cz){
- const key=ckey(cx,cz);disposeChunk(CH.map.get(key));
+ const key=ckey(cx,cz);CH.waterDirty.delete(key);disposeChunk(CH.map.get(key));
  const A={pos:[],nor:[],uv:[],col:[],idx:[],n:0},B={pos:[],nor:[],uv:[],col:[],idx:[],n:0},C={pos:[],nor:[],uv:[],col:[],idx:[],n:0};
  const ox=cx*CSIZE,oz=cz*CSIZE;let top=MIN_Y+1;
  for(let x=0;x<CSIZE;x++)for(let z=0;z<CSIZE;z++){const h=colH(ox+x,oz+z);if(h>top)top=h;}
@@ -377,6 +385,33 @@ function buildChunk(cx,cz){
  if(C.idx.length){c.glass=new THREE.Mesh(geo(C),GLASSMAT);c.glass.renderOrder=3;scene.add(c.glass);}
  CH.map.set(key,c);
 }
+// Flow-only changes replace only translucent water geometry; solid terrain and lighting stay cached.
+function buildWaterChunk(cx,cz){
+ const key=ckey(cx,cz),c=CH.map.get(key);if(!c)return;
+ if(c.water){scene.remove(c.water);c.water.geometry.dispose();c.water=null;}
+ const B={pos:[],nor:[],uv:[],col:[],idx:[],n:0},ox=cx*CSIZE,oz=cz*CSIZE;
+ const yEnd=Math.min(MAX_Y,Math.max(SEA+1,W.editTop+1));
+ for(let x=0;x<CSIZE;x++)for(let z=0;z<CSIZE;z++){
+  const wx=ox+x,wz=oz+z;
+  for(let y=MIN_Y;y<yEnd;y++){
+   if(getVoxel(wx,y,wz)!==WATER)continue;
+   for(let f=0;f<6;f++){
+    const d=VDIRS[f],nb=getVoxel(wx+d[0],y+d[1],wz+d[2]);if(nb===WATER||isSolid(nb))continue;
+    const r=VTR[11],k=SHADE[f]*.9;
+    for(let i=0;i<4;i++){
+     const q=VFACE[f][i],u=FUV[f][i];
+     B.pos.push(wx+q[0],q[1]<0?y:y+cornerH(wx,y,wz,q[0]>0?1:-1,q[2]>0?1:-1),wz+q[2]);
+     B.nor.push(d[0],d[1],d[2]);B.uv.push(r[0]+u[0]*(r[1]-r[0]),r[2]+u[1]*(r[3]-r[2]));B.col.push(k,k,k);
+    }
+    B.idx.push(B.n,B.n+1,B.n+2,B.n,B.n+2,B.n+3);B.n+=4;
+   }
+  }
+ }
+ if(B.idx.length){c.water=new THREE.Mesh(geo(B),WATERMAT);c.water.renderOrder=2;scene.add(c.water);}
+}
+function processWaterMeshes(limit=2){
+ let done=0;for(const key of CH.waterDirty){CH.waterDirty.delete(key);const c=CH.map.get(key);if(c)buildWaterChunk(c.cx,c.cz);if(++done>=limit)break;}
+}
 function rebuildAt(x,z){
  const cx=Math.floor(x/CSIZE),cz=Math.floor(z/CSIZE),lx=((x%CSIZE)+CSIZE)%CSIZE,lz=((z%CSIZE)+CSIZE)%CSIZE;
  const xs=[0],zs=[0];if(lx===0)xs.push(-1);if(lx===CSIZE-1)xs.push(1);if(lz===0)zs.push(-1);if(lz===CSIZE-1)zs.push(1);
@@ -395,7 +430,7 @@ function processChunks(px,pz,limit){
  const jobs=[...CH.pending.entries()].sort((a,b)=>((a[1].cx-cx)**2+(a[1].cz-cz)**2)-((b[1].cx-cx)**2+(b[1].cz-cz)**2));
  for(let i=0;i<Math.min(limit,jobs.length);i++){const [k,j]=jobs[i];CH.pending.delete(k);if(!CH.map.has(k)&&Math.abs(j.cx-cx)<=CH.load&&Math.abs(j.cz-cz)<=CH.load)buildChunk(j.cx,j.cz);}
 }
-function resetChunks(){for(const c of CH.map.values())disposeChunk(c);CH.map.clear();CH.pending.clear();CH.last='';}
+function resetChunks(){for(const c of CH.map.values())disposeChunk(c);CH.map.clear();CH.pending.clear();CH.waterDirty.clear();CH.last='';}
 
 // ---- block icons, held block, selection box, particles ----
 function drawBlockIcon(cv,id){
@@ -851,7 +886,7 @@ let waterT=0;
 function rebuildCells(cells){
  const ks=new Set();for(const [x,z] of cells){const cx=Math.floor(x/CSIZE),cz=Math.floor(z/CSIZE),lx=((x%CSIZE)+CSIZE)%CSIZE,lz=((z%CSIZE)+CSIZE)%CSIZE;
   for(const a of lx===0?[0,-1]:lx===CSIZE-1?[0,1]:[0])for(const b of lz===0?[0,-1]:lz===CSIZE-1?[0,1]:[0])ks.add((cx+a)+','+(cz+b));}
- for(const k of ks){const c=CH.map.get(k);if(c)buildChunk(c.cx,c.cz);}
+ for(const k of ks)if(CH.map.has(k))CH.waterDirty.add(k);
 }
 let last=performance.now(),acc=0,dbgT=0,sendT=0;
 function frame(now){
@@ -861,7 +896,7 @@ function frame(now){
   acc+=dt;let n=0;while(acc>=1/60&&n<6){step(1/60);acc-=1/60;n++;}if(n>=6)acc=0;
   interact(dt);
   streamChunks(P.x,P.z,false);processChunks(P.x,P.z,CH.pending.size>30?2:1);
-  updateRemotes(dt);updateDrops(dt);
+  updateRemotes(dt);updateDrops(dt);processWaterMeshes(2);
   waterT+=dt;if(waterT>=.2){waterT=0;const ch=tickWater(300);if(ch.length)rebuildCells(ch);}
   if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying}});}
   hbNameT=Math.max(0,hbNameT-dt);$('hotbarName').style.opacity=Math.min(1,hbNameT*2);
