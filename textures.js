@@ -42,9 +42,26 @@ window.GreenfieldTextures = (() => {
       canvas.width = img.width; canvas.height = img.height;
       const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, 0, 0);
       paintCraftingTiles(ctx);
-      const tex = new THREE.CanvasTexture(canvas);
+      // Give every 32px atlas tile a 16px duplicated-edge gutter. This keeps
+      // neighboring tiles from bleeding into each other in mipmaps at distance.
+      const padded = document.createElement('canvas'); padded.width = padded.height = 512;
+      const px = padded.getContext('2d'); px.imageSmoothingEnabled = false;
+      for (let tile = 0; tile < 40; tile++) {
+        const sx = (tile % 8) * 32, sy = Math.floor(tile / 8) * 32;
+        const dx = (tile % 8) * 64, dy = Math.floor(tile / 8) * 64;
+        px.drawImage(canvas,sx,sy,32,32,dx+16,dy+16,32,32);
+        px.drawImage(canvas,sx,sy,32,1,dx+16,dy,32,16);
+        px.drawImage(canvas,sx,sy+31,32,1,dx+16,dy+48,32,16);
+        px.drawImage(canvas,sx,sy,1,32,dx,dy+16,16,32);
+        px.drawImage(canvas,sx+31,sy,1,32,dx+48,dy+16,16,32);
+        px.drawImage(canvas,sx,sy,1,1,dx,dy,16,16);
+        px.drawImage(canvas,sx+31,sy,1,1,dx+48,dy,16,16);
+        px.drawImage(canvas,sx,sy+31,1,1,dx,dy+48,16,16);
+        px.drawImage(canvas,sx+31,sy+31,1,1,dx+48,dy+48,16,16);
+      }
+      const tex = new THREE.CanvasTexture(padded);
       tex.magFilter = settings.pixelArt ? THREE.NearestFilter : THREE.LinearFilter;
-      tex.minFilter = settings.mipmaps ? THREE.NearestMipmapNearestFilter : (settings.pixelArt ? THREE.NearestFilter : THREE.LinearFilter);
+      tex.minFilter = settings.mipmaps ? THREE.LinearMipmapLinearFilter : (settings.pixelArt ? THREE.NearestFilter : THREE.LinearFilter);
       tex.generateMipmaps = settings.mipmaps;
       tex.anisotropy = Math.min(settings.anisotropy, renderer.capabilities.getMaxAnisotropy());
       tex.needsUpdate = true;
