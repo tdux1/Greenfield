@@ -3,7 +3,7 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer,WebSocket}=require('ws');
 const VERSION='5.0',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html');
-const MAX_ID=10,MIN_Y=-8,MAX_Y=24,LIMIT=4096,MAX_EDITS=60000;
+const MAX_ID=63,MIN_Y=-8,MAX_Y=24,LIMIT=4096,MAX_EDITS=60000;
 
 const server=http.createServer((req,res)=>{
  const p=(req.url||'/').split('?')[0];
