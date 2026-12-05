@@ -60,7 +60,7 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
 .slider:hover .knob{background:#6e7cc4}
 .slider span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:bold 14px var(--f);text-shadow:2px 2px #3f3f3f;pointer-events:none}
 .panel{background:rgba(0,0,0,.35);border:2px solid #000;padding:10px;margin:8px 0}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.craftGrid{display:grid;gap:3px;margin:7px auto}.craftGrid.two{grid-template-columns:repeat(2,1fr);max-width:100px}.craftGrid.five{grid-template-columns:repeat(5,1fr);max-width:230px}.craftCell{aspect-ratio:1;background:#555;border:2px solid #111;box-shadow:inset 2px 2px #888;display:grid;place-items:center;color:#fff}.invLayout{display:grid;grid-template-columns:1fr 1fr;gap:8px}.playerCard{min-height:100px;background:rgba(0,0,0,.35);border:2px solid #111;display:flex;align-items:center;justify-content:center;gap:10px}.paperDoll{width:34px;height:68px;position:relative;background:linear-gradient(#e5bd98 0 28%,#a0a0a0 28% 65%,#333b66 65%);border:2px solid #111}.paperDoll:before{content:"";position:absolute;width:22px;height:22px;left:4px;top:-24px;background:#e5bd98;border:2px solid #111}.invScroll{max-height:44vh;overflow:auto}
 .grid .slot{width:100%;height:56px}.grid .slot canvas{width:44px;height:44px}
 .recipe{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:13px}.recipe .btn{width:auto;margin:0;padding:8px 14px}
 #ui.dead{background:rgba(120,0,0,.55)}
@@ -83,7 +83,7 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
   <button class="btn go" id="bPlay" style="margin-top:16px">Play</button>
   <button class="btn" id="bOptT">Options...</button>
   <div class="status" id="netStatus">Connecting...</div>
-  <div class="keys">WASD move · Space jump · Shift run · C crouch · Q drop · E inventory · T chat · F5 camera<br>Left click break · Right click place · 1-9 / wheel select · /gamemode</div>
+  <div class="keys">WASD move · Space jump · Shift run · C crouch · Q drop · E inventory · T chat · F5 camera<br>Left click break · Right click place · 1-8 / wheel select · /gamemode</div>
  </div>
  <div class="scr" id="sPause">
   <h2>Game Menu</h2>
@@ -446,7 +446,7 @@ function makeAvatar(name){
  }
  let phase=0;
  const heldMesh=arms[1].children[2];
- const av={g,tag:null,phase:0,strike:0,
+ const av={g,tag:null,phase:0,strike:0,setOutfit(on){shirt.color.setHex(on?0x4caf50:SHIRTS[nameHash(name)%SHIRTS.length]);},
   equip(id){heldMesh.visible=!!id;if(id){heldMesh.geometry.dispose();heldMesh.geometry=blockGeometry(id,.24);}},
   swing(){this.strike=1;},
   update(dt,speed,pitch,sneak){
@@ -476,17 +476,18 @@ function applySettings(){
 }
 // ===================== STATE =====================
 const P={x:0,y:20,z:0,vx:0,vy:0,vz:0,h:STAND_H,yaw:0,pitch:0,onGround:false,sneak:false,sprint:false,flying:false,hitX:false,hitZ:false,eyeSm:EYE,bobPh:0,fallPeak:0,fovK:0};
-const G={mode:'creative',hp:20,air:10,screen:'title',playing:false,cam:0,dead:false,spawn:{x:0,z:3,yaw:0},name:'Steve',hurtT:0,regenT:0,drownT:0,wasInWater:false,optFrom:'title',target:null};
+const G={mode:'creative',outfit:false,hp:20,air:10,screen:'title',playing:false,cam:0,dead:false,spawn:{x:0,z:3,yaw:0},name:'Steve',hurtT:0,regenT:0,drownT:0,wasInWater:false,optFrom:'title',target:null};
 const K={},mouse={l:false,r:false,lp:false,rp:false},mining={key:null,t:0,cd:0,pulse:0},placeCd={t:0};
 let locked=false,sprintToggle=false,lastSpace=0,lastW=0;
 const REACH=5;
 // inventory: survival uses `inv` (stacks, auto-collected), creative uses an infinite `creativeBar`
-const inv=Array(9).fill(null),creativeBar=[1,2,3,4,5,6,7,8,9];let sel=0;
+const HOTBAR_SIZE=8,BAG_SIZE=24,TOTAL_SLOTS=32;
+const inv=Array(TOTAL_SLOTS).fill(null),creativeBar=[1,2,3,4,5,6,7,8];let sel=0;
 const slotItem=i=>G.mode==='creative'?(creativeBar[i]?{id:creativeBar[i],count:Infinity}:null):inv[i];
 function giveItem(id,n=1){
  if(!id)return false;
- for(let i=0;i<9;i++)if(inv[i]&&inv[i].id===id&&inv[i].count<64){inv[i].count=Math.min(64,inv[i].count+n);refreshHotbar();return true;}
- for(let i=0;i<9;i++)if(!inv[i]){inv[i]={id,count:n};refreshHotbar();return true;}
+ for(let i=0;i<TOTAL_SLOTS;i++)if(inv[i]&&inv[i].id===id&&inv[i].count<64){inv[i].count=Math.min(64,inv[i].count+n);refreshHotbar();return true;}
+ for(let i=0;i<TOTAL_SLOTS;i++)if(!inv[i]){inv[i]={id,count:n};refreshHotbar();return true;}
  return false;
 }
 // dropped items: hover + spin on the ground, magnet to you when close (local only)
@@ -509,9 +510,9 @@ function dropSelected(){
  HELD.swing=1;if(me.av)me.av.swing();if(G.mode==='survival'){it.count--;if(it.count<=0)inv[sel]=null;refreshHotbar();}
 }
 const countOf=id=>inv.reduce((s,it)=>s+(it&&it.id===id?it.count:0),0);
-function takeItems(id,n){for(let i=0;i<9&&n>0;i++){const it=inv[i];if(it&&it.id===id){const t=Math.min(n,it.count);it.count-=t;n-=t;if(!it.count)inv[i]=null;}}refreshHotbar();}
-function persist(){try{localStorage.setItem('gf5_save',JSON.stringify({mode:G.mode,inv,creativeBar}));}catch(e){}}
-try{const sv=JSON.parse(localStorage.getItem('gf5_save')||'null');if(sv){if(sv.mode==='survival'||sv.mode==='creative')G.mode=sv.mode;if(Array.isArray(sv.inv))sv.inv.slice(0,9).forEach((it,i)=>{if(it&&it.id>0&&it.id<=NB&&it.id!==WATER&&it.count>0)inv[i]={id:it.id|0,count:Math.min(64,it.count|0)};});if(Array.isArray(sv.creativeBar))sv.creativeBar.slice(0,9).forEach((v,i)=>{creativeBar[i]=(v>=0&&v<=NB)?v|0:0;});}}catch(e){}
+function takeItems(id,n){for(let i=0;i<TOTAL_SLOTS&&n>0;i++){const it=inv[i];if(it&&it.id===id){const t=Math.min(n,it.count);it.count-=t;n-=t;if(!it.count)inv[i]=null;}}refreshHotbar();}
+function persist(){try{localStorage.setItem('gf5_save',JSON.stringify({mode:G.mode,outfit:G.outfit,inv,creativeBar}));}catch(e){}}
+try{const sv=JSON.parse(localStorage.getItem('gf5_save')||'null');if(sv){if(sv.mode==='survival'||sv.mode==='creative')G.mode=sv.mode;G.outfit=!!sv.outfit;if(Array.isArray(sv.inv))sv.inv.slice(0,TOTAL_SLOTS).forEach((it,i)=>{if(it&&it.id>0&&it.id<=NB&&it.id!==WATER&&it.count>0)inv[i]={id:it.id|0,count:Math.min(64,it.count|0)};});if(Array.isArray(sv.creativeBar))sv.creativeBar.slice(0,HOTBAR_SIZE).forEach((v,i)=>{creativeBar[i]=(v>=0&&v<=NB)?v|0:0;});}}catch(e){}
 
 // ===================== SOUND =====================
 let AC=null;
@@ -566,14 +567,14 @@ $('bDone').onclick=()=>{saveS();if(G.optFrom==='title')showScreen('title');else 
 
 // ----- hotbar / HUD -----
 const hotbar=$('hotbar'),slotEls=[];
-for(let i=0;i<9;i++){const s=document.createElement('div');s.className='slot';const c=document.createElement('canvas');c.width=c.height=40;const k=document.createElement('span');k.className='k';k.textContent=i+1;const n=document.createElement('span');n.className='n';s.append(c,k,n);s.addEventListener('mousedown',e=>e.stopPropagation());s.onclick=()=>select(i);hotbar.appendChild(s);slotEls.push(s);}
+for(let i=0;i<HOTBAR_SIZE;i++){const s=document.createElement('div');s.className='slot';const c=document.createElement('canvas');c.width=c.height=40;const k=document.createElement('span');k.className='k';k.textContent=i+1;const n=document.createElement('span');n.className='n';s.append(c,k,n);s.addEventListener('mousedown',e=>e.stopPropagation());s.onclick=()=>select(i);hotbar.appendChild(s);slotEls.push(s);}
 let hbNameT=0;
 function refreshHotbar(){
  slotEls.forEach((s,i)=>{const it=slotItem(i),c=s.firstChild;drawBlockIcon(c,it?it.id:0);s.lastChild.textContent=(it&&G.mode==='survival'&&it.count>1)?it.count:'';s.classList.toggle('on',i===sel);});
  const it=slotItem(sel);setHeld(it?it.id:0);persist();
 }
 ATLAS.onload.push(refreshHotbar);
-function select(i,quiet){sel=((i%9)+9)%9;refreshHotbar();const it=slotItem(sel);if(!quiet){$('hotbarName').textContent=it?BLOCKS[it.id].name:'';hbNameT=1.6;}}
+function select(i,quiet){sel=((i%HOTBAR_SIZE)+HOTBAR_SIZE)%HOTBAR_SIZE;refreshHotbar();const it=slotItem(sel);if(!quiet){$('hotbarName').textContent=it?BLOCKS[it.id].name:'';hbNameT=1.6;}}
 let lastHearts='',lastAir='';
 function drawStats(){
  const surv=G.mode==='survival';$('stats').style.display=surv?'flex':'none';if(!surv)return;
@@ -583,24 +584,28 @@ function drawStats(){
  if(ak!==lastAir){lastAir=ak;let h='';for(let i=0;i<b;i++)h+='<div class="bub"></div>';$('air').innerHTML=h;}
 }
 // ----- creative picker / survival crafting -----
-const RECIPES=[{label:'Planks x4',sub:'1 Log',out:[8,4],need:[[5,1]]},{label:'Bricks x2',sub:'2 Cobblestone',out:[9,2],need:[[7,2]]},{label:'Crafting Table x1',sub:'4 Planks',out:[30,1],need:[[8,4]]}];
-function openInventory(){
+const RECIPES=[{size:2,label:'Planks x4',sub:'1 Log',out:[8,4],need:[[5,1]]},{size:2,label:'Crafting Table x1',sub:'4 Planks',out:[30,1],need:[[8,4]]},{size:5,label:'Bricks x2',sub:'2 Cobblestone',out:[9,2],need:[[7,2]]},{size:5,label:'Stone Bricks x1',sub:'4 Stone',out:[24,1],need:[[3,4]]}];
+function openInventory(atTable=false){
  if(!G.playing||G.dead)return;const body=$('invBody');body.innerHTML='';
- if(G.mode==='creative'){
+ if(G.mode==='creative'&&!atTable){
   $('invTitle').textContent='Creative Inventory';
   const p=document.createElement('div');p.className='panel';const grid=document.createElement('div');grid.className='grid';
   for(let id=1;id<=NB;id++){const s=document.createElement('div');s.className='slot';s.title=BLOCKS[id].name;const c=document.createElement('canvas');c.width=c.height=40;s.appendChild(c);drawBlockIcon(c,id);s.onclick=()=>{creativeBar[sel]=id;refreshHotbar();toast(BLOCKS[id].name+' > slot '+(sel+1));};grid.appendChild(s);}
   p.appendChild(grid);body.appendChild(p);
   const t=document.createElement('div');t.className='lbl';t.style.textAlign='center';t.textContent='Click a block to put it in the selected hotbar slot ('+(sel+1)+').';body.appendChild(t);
  }else{
-  $('invTitle').textContent='Survival Inventory';
-  const p=document.createElement('div');p.className='panel';p.innerHTML='<div class="lbl" style="margin-bottom:6px">Crafting (simple recipes)</div>';
-  for(const r of RECIPES){const ok=r.need.every(([id,n])=>countOf(id)>=n);const row=document.createElement('div');row.className='recipe';
-   const info=document.createElement('div');info.textContent=r.label+'  <  '+r.sub;const b=document.createElement('button');b.className='btn'+(ok?' go':'');b.textContent='Craft';b.disabled=!ok;
-   b.onclick=()=>{if(!r.need.every(([id,n])=>countOf(id)>=n))return;r.need.forEach(([id,n])=>takeItems(id,n));giveItem(r.out[0],r.out[1]);sfx('craft');openInventory();};
-   row.append(info,b);p.appendChild(row);}
-  body.appendChild(p);
-  const t=document.createElement('div');t.className='lbl';t.style.textAlign='center';t.textContent='Mined blocks go straight to your hotbar. Slots: '+inv.filter(Boolean).length+'/9';body.appendChild(t);
+  $('invTitle').textContent=atTable?'Crafting Table':'Survival Inventory';
+  const layout=document.createElement('div');layout.className='invLayout';const left=document.createElement('div'),right=document.createElement('div');
+  const player=document.createElement('div');player.className='playerCard';player.innerHTML='<div class="paperDoll"></div><div class="lbl">Player<br>Outfit: '+(G.outfit?'Green tunic':'Blank')+'</div>';if(G.outfit)player.firstChild.style.background='#4caf50';left.appendChild(player);
+  const craft=document.createElement('div');craft.className='panel';craft.innerHTML='<div class="lbl">'+(atTable?'Crafting Table · 5×5':'Personal crafting · 2×2')+'</div>';
+  const grid2=document.createElement('div');grid2.className='craftGrid '+(atTable?'five':'two');for(let i=0;i<(atTable?25:4);i++){const cell=document.createElement('div');cell.className='craftCell';cell.textContent='·';grid2.appendChild(cell);}craft.appendChild(grid2);
+  for(const r of RECIPES.filter(r=>r.size===(atTable?5:2))){const row=document.createElement('div');row.className='recipe';const info=document.createElement('div');info.textContent=r.label+' · '+r.sub;const b=document.createElement('button');b.className='btn'+(r.need.every(([id,n])=>countOf(id)>=n)?' go':'');b.textContent='Craft';b.disabled=!r.need.every(([id,n])=>countOf(id)>=n);b.onclick=()=>{if(!r.need.every(([id,n])=>countOf(id)>=n))return;r.need.forEach(([id,n])=>takeItems(id,n));giveItem(r.out[0],r.out[1]);sfx('craft');openInventory(atTable);};row.append(info,b);craft.appendChild(row);}
+  if(!atTable){const clothes=document.createElement('button');clothes.className='btn'+(countOf(6)>=8&&!G.outfit?' go':'');clothes.textContent=G.outfit?'Green tunic equipped':'Craft Green Tunic · 8 Leaves';clothes.disabled=G.outfit||countOf(6)<8;clothes.onclick=()=>{takeItems(6,8);G.outfit=true;if(me.av)me.av.setOutfit(true);persist();openInventory();};craft.appendChild(clothes);}
+  left.appendChild(craft);
+  const bag=document.createElement('div');bag.className='panel';bag.innerHTML='<div class="lbl">Inventory · 24 slots</div>';const bagGrid=document.createElement('div');bagGrid.className='grid invScroll';
+  for(let i=HOTBAR_SIZE;i<TOTAL_SLOTS;i++){const it=inv[i],slot=document.createElement('div');slot.className='slot';slot.title=it?BLOCKS[it.id].name:'Empty';const cv=document.createElement('canvas');cv.width=cv.height=40;slot.appendChild(cv);drawBlockIcon(cv,it?it.id:0);if(it&&it.count>1){const n=document.createElement('span');n.className='n';n.textContent=it.count;slot.appendChild(n);}slot.onclick=()=>{if(!it)return;[inv[sel],inv[i]]=[inv[i],inv[sel]];refreshHotbar();openInventory();};bagGrid.appendChild(slot);}
+  bag.appendChild(bagGrid);right.appendChild(bag);layout.append(left,right);body.appendChild(layout);
+  const t=document.createElement('div');t.className='lbl';t.style.textAlign='center';t.textContent='Storage: '+inv.filter(Boolean).length+'/'+TOTAL_SLOTS;body.appendChild(t);
  }
  showScreen('inv');exitLock();
 }
@@ -712,7 +717,8 @@ function doBreak(t){
  if(G.mode==='survival'&&BLOCKS[id].drop)spawnDrop(BLOCKS[id].drop,t.x,t.y+.5,t.z,(Math.random()-.5)*2,3,(Math.random()-.5)*2,.35);
 }
 function doPlace(t){
- const it=slotItem(sel);if(!it||!t)return;
+ if(!t)return;if(getVoxel(t.x,t.y,t.z)===30){openInventory(true);return;}
+ const it=slotItem(sel);if(!it)return;
  const x=t.x+t.nx,y=t.y+t.ny,z=t.z+t.nz;if(!inBounds(x,y,z))return;
  if(isSolid(getVoxel(x,y,z)))return;
  if(it.id!==WATER&&blockHitsPlayer(x,y,z))return;
@@ -815,7 +821,7 @@ function startGame(){
  resetChunks();
  P.x=G.spawn.x;P.z=G.spawn.z;P.y=surfaceY(P.x,P.z)+.01;P.vx=P.vy=P.vz=0;P.yaw=G.spawn.yaw;P.pitch=0;P.flying=false;P.sneak=false;P.fallPeak=P.y;P.eyeSm=EYE;
  G.playing=true;G.dead=false;G.hp=20;G.air=10;lastHearts='';lastAir='';
- if(me.av)disposeAvatar(me.av);me.av=makeAvatar(G.name);scene.add(me.av.g);
+ if(me.av)disposeAvatar(me.av);me.av=makeAvatar(G.name);me.av.setOutfit(G.outfit);scene.add(me.av.g);
  streamChunks(P.x,P.z,true);processChunks(P.x,P.z,9);
  refreshHotbar();select(sel,true);addChat('','Welcome, '+G.name+'! Type /help for commands.',true);
  $('online').textContent=net.inWorld?$('online').textContent:'';
@@ -896,7 +902,7 @@ addEventListener('keydown',e=>{
  else if(e.code==='Slash'||e.key==='/'){e.preventDefault();openChat('/');}
  else if(e.code==='F5'||e.code==='KeyV'){G.cam=(G.cam+1)%3;toast(['First person','Third person (back)','Third person (front)'][G.cam]);}
  else if(e.code==='F3'){const d=$('debug');d.style.display=d.style.display==='block'?'none':'block';}
- else if(e.code.startsWith('Digit')){const n=Number(e.code.slice(5));if(n>=1&&n<=9)select(n-1);}
+ else if(e.code.startsWith('Digit')){const n=Number(e.code.slice(5));if(n>=1&&n<=HOTBAR_SIZE)select(n-1);}
 });
 addEventListener('keyup',e=>{K[e.code]=false;});
 connect();
