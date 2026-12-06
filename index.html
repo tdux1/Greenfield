@@ -128,6 +128,7 @@ addB('Glass',[19,19,19],.4,{clear:true});addB('Glowstone',[20,20,20],.5,{light:1
 addB('Birch Log',[24,23,24],1.6);addB('Dark Oak Log',[26,25,26],1.6);addB('Stone Bricks',[27,27,27],2.6);addB('Mossy Cobblestone',[28,28,28],2.4);addB('Marble',[29,29,29],2.4);addB('Obsidian',[30,30,30],9);addB('Sandstone',[31,31,31],1.2);addB('Orange Planks',[32,32,32],1.5);
 addB('Crafting Table',[9,33,9],1.8);addB('Furnace',[3,34,3],2.5);
 const NB=BLOCKS.length-1;
+BLOCKS[6].boost=1.8;BLOCKS[1].boost=1.1; // leaves/grass textures are dark, brighten them
 // drops, tools and tiers: ores give items, stone needs a pickaxe, etc.
 Object.assign(BLOCKS[11],{drop:101});Object.assign(BLOCKS[15],{drop:106,dropN:3});Object.assign(BLOCKS[14],{drop:107,dropN:3});Object.assign(BLOCKS[16],{drop:104});Object.assign(BLOCKS[17],{drop:105});Object.assign(BLOCKS[19],{drop:108,dropN:4});BLOCKS[18].drop=0;BLOCKS[21].drop=0;
 for(const [ids,tool,need] of [[[3,7,9,24,25,26,28,31,11],'pick',1],[[12,15],'pick',2],[[13,14,16,17],'pick',3],[[27],'pick',4],[[18,19,21],'pick',0],[[5,6,8,22,23,29,30],'axe',0],[[1,2,4,20],'shovel',0]])for(const i of ids){BLOCKS[i].tool=tool;BLOCKS[i].need=need;}
@@ -399,7 +400,7 @@ function buildChunk(cx,cz){
      const lt=(l0+(s1?l0:lightAt(LI,ax,ay,az))+(s2?l0:lightAt(LI,bx,by,bz))+(c?l0:lightAt(LI,cx2,cy2,cz2)))/4;
      A.pos.push(wx+q[0],y+.5+q[1],wz+q[2]);A.nor.push(d[0],d[1],d[2]);
      const u=FUV[f][i];A.uv.push(r[0]+u[0]*(r[1]-r[0]),r[2]+u[1]*(r[3]-r[2]));
-     const k=AOB[a]*SHADE[f]*(f===2?1.04:1)*LTf(lt);A.col.push(k,k,k);
+     const k=AOB[a]*SHADE[f]*(f===2?1.04:1)*LTf(lt)*(b.boost||1);A.col.push(k,k,k);
     }
     if(ao[0]+ao[2]>ao[1]+ao[3])A.idx.push(A.n,A.n+1,A.n+2,A.n,A.n+2,A.n+3);else A.idx.push(A.n+1,A.n+2,A.n+3,A.n+1,A.n+3,A.n);
     A.n+=4;
@@ -454,7 +455,7 @@ const HELD=(function(){
  const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;item.position.set(-.08,.24,-.58);item.rotation.set(0,-.5,0);pivot.add(item);
  pivot.position.set(.5,-.62,-.18);camera.add(pivot);return {pivot,block,item,id:-1,swing:0};
 })();
-function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}if(it){const p=itemParts(id,.7,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(-.1,.16,-.56);HELD.item.rotation.set(.1,Math.PI-.55,-.05);}}
+function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}if(it){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(-.17,.19,-.6);HELD.item.rotation.set(-.3,Math.PI-.22,.12);}}
 ATLAS.onload.push(()=>{const id=HELD.id;HELD.id=-1;setHeld(id);});
 const selBox=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006,1.006,1.006)),new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.8}));selBox.visible=false;selBox.frustumCulled=false;scene.add(selBox);
 const PARTS=[],PGEO=new THREE.BoxGeometry(.11,.11,.11),PMAT=new Map();
