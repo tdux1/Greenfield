@@ -2,7 +2,7 @@
 // The terrain is generated identically on every client; the server relays players, chat, block edits and the world clock.
 const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer,WebSocket}=require('ws');
-const VERSION='5.1',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),SAVE=path.join(__dirname,'world.json');
+const VERSION='5.3',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),SAVE=path.join(__dirname,'world.json');
 const MAX_ID=63,MIN_Y=-200,MAX_Y=128,LIMIT=8000,MAX_EDITS=200000,DAY_LEN=600,REACH=10;
 const TORCH_MIN=32,TORCH_MAX=36,WATER=10; // ids that never trap a player
 
@@ -37,7 +37,7 @@ setInterval(()=>broadcast({type:'time',t:worldTime()}),30000); // keep clocks fr
 wss.on('connection',ws=>{
  const id=String(nextId++),a=Number(id)*2.3999632297,r=3+Math.min(6,Math.sqrt(Number(id))*.45);
  const spawn={x:Math.cos(a)*r,z:Math.sin(a)*r,yaw:a+Math.PI};
- const p={id,name:'Player'+id,state:{x:spawn.x,y:8,z:spawn.z,yaw:spawn.yaw,pitch:0,sneak:false,fly:false,held:0,using:false},inWorld:false,tokens:40,tokAt:Date.now()};
+ const p={id,name:'Player'+id,state:{x:spawn.x,y:8,z:spawn.z,yaw:spawn.yaw,pitch:0,sneak:false,fly:false,held:0,using:false,mode:'survival'},inWorld:false,hp:20,lastAttack:0,tokens:40,tokAt:Date.now()};
  players.set(ws,p);ws.isAlive=true;ws.on('pong',()=>{ws.isAlive=true;});
  send(ws,{type:'welcome',id,version:VERSION,spawn});
  ws.on('message',raw=>{
@@ -52,9 +52,25 @@ wss.on('connection',ws=>{
   else if(m.type==='state'&&p.inWorld&&m.state&&typeof m.state==='object'){
    if(now-(p.lastState||0)<30)return;p.lastState=now;const s=m.state;
    p.state={x:num(s.x,LIMIT+64),y:num(s.y,500),z:num(s.z,LIMIT+64),yaw:num(s.yaw),pitch:num(s.pitch,4),sneak:!!s.sneak,fly:!!s.fly,
-    held:Number.isInteger(s.held)&&s.held>=0&&s.held<100000?s.held:0,using:!!s.using};
+    held:Number.isInteger(s.held)&&s.held>=0&&s.held<100000?s.held:0,using:!!s.using,mode:s.mode==='creative'?'creative':'survival'};
    broadcast({type:'player_state',player:pub(p)},ws);
   }
+  else if(m.type==='player_attack'&&p.inWorld){
+   if(now-p.lastAttack<380)return;
+   const targetId=String(m.targetId||'');if(!targetId||targetId===p.id)return;
+   const entry=[...players.entries()].find(([,q])=>q.id===targetId&&q.inWorld);if(!entry)return;
+   const [targetWs,target]=entry,dx=target.state.x-p.state.x,dy=target.state.y-p.state.y,dz=target.state.z-p.state.z,dist=Math.hypot(dx,dy,dz);
+   if(!Number.isFinite(dist)||dist>4.6||dist<.05||target.hp<=0||p.hp<=0)return;
+   p.lastAttack=now;
+   const id=Number(p.state.held)||0;let damage=1.5;
+   if(id>=110&&id<=129){const kind=(id-110)%4,tier=({0:1,1:2,2:3,3:1,4:4})[Math.floor((id-110)/4)]||1;damage=kind===3?4.2+tier*.65:kind===1?3.1+tier*.72:kind===0?1.8+tier*.48:1.4+tier*.32;}
+   damage=Math.max(1,Math.min(9,damage));target.hp=Math.max(0,target.hp-damage);
+   const kx=dx/dist*4.4,kz=dz/dist*4.4;
+   send(targetWs,{type:'player_hurt',targetId:target.id,attackerId:p.id,damage,hp:target.hp,kx,kz});
+   broadcast({type:'player_hurt',targetId:target.id,attackerId:p.id,damage,hp:target.hp,kx,kz},targetWs);
+   broadcast({type:'player_state',player:pub(target)},targetWs);
+  }
+  else if(m.type==='player_respawn'&&p.inWorld){p.hp=20;send(ws,{type:'player_respawn',id:p.id});}
   else if(m.type==='chat'&&p.inWorld){
    if(now-(p.lastChat||0)<600)return;
    const message=String(m.message||'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,100);if(!message)return;

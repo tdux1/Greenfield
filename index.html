@@ -729,6 +729,8 @@ const HELD=(function(){
 })();
 function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}if(it){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(-.12,.19,-.58);HELD.item.rotation.set(-.25,.18,-.24);}}
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
+function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
+function damageHeldTool(){if(G.mode!=='survival')return;const it=inv[sel];if(it&&it.dur!=null){it.dur--;if(it.dur<=0){inv[sel]=null;toast('Your tool broke');sfx('hurt');}refreshHotbar();}}
 ATLAS.onload.push(()=>{const id=HELD.id;HELD.id=-1;setHeld(id);});
 const selBox=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006,1.006,1.006)),new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.8}));selBox.visible=false;selBox.frustumCulled=false;scene.add(selBox);
 const PARTS=[],PGEO=new THREE.BoxGeometry(.11,.11,.11),PMAT=new Map();
@@ -827,14 +829,17 @@ function makeVillager(){
  const tagCanvas=document.createElement('canvas');tagCanvas.width=256;tagCanvas.height=64;const tx=tagCanvas.getContext('2d');
  tx.fillStyle='rgba(0,0,0,.5)';tx.fillRect(25,8,206,48);tx.fillStyle='#fff';tx.font='bold 26px monospace';tx.textAlign='center';tx.textBaseline='middle';tx.fillText('Villager',128,32);
  const tagTex=new THREE.CanvasTexture(tagCanvas),tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tagTex,transparent:true,depthTest:false}));tag.scale.set(1.15,.29,1);tag.position.y=2.35;g.add(tag);
- const v={g,head,headPivot,body,arms,legs,tag,phase:Math.random()*6.28,idle:Math.random()*6.28,home:null,target:null,wait:1,hp:20,maxHp:20,hitCd:0,hurt:0,dead:false,respawnT:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:0};
+ const v={g,head,headPivot,body,arms,legs,tag,phase:Math.random()*6.28,idle:Math.random()*6.28,home:null,target:null,wait:1,hp:20,maxHp:20,hitCd:0,hurt:0,dead:false,respawnT:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:0,panic:0,panicDir:{x:0,z:0},knock:0};
  applyVillagerMaterials(v);return v;
 }
 function spawnVillagers(){
  if(VILLAGERS.length)return;makeVillagerMaterials();
- const spots=[[8,7],[-8,9],[11,-6]];
- for(let i=0;i<spots.length;i++){
-  const [x,z]=spots[i],v=makeVillager();v.home={x,z};v.x=x;v.z=z;v.y=surfaceY(x,z)+.01;v.yaw=Math.atan2(P.x-x,P.z-z);v.wait=1+i*1.8;
+ // Populate the area around the player; the population recentres as the player explores.
+ for(let i=0;i<14;i++){
+  const a=(i/14)*Math.PI*2+(Math.random()-.5)*.35,r=18+Math.random()*34;
+  let x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;
+  for(let tries=0;tries<8&&getVoxel(Math.floor(x+.5),Math.floor(surfaceY(x,z)+.1),Math.floor(z+.5))===WATER;tries++){x=P.x+(Math.random()-.5)*70;z=P.z+(Math.random()-.5)*70;}
+  const v=makeVillager();v.home={x,z};v.x=x;v.z=z;v.y=surfaceY(x,z)+.01;v.yaw=Math.random()*Math.PI*2;v.wait=1+Math.random()*5;
   v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;scene.add(v.g);VILLAGERS.push(v);
  }
 }
@@ -843,13 +848,16 @@ function updateVillagers(dt){
  for(const v of VILLAGERS){
   v.hitCd=Math.max(0,v.hitCd-dt);v.hurt=Math.max(0,v.hurt-dt);
   if(v.dead){v.respawnT-=dt;if(v.respawnT<=0){v.dead=false;v.hp=v.maxHp;v.x=v.home.x;v.z=v.home.z;v.y=surfaceY(v.x,v.z)+.01;v.vx=v.vy=v.vz=0;v.g.visible=true;}else continue;}
-  v.idle+=dt;v.wait-=dt;
+  v.idle+=dt;v.wait-=dt;v.panic=Math.max(0,v.panic-dt);
   const playerDist=Math.hypot(P.x-v.x,P.z-v.z);
-  if(playerDist<4){v.target=null;v.yaw=Math.atan2(P.x-v.x,P.z-v.z);}
-  else if(v.wait<=0){if(!v.target){const a=v.idle*1.15+VILLAGERS.indexOf(v)*2.1;v.target={x:v.home.x+Math.cos(a)*3.2,z:v.home.z+Math.sin(a)*3.2};v.wait=4.2;}else{v.target=null;v.wait=2.4;}}
+  // Keep a living population around the current exploration area.
+  if(playerDist>105){const a=Math.random()*Math.PI*2,r=22+Math.random()*34;v.home={x:P.x+Math.cos(a)*r,z:P.z+Math.sin(a)*r};v.x=v.home.x;v.z=v.home.z;v.y=surfaceY(v.x,v.z)+.01;v.target=null;}
+  if(v.panic>0){v.target={x:v.x+v.panicDir.x*8,z:v.z+v.panicDir.z*8};}
+  else if(playerDist<4){v.target=null;v.yaw=Math.atan2(P.x-v.x,P.z-v.z);}
+  else if(v.wait<=0){if(!v.target){const a=v.idle*.55+VILLAGERS.indexOf(v)*2.1;v.target={x:v.home.x+Math.cos(a)*5,z:v.home.z+Math.sin(a)*5};v.wait=4.2;}else{v.target=null;v.wait=2.4;}}
   let speed=0,dx=0,dz=0;
-  if(v.target){dx=v.target.x-v.x;dz=v.target.z-v.z;const d=Math.hypot(dx,dz);if(d>.18){speed=1.05;dx/=d;dz/=d;v.yaw=Math.atan2(dx,dz);}else v.target=null;}
-  v.vx=dx*speed;v.vz=dz*speed;
+  if(v.target){dx=v.target.x-v.x;dz=v.target.z-v.z;const d=Math.hypot(dx,dz);if(d>.18){speed=v.panic>0?4.8:1.05;dx/=d;dz/=d;v.yaw=Math.atan2(dx,dz);}else{v.target=null;if(v.panic>0)v.panic=0;}}
+  v.vx=dx*speed+v.knockX||dx*speed;v.vz=dz*speed+v.knockZ||dz*speed;v.knockX=(v.knockX||0)*Math.exp(-5*dt);v.knockZ=(v.knockZ||0)*Math.exp(-5*dt);
   // Auto-jump when the next step is blocked, provided the space above is clear.
   if(speed>.1&&v.onGround){const ax=v.x+dx*.48,az=v.z+dz*.48;if(boxHits(ax,v.y+.02,az,1.72)&&!boxHits(ax,v.y+1.02,az,.72))v.vy=6.2;}
   v.vy-=18*dt;moveBody(v,dt);
@@ -872,10 +880,25 @@ function aimedVillager(maxDist=3.2){
  }
  return best;
 }
+function aimedRemote(maxDist=3.8){
+ const e=eyePos(),d=lookDir();let best=null,bestT=maxDist;
+ for(const [id,r] of net.remotes){const rx=r.x-e[0],ry=(r.y+.92)-e[1],rz=r.z-e[2],t=rx*d[0]+ry*d[1]+rz*d[2];if(t<0||t>bestT)continue;const px=rx-d[0]*t,py=ry-d[1]*t,pz=rz-d[2]*t;if(px*px+py*py+pz*pz>.62*.62)continue;const wall=castVoxel(e[0],e[1],e[2],d[0],d[1],d[2],t,false);if(wall&&wall.t<t-.12)continue;best={id,r};bestT=t;}
+ return best;
+}
+let pvpCd=0;
+function attackRemote(target){if(!target||pvpCd>0||!net.inWorld)return false;pvpCd=.48;HELD.swing=1;sfx('hurt');net.send({type:'player_attack',targetId:String(target.id),held:heldItemId()});damageHeldTool();return true;}
+function receivePlayerHit(m){
+ const kx=Number(m.kx)||0,kz=Number(m.kz)||0;
+ if(String(m.targetId)===String(net.id)){hurt(Number(m.damage)||2,'Player combat',true);P.vx+=kx;P.vz+=kz;P.vy=Math.max(P.vy,1.6);}
+ else{const r=net.remotes.get(String(m.targetId));if(r){r.hp=m.hp;r.kx=(r.kx||0)+kx;r.kz=(r.kz||0)+kz;r.hurt=.3;}}
+ if(String(m.attackerId)===String(net.id))toast('Hit player: '+Math.max(0,Math.ceil(m.hp))+' HP');
+}
+
 function attackVillager(v){
- if(!v||v.dead||v.hitCd>0)return false;v.hp=Math.max(0,v.hp-4);v.hitCd=.42;v.hurt=.34;
- const dx=v.x-P.x,dz=v.z-P.z,d=Math.hypot(dx,dz)||1;v.vx=dx/d*3.4;v.vz=dz/d*3.4;v.vy=2.2;
- toast(v.hp>0?'Villager: '+v.hp+' HP':'Villager defeated');HELD.swing=1;sfx('hurt');
+ if(!v||v.dead||v.hitCd>0)return false;
+ const held=heldItemId(),dmg=itemDamage(held);v.hp=Math.max(0,v.hp-dmg);v.hitCd=.42;v.hurt=.34;v.panic=4.5;
+ const dx=v.x-P.x,dz=v.z-P.z,d=Math.hypot(dx,dz)||1;v.panicDir={x:dx/d,z:dz/d};v.knockX=(v.knockX||0)+dx/d*5.2;v.knockZ=(v.knockZ||0)+dz/d*5.2;v.vy=3.1;
+ damageHeldTool();toast(v.hp>0?'Villager: '+Math.ceil(v.hp)+' HP':'Villager defeated');HELD.swing=1;sfx('hurt');
  if(v.hp<=0){v.dead=true;v.respawnT=15;v.g.visible=false;}
  return true;
 }
@@ -1106,8 +1129,8 @@ function runCommand(text){
 }
 
 // ===================== DAMAGE / DEATH =====================
-function hurt(n,why){
- if(G.mode!=='survival'||G.dead||n<=0)return;
+function hurt(n,why,force=false){
+ if((G.mode!=='survival'&&!force)||G.dead||n<=0)return;
  G.hp=Math.max(0,G.hp-n);G.hurtT=1;sfx('hurt');lastHearts='';
  if(G.hp<=0)die(why);
 }
@@ -1117,7 +1140,7 @@ function die(why){
 function respawnAt(){
  P.x=G.spawn.x;P.z=G.spawn.z;P.y=surfaceY(P.x,P.z)+.01;P.vx=P.vy=P.vz=0;P.yaw=G.spawn.yaw;P.pitch=0;P.flying=false;P.fallPeak=P.y;streamChunks(P.x,P.z,true);
 }
-$('bRespawn').onclick=()=>{G.dead=false;G.hp=20;G.air=10;lastHearts='';respawnAt();resume();};
+$('bRespawn').onclick=()=>{G.dead=false;G.hp=20;G.air=10;lastHearts='';if(net.inWorld)net.send({type:'player_respawn'});respawnAt();resume();};
 $('bDeadQuit').onclick=()=>location.reload();
 
 // ===================== PLAYER UPDATE =====================
@@ -1227,7 +1250,8 @@ function interact(dt){
  const t=targetBlock();G.target=t;
  if(t){selBox.position.set(t.x,t.y+.5,t.z);selBox.visible=true;}else selBox.visible=false;
  mining.cd-=dt;placeCd.t-=dt;
- const mob=aimedVillager(3.2);
+ const mob=aimedVillager(3.2),remote=aimedRemote(3.8);
+ if(remote&&mouse.l&&(mouse.lp||pvpCd<=0)){attackRemote(remote);mouse.lp=false;mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  if(mob&&mouse.rp){toast('Villager: Hello!');mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';mouse.rp=false;return;}
  if(mob&&mouse.l){if(mouse.lp||mob.hitCd<=0)attackVillager(mob);mining.key=null;mining.t=0;mineEl.style.display='none';mouse.lp=false;mouse.rp=false;return;}
  if(mouse.l){
@@ -1341,6 +1365,8 @@ function handleNet(m){
   case 'player_join':upsertRemote(m.player);break;
   case 'player_state':upsertRemote(m.player);break;
   case 'player_leave':{const r=net.remotes.get(m.id);if(r){disposeAvatar(r.av);net.remotes.delete(m.id);}break;}
+  case 'player_hurt':receivePlayerHit(m);break;
+  case 'player_respawn':if(String(m.id)===String(net.id)){G.hp=20;G.dead=false;lastHearts='';}break;
   case 'block_edit':if(Number.isInteger(m.x)&&Number.isInteger(m.y)&&Number.isInteger(m.z)&&Number.isInteger(m.id)&&m.id>=0&&m.id<=NB&&inBounds(m.x,m.y,m.z)){if(m.id===WATER)addWaterNet(m.x,m.y,m.z,FULL);else{setEdit(m.x,m.y,m.z,m.id,true);rebuildAt(m.x,m.z);}}break;
   case 'water_add':if(Number.isInteger(m.x)&&Number.isInteger(m.y)&&Number.isInteger(m.z)&&Number.isInteger(m.v)&&m.v>0&&m.v<=FULL&&inBounds(m.x,m.y,m.z))addWaterNet(m.x,m.y,m.z,m.v);break;
   case 'chat':addChat(m.name,m.message,!m.name);break;
@@ -1349,9 +1375,9 @@ function handleNet(m){
  }
 }
 function updateRemotes(dt){
- const k=1-Math.exp(-dt*12);
+ pvpCd=Math.max(0,pvpCd-dt);const k=1-Math.exp(-dt*12);
  for(const r of net.remotes.values()){
-  const ox=r.x,oz=r.z;r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k;r.z+=(r.tz-r.z)*k;
+  const ox=r.x,oz=r.z;r.x+=(r.tx-r.x)*k+(r.kx||0)*dt;r.y+=(r.ty-r.y)*k;r.z+=(r.tz-r.z)*k+(r.kz||0)*dt;r.kx=(r.kx||0)*Math.exp(-5*dt);r.kz=(r.kz||0)*Math.exp(-5*dt);
   let dy=r.tyaw-r.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));r.yaw+=dy*k;r.pitch+=(r.tp-r.pitch)*k;
   const sp=Math.hypot(r.x-ox,r.z-oz)/Math.max(dt,1e-3);
   r.av.g.position.set(r.x,r.y,r.z);r.av.g.rotation.y=r.yaw+Math.PI;r.av.update(dt,Math.min(sp,8),r.pitch,r.sneak,r.using);r.av.tag.visible=!!S.names;
@@ -1411,11 +1437,11 @@ function frame(now){
   updateRemotes(dt);updateVillagers(dt);updateDrops(dt);tickFurnace(dt);
   waterT+=dt*WSPEED;if(waterT>=.08){const n=Math.min(4,Math.floor(waterT/.08));waterT-=n*.08;if(waterT>.08)waterT=0;const wbud=dt>.022?1.5:3.5,tb=performance.now(),ch=[];for(let p=0;p<n&&W.active.size;p++){const left=wbud-(performance.now()-tb);if(left<.4)break;for(const c of tickWater(6000,left))ch.push(c);}if(ch.length)rebuildCells(ch);}
   dryT+=dt;if(dryT>=1.5){dryT=0;const c2=dryTick();if(c2.length)rebuildCells(c2);}
-  if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying,held:heldItemId(),using:mouse.l||mouse.r}});}
+  if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying,held:heldItemId(),using:mouse.l||mouse.r,mode:G.mode}});}
   if(hbNameT>0){hbNameT=Math.max(0,hbNameT-dt);hbNameEl.style.opacity=Math.min(1,hbNameT*2);}
   if(G.hurtT>0){G.hurtT=Math.max(0,G.hurtT-dt*2.2);hurtEl.style.opacity=G.hurtT;}
   drawStats();
-  if($('debug').style.display==='block'&&now-dbgT>250){dbgT=now;const t=G.target;$('debug').textContent=`Greenfield 5.2  ${Math.round(1/Math.max(dt,.001))} fps\nXYZ ${P.x.toFixed(2)} ${P.y.toFixed(2)} ${P.z.toFixed(2)}\nChunk ${Math.floor(P.x/16)} ${Math.floor(P.z/16)}  loaded ${CH.map.size}\nMode ${G.mode}${P.flying?' (flying)':''}  HP ${G.hp}\nLooking at ${t?BLOCKS[getVoxel(t.x,t.y,t.z)].name+' '+t.x+' '+t.y+' '+t.z:'-'}`;}
+  if($('debug').style.display==='block'&&now-dbgT>250){dbgT=now;const t=G.target;$('debug').textContent=`Greenfield 5.3  ${Math.round(1/Math.max(dt,.001))} fps\nXYZ ${P.x.toFixed(2)} ${P.y.toFixed(2)} ${P.z.toFixed(2)}\nChunk ${Math.floor(P.x/16)} ${Math.floor(P.z/16)}  loaded ${CH.map.size}\nMode ${G.mode}${P.flying?' (flying)':''}  HP ${G.hp}\nLooking at ${t?BLOCKS[getVoxel(t.x,t.y,t.z)].name+' '+t.x+' '+t.y+' '+t.z:'-'}`;}
  }
  if(!G.playing){pumpChunks();camera.rotation.y+=.0015*Math.min(dt*60,3);}
  WATER_CLOCK.value+=dt;
