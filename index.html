@@ -203,11 +203,11 @@ function getVoxel(x,y,z){
 function wLevel(x,y,z){
  if(y<MIN_Y||y>=MAX_Y)return 0;
  const k=vkey(x,y,z);let e;
- if(W.edits.size){e=W.edits.get(k);if(e!==undefined&&e!==0)return e===WATER?8:0;}
+ if(W.edits.size){e=W.edits.get(k);if(e!==undefined&&e!==0)return e===WATER?MAXW:0;}
  const f=W.flow.get(k);if(f)return f;
- return e===0?0:(baseVoxel(x,y,z)===WATER?8:0);
+ return e===0?0:(baseVoxel(x,y,z)===WATER?MAXW:0);
 }
-const hOf=l=>l>=8?.88:.12+l*.1;
+const MAXW=16,hOf=l=>l>=MAXW?.88:.12+l*.0475; // 16 levels: a source now reaches 15 blocks sideways
 const NBR=[[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],WD=[[1,0],[-1,0],[0,1],[0,-1]];
 function activateAround(x,y,z){for(const d of NBR){const Y=y+d[1];if(Y<MIN_Y||Y>=MAX_Y)continue;W.active.set(vkey(x+d[0],Y,z+d[2]),[x+d[0],Y,z+d[2]]);}}
 function setEdit(x,y,z,id,act){
@@ -217,27 +217,32 @@ function setEdit(x,y,z,id,act){
 }
 function setFlow(x,y,z,l,out){const k=vkey(x,y,z),old=W.flow.get(k)||0;if(old===l)return;if(l>0)W.flow.set(k,l);else W.flow.delete(k);out.push([x,z]);activateAround(x,y,z);if(W.onFlow)W.onFlow(x,y,z,l);}
 // One simulation tick (call ~5x/second). Returns changed [x,z] cells so the caller can re-mesh.
-function tickWater(max=300){
+function tickWater(max=4000,budget=3){
  const out=[];if(!W.active.size)return out;
- const batch=[];for(const [k,p] of W.active){batch.push(p);W.active.delete(k);if(batch.length>=max)break;}
- for(const [x,y,z] of batch){
-  const L=wLevel(x,y,z);if(!L)continue;
-  if(L<8){ // flowing water needs water above or a stronger side neighbour, otherwise it drains
+ const t0=performance.now(),batch=[];
+ for(const p of W.active.values()){batch.push(p);if(batch.length>=max)break;}
+ for(const p of batch)W.active.delete(vkey(p[0],p[1],p[2]));
+ let i=0;
+ for(;i<batch.length;i++){
+  if((i&31)===31&&performance.now()-t0>budget)break; // time budget: never stall a frame, finish the rest next tick
+  const [x,y,z]=batch[i],L=wLevel(x,y,z);if(!L)continue;
+  if(L<MAXW){ // flowing water needs water above or a stronger side neighbour, otherwise it drains
    let sup=wLevel(x,y+1,z)>0;if(!sup)for(const d of WD)if(wLevel(x+d[0],y,z+d[1])>L){sup=true;break;}
    if(!sup){setFlow(x,y,z,0,out);continue;}
   }
   const below=y>MIN_Y?getVoxel(x,y-1,z):1;
-  if(y>MIN_Y&&!isSolid(below)&&wLevel(x,y-1,z)<7)setFlow(x,y-1,z,7,out); // fall
-  if(L>1&&isSolid(below)){ // spread sideways on a floor
+  if(y>MIN_Y&&!isSolid(below)){const fl=Math.min(MAXW-1,L);if(wLevel(x,y-1,z)<fl)setFlow(x,y-1,z,fl,out);} // falling keeps its strength, so reach stays bounded on slopes
+  if(L>1&&isSolid(below)&&W.flow.size<80000){ // spread sideways on a floor
    for(const d of WD){const nx=x+d[0],nz=z+d[1];if(isSolid(getVoxel(nx,y,nz)))continue;if(wLevel(nx,y,nz)<L-1)setFlow(nx,y,nz,L-1,out);}
   }
  }
+ for(let j=i;j<batch.length;j++)W.active.set(vkey(batch[j][0],batch[j][1],batch[j][2]),batch[j]);
  return out;
 }
 // Voxel (ix,iy,iz) occupies x in [ix-.5,ix+.5], y in [iy,iy+1], z in [iz-.5,iz+.5].
 function surfaceY(x,z,maxY=MAX_Y){const ix=Math.floor(x+.5),iz=Math.floor(z+.5);for(let y=Math.min(MAX_Y-1,Math.floor(maxY+1e-6)-1);y>=MIN_Y;y--)if(isSolid(getVoxel(ix,y,iz)))return y+1;return MIN_Y;}
 // Exact voxel ray walk. Water is ignored so you can target the lake bed; hit.water tells if the ray passed through water.
-function castVoxel(ox,oy,oz,dx,dy,dz,max){
+function castVoxel(ox,oy,oz,dx,dy,dz,max,inclW){
  const px=ox+.5,pz=oz+.5;let x=Math.floor(px),y=Math.floor(oy),z=Math.floor(pz);
  const sx=dx>0?1:-1,sy=dy>0?1:-1,sz=dz>0?1:-1;
  const tdx=dx?Math.abs(1/dx):Infinity,tdy=dy?Math.abs(1/dy):Infinity,tdz=dz?Math.abs(1/dz):Infinity;
@@ -246,7 +251,7 @@ function castVoxel(ox,oy,oz,dx,dy,dz,max){
   let nx=0,ny=0,nz=0,t;
   if(tmx<tmy&&tmx<tmz){x+=sx;t=tmx;tmx+=tdx;nx=-sx;}else if(tmy<tmz){y+=sy;t=tmy;tmy+=tdy;ny=-sy;}else{z+=sz;t=tmz;tmz+=tdz;nz=-sz;}
   if(t>max)return null;
-  if(isTarget(getVoxel(x,y,z)))return {x,y,z,nx,ny,nz,t};
+  if(inclW?getVoxel(x,y,z)>0:isTarget(getVoxel(x,y,z)))return {x,y,z,nx,ny,nz,t};
  }
  return null;
 }
@@ -386,7 +391,7 @@ function meshChunk(cx,cz,yS,yCeil,lod){
  const blkAt=(px,py,pz)=>py>=H||py<0?0:blkS[(px*S+pz)*H+py];
  const opq=(px,py,pz)=>py<0?1:py>=H?0:op[(px*S+pz)*H+py];
  const idAt=(px,py,pz)=>py<0?1:py>=H?0:vox[(px*S+pz)*H+py];
- const wlev=(px,py,pz)=>{if(py<0||py>=H||vox[(px*S+pz)*H+py]!==WATER)return 0;if(W.flow.size){const f=W.flow.get(vkey(bx0+px,yStart+py,bz0+pz));if(f)return f;}return 8;};
+ const wlev=(px,py,pz)=>{if(py<0||py>=H||vox[(px*S+pz)*H+py]!==WATER)return 0;if(W.flow.size){const f=W.flow.get(vkey(bx0+px,yStart+py,bz0+pz));if(f)return f;}return MAXW;};
  const cornerH=(px,py,pz,sx,sz)=>{let s=0,n=0;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const qx=px+a*sx,qz=pz+b*sz,l=wlev(qx,py,qz);if(l<=0)continue;if(wlev(qx,py+1,qz)>0)return 1;s+=hOf(l);n++;}return n?s/n:hOf(wlev(px,py,pz));};
  // --- faces ---
  const TW=[null,[1,0],[-1,0],[0,1],[0,-1]],TCOS=Math.cos(.3927),TSIN=Math.sin(.3927);
@@ -394,7 +399,7 @@ function meshChunk(cx,cz,yS,yCeil,lod){
   const w=TW[v];let pxc=wx,pyc=y,pzc=wz;if(w){pxc=wx+w[0]*.4;pyc=y+.22;pzc=wz+w[1]*.4;}
   for(let f=0;f<6;f++){const vs=VFACE[f],d=VDIRS[f];
    for(let i=0;i<4;i++){const q=vs[i];let lx=q[0]*.125,ly=(q[1]+.5)*.625,lz=q[2]*.125,X,Y,Z;
-    if(w){const lxn=-w[0],lzn=-w[1],a=lx*lxn+lz*lzn,px2=lx-a*lxn,pz2=lz-a*lzn,a2=a*TCOS+ly*TSIN;Y=-a*TSIN+ly*TCOS;X=pxc+lxn*a2+px2;Z=pzc+lzn*a2+pz2;}
+    if(w){const lxn=-w[0],lzn=-w[1],a=lx*lxn+lz*lzn,px2=lx-a*lxn,pz2=lz-a*lzn,a2=a*TCOS+ly*TSIN;Y=pyc-a*TSIN+ly*TCOS;X=pxc+lxn*a2+px2;Z=pzc+lzn*a2+pz2;}
     else{X=pxc+lx;Y=pyc+ly;Z=pzc+lz;}
     A.pos.push(X,Y,Z);A.nor.push(d[0]*127,d[1]*127,d[2]*127);
     const u=FUV[f][i];
@@ -1002,7 +1007,7 @@ function step(dt){
 // ===================== BLOCK INTERACTION =====================
 function eyePos(){return [P.x,P.y+P.eyeSm,P.z];}
 function lookDir(){const cp=Math.cos(P.pitch);return [-Math.sin(P.yaw)*cp,Math.sin(P.pitch),-Math.cos(P.yaw)*cp];}
-function targetBlock(){const e=eyePos(),d=lookDir();return castVoxel(e[0],e[1],e[2],d[0],d[1],d[2],G.mode==='creative'?6:REACH);}
+function targetBlock(){const e=eyePos(),d=lookDir();return castVoxel(e[0],e[1],e[2],d[0],d[1],d[2],G.mode==='creative'?6:REACH,heldItemId()===WATER);}
 function blockHitsPlayer(x,y,z){return P.x+.35>x-.5&&P.x-.35<x+.5&&P.z+.35>z-.5&&P.z-.35<z+.5&&P.y+P.h+.05>y&&P.y-.05<y+1;}
 const inBounds=(x,y,z)=>y>=MIN_Y&&y<MAX_Y&&Math.abs(x)<=4096&&Math.abs(z)<=4096;
 function applyEdit(x,y,z,id,local){setEdit(x,y,z,id,true);rebuildAt(x,z);if(local&&net.ready&&net.inWorld)net.send({type:'block_edit',x,y,z,id});}
@@ -1028,7 +1033,7 @@ function doPlace(t){
  let pid=it.id;
  if(pid===TORCH){if(t.ny===-1||NOSOL[getVoxel(t.x,t.y,t.z)])return;pid=t.ny===1?TORCH:TORCH+(t.nx===1?2:t.nx===-1?1:t.nz===1?4:3);}
  if(it.id!==WATER&&!NOSOL[it.id]&&blockHitsPlayer(x,y,z))return;
- if(getVoxel(x,y,z)===pid)return;
+ if(getVoxel(x,y,z)===pid&&!(pid===WATER&&wLevel(x,y,z)<MAXW))return;
  applyEdit(x,y,z,pid,true);HELD.swing=1;sfx('place');
  if(G.mode==='survival'){it.count--;if(it.count<=0)inv[sel]=null;refreshHotbar();}
 }
@@ -1215,7 +1220,7 @@ function frame(now){
   interact(dt);
    streamChunks(P.x,P.z,false);pumpChunks();
   updateRemotes(dt);updateDrops(dt);tickFurnace(dt);
-  waterT+=dt;if(waterT>=.25){waterT%=.25;const ch=tickWater(120);if(ch.length)rebuildCells(ch);}
+  waterT+=dt;if(waterT>=.08){waterT=0;const ch=tickWater(4000,3);if(ch.length)rebuildCells(ch);}
   if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying,held:heldItemId(),using:mouse.l||mouse.r}});}
   if(hbNameT>0){hbNameT=Math.max(0,hbNameT-dt);hbNameEl.style.opacity=Math.min(1,hbNameT*2);}
   if(G.hurtT>0){G.hurtT=Math.max(0,G.hurtT-dt*2.2);hurtEl.style.opacity=G.hurtT;}
