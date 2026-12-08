@@ -216,11 +216,13 @@ function setEdit(x,y,z,id,act){
  if(W.onEdit)W.onEdit(x,y,z,id);
  if(act&&ov&&isTarget(id))displace(x,y,z,ov); // a block placed into water pushes the water out
 }
-function setFlow(x,y,z,l,out){const k=vkey(x,y,z),old=W.flow.get(k)||0;if(old===l)return;if(l>0)W.flow.set(k,l);else W.flow.delete(k);out.push([x,z]);activateAround(x,y,z);if(W.onFlow)W.onFlow(x,y,z,l);}
+function setFlow(x,y,z,l,out){const k=vkey(x,y,z),old=W.flow.get(k)||0;if(old===l)return;if(l>0)W.flow.set(k,l);else{W.flow.delete(k);if(!W.edits.has(k)&&baseVoxel(x,y,z)===WATER){W.edits.set(k,0);if(W.onEdit)W.onEdit(x,y,z,0);}}const lp=out[out.length-1];if(!lp||lp[0]!==x||lp[1]!==z)out.push([x,z]);activateWater(x,y,z);if(W.onFlow)W.onFlow(x,y,z,l);}
 // One simulation tick (call ~5x/second). Returns changed [x,z] cells so the caller can re-mesh.
-const WDRY=new Set(),WD4=[[1,0],[-1,0],[0,1],[0,-1]];let wTick=0;
+const AW=[[0,0,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]; // a change only matters to the cell itself, its sides and the cell above
+function activateWater(x,y,z){if(W.noActive)return;for(const d of AW){const Y=y+d[1];if(Y<MIN_Y||Y>=MAX_Y)continue;const X=x+d[0],Z=z+d[2],k=vkey(X,Y,Z);if(!W.active.has(k))W.active.set(k,[X,Y,Z]);}}
+const WDRY=new Set(),WD4=[[1,0],[-1,0],[0,1],[0,-1]],WCAP=150000;let wTick=0;
 function vdec(k){const yy=k%512,r=(k-yy)/512,zz=r%16384,xx=(r-zz)/16384;return [xx-8192,yy-256,zz-8192];}
-// add volume to a cell (overflow stacks upwards a little); the sea itself never takes any
+// add volume to a cell (overflow stacks upwards a little); untouched lake / sea cells are full already
 function addWater(x,y,z,amt,out){
  for(let n=0;n<6&&amt>0;n++,y++){
   if(y>=MAX_Y||isTarget(getVoxel(x,y,z)))return;
@@ -229,9 +231,37 @@ function addWater(x,y,z,amt,out){
  }
 }
 function displace(x,y,z,v){const o=[];if(!isTarget(getVoxel(x,y+1,z)))addWater(x,y+1,z,v,o);else for(const d of WD4)addWater(x+d[0],y,z+d[1],v>>2,o);}
-// One simulation step. Water obeys three rules, in this order: fall straight down, then level out sideways
-// (never moving less than 2 units, so it comes to rest), then thin films slowly dry (dryTick). Total volume is conserved
-// except at the sea (infinite reservoir) and by evaporation. Returns changed [x,z] cells so the caller can re-mesh.
+// can water in the cell above (x,y,z) drop into it?  (air, a part-filled water cell, or an untouched lake which just absorbs it)
+function roomBelow(x,y,z){
+ if(y<=MIN_Y)return false;const id=getVoxel(x,y,z);if(isTarget(id))return false;
+ const f=W.flow.get(vkey(x,y,z));return f===undefined?id!==WATER:f<FULL;
+}
+// Water drops through shafts and caves in one go, and whatever sits above then falls into the space it freed.
+function fall(x,y,z,out,depth){
+ const oy=y;let moved=false,v=W.flow.get(vkey(x,y,z))||0;
+ while(v>0&&y>MIN_Y){
+  const bid=getVoxel(x,y-1,z);if(isTarget(bid))break;
+  const bk=vkey(x,y-1,z),bf=W.flow.get(bk);
+  if(bf===undefined&&bid===WATER)break; // an untouched lake cell below is already full
+  const bv=bf||0,room=FULL-bv;if(room<=0)break;
+  const m=Math.min(v,room);setFlow(x,y-1,z,bv+m,out);v-=m;setFlow(x,y,z,v,out);moved=true;y--;v=bv+m;
+ }
+ if(moved&&depth<24){ // pull the column above down behind it
+  const ak=vkey(x,oy+1,z);let av=W.flow.get(ak);
+  if(av===undefined&&wLevel(x,oy+1,z)>0&&W.flow.size<WCAP){W.flow.set(ak,FULL);av=FULL;}
+  if(av>0)fall(x,oy+1,z,out,depth+1);
+ }
+}
+// an untouched lake cell only becomes real (finite, drainable) water when it actually has somewhere to go
+function canMove(x,y,z){
+ if(roomBelow(x,y-1,z))return true;
+ for(const d of WD4){const nx=x+d[0],nz=z+d[1],nid=getVoxel(nx,y,nz);if(isTarget(nid))continue;
+  const nf=W.flow.get(vkey(nx,y,nz));if(nf===undefined&&nid===WATER)continue;if(FULL-(nf||0)>=2)return true;}
+ return false;
+}
+// One simulation step. Rules: fall (columns drain at once), level out sideways (never moving less than 2 units, so it rests;
+// straight into a shaft it dumps everything), thin films dry (dryTick). Volume is conserved except by evaporation and where
+// it joins an untouched lake. Returns changed [x,z] cells so the caller can re-mesh.
 function tickWater(max=4000,budget=3){
  const out=[];if(!W.active.size)return out;
  const t0=performance.now(),batch=[];
@@ -241,35 +271,28 @@ function tickWater(max=4000,budget=3){
  for(;i<batch.length;i++){
   if((i&31)===31&&performance.now()-t0>budget)break; // time budget: never stall a frame, the rest runs next step
   const x=batch[i][0],y=batch[i][1],z=batch[i][2],k=vkey(x,y,z);
-  let v=W.flow.get(k),res=false;
-  if(v===undefined){if(!wLevel(x,y,z))continue;v=FULL;res=true;} // reservoir: sea (or legacy source)
-  const v0=v;
-  if(y>MIN_Y){ // 1. gravity
-   const bid=getVoxel(x,y-1,z);
-   if(!isTarget(bid)){
-    const bk=vkey(x,y-1,z),bf=W.flow.get(bk);
-    if(bf===undefined&&bid===WATER){if(!res)v=0;} // lands in the sea: absorbed
-    else{const bv=bf||0,room=FULL-bv;if(room>0){const m=res?room:Math.min(v,room);setFlow(x,y-1,z,bv+m,out);if(!res)v-=m;}}
-   }
-  }
-  if(v>0||res){ // 2. levelling
+  let v=W.flow.get(k);
+  if(v===undefined){if(W.flow.size>=WCAP||!wLevel(x,y,z)||!canMove(x,y,z))continue;v=FULL;W.flow.set(k,FULL);}
+  fall(x,y,z,out,0);
+  v=W.flow.get(k)||0;
+  if(v>0){
    const st=(wTick+x+z)&3;
-   for(let d=0;d<4;d++){
+   for(let d=0;d<4&&v>0;d++){
     const dd=WD4[(d+st)&3],nx=x+dd[0],nz=z+dd[1],nid=getVoxel(nx,y,nz);
     if(isTarget(nid))continue;
-    const nk=vkey(nx,y,nz),nf=W.flow.get(nk);
-    if(nf===undefined&&nid===WATER)continue; // neighbour is the sea
-    const nv=nf||0;
-    if(res){if(nv<FULL)setFlow(nx,y,nz,Math.min(FULL,nv+Math.max(1,(FULL-nv)>>1)),out);}
-    else if(v-nv>=2){const m=(v-nv)>>1;v-=m;setFlow(nx,y,nz,nv+m,out);}
+    const nf=W.flow.get(vkey(nx,y,nz));
+    if(nf===undefined&&nid===WATER)continue; // untouched lake: it will start moving by itself if it needs to
+    const nv=nf||0,sink=roomBelow(nx,y-1,nz);
+    const m=sink?Math.min(v,FULL-nv):(v-nv>=2?(v-nv)>>1:0);
+    if(m>0){v-=m;setFlow(x,y,z,v,out);setFlow(nx,y,nz,nv+m,out);if(sink)fall(nx,y,nz,out,0);}
    }
+   if(v>0&&v<=3)WDRY.add(k);
   }
-  if(!res){if(v!==v0)setFlow(x,y,z,v,out);if(v>0&&v<=3&&W.flow.size>0)WDRY.add(k);}
  }
  for(let j=i;j<batch.length;j++)W.active.set(vkey(batch[j][0],batch[j][1],batch[j][2]),batch[j]);
  return out;
 }
-// 3. evaporation: thin films of water slowly disappear (call every ~1.5 s)
+// evaporation: thin films of water slowly disappear (call every ~1.5 s)
 function dryTick(){
  const out=[];let n=0;
  for(const k of WDRY){
@@ -594,7 +617,7 @@ function applyMesh(r){
  if(r.gen!==CH.gen)return;
  const key=ckey(r.cx,r.cz);if(!CH.want.has(key))return;
  disposeChunk(CH.map.get(key));
- const c={cx:r.cx,cz:r.cz,lod:r.lod,mesh:null,water:null};
+ const c={cx:r.cx,cz:r.cz,lod:r.lod,mesh:null,water:null,t:performance.now()};
  if(r.A){const m=new THREE.Mesh(toGeo(r.A),CHUNKMAT);m.matrixAutoUpdate=false;scene.add(m);c.mesh=m;}
  if(r.B){const m=new THREE.Mesh(toGeo(r.B),WATERMAT);m.matrixAutoUpdate=false;m.renderOrder=2;scene.add(m);c.water=m;}
  CH.map.set(key,c);
@@ -632,7 +655,8 @@ function resetWorld(){W.active.clear();W.flow.clear();W.edits.clear();W.editTop=
 function flushSync(){if(!SYNCQ.length)return;const q=SYNCQ.slice();SYNCQ.length=0;for(const p of POOL)p.w.postMessage({t:'sync',q});}
 function pickJob(){
  let best=null,bk=null,bs=1e18;
- for(const [k,j] of CH.pending){if(CH.inflight.has(k))continue;const dx=j.cx-CH.pcx,dz=j.cz-CH.pcz,s=dx*dx+dz*dz-(j.edit?1e4:0)-(j.rebuild&&!j.edit?0:0);if(s<bs){bs=s;best=j;bk=k;}}
+ const nowT=performance.now();
+ for(const [k,j] of CH.pending){if(CH.inflight.has(k))continue;if(j.rebuild&&!j.edit){const cc=CH.map.get(k);if(cc&&nowT-cc.t<120)continue;}const dx=j.cx-CH.pcx,dz=j.cz-CH.pcz,s=dx*dx+dz*dz-(j.edit?1e4:0)-(j.rebuild&&!j.edit?0:0);if(s<bs){bs=s;best=j;bk=k;}}
  if(best)CH.pending.delete(bk);return best;
 }
 function pumpChunks(){
@@ -1007,13 +1031,14 @@ $('bDeadQuit').onclick=()=>location.reload();
 let pushT=0;
 function waterInteract(dt){
  if(P.flying||G.dead)return;
- const ix=Math.floor(P.x+.5),iy=Math.floor(P.y+1e-3),iz=Math.floor(P.z+.5),v=W.flow.get(vkey(ix,iy,iz))||0;
+ const ix=Math.floor(P.x+.5),iy=Math.floor(P.y+1e-3),iz=Math.floor(P.z+.5),fv=W.flow.get(vkey(ix,iy,iz))||0,v=fv||wLevel(ix,iy,iz);
  if(v<2)return;
- const dep=Math.min(1,v/FULL),dr=Math.exp(-(.5+1.6*dep)*dt);P.vx*=dr;P.vz*=dr; // legs drag through water
+ if(roomBelow(ix,iy-1,iz)&&v>=FULL*.5)P.vy-=16*dt; // water above an open shaft pulls you down with it
+ const dep=Math.min(1,v/FULL);if(fv>=2){const dr=Math.exp(-(.5+1.6*dep)*dt);P.vx*=dr;P.vz*=dr;} // legs drag through water
  let gx=0,gz=0;for(const d of WD4){if(isTarget(getVoxel(ix+d[0],iy,iz+d[1])))continue;const nv=wLevel(ix+d[0],iy,iz+d[1]);if(v>nv){gx+=d[0]*(v-nv);gz+=d[1]*(v-nv);}}
  P.vx+=gx/FULL*14*dt;P.vz+=gz/FULL*14*dt; // steep flow nudges you downhill
  pushT+=dt;const sp=Math.hypot(P.vx,P.vz);
- if(pushT>=.07&&sp>.7){pushT=0; // walking pushes the water in front of you
+ if(fv>=2&&pushT>=.07&&sp>.7){pushT=0; // walking pushes the water in front of you
   const ax=Math.abs(P.vx)>Math.abs(P.vz),nx=ix+(ax?Math.sign(P.vx):0),nz=iz+(ax?0:Math.sign(P.vz));
   if(!isTarget(getVoxel(nx,iy,nz))){const nv=wLevel(nx,iy,nz);
    if(nv<FULL){const m=Math.min(FULL-nv,Math.max(1,Math.floor(v*.3*Math.min(1,sp/4)))),o=[];setFlow(ix,iy,iz,v-m,o);setFlow(nx,iy,nz,nv+m,o);rebuildCells(o);}}
@@ -1277,7 +1302,7 @@ let waterT=0,dryT=0;
 function rebuildCells(cells){
  const ks=new Set();for(const [x,z] of cells){const cx=Math.floor(x/CSIZE),cz=Math.floor(z/CSIZE),lx=((x%CSIZE)+CSIZE)%CSIZE,lz=((z%CSIZE)+CSIZE)%CSIZE;
   for(const a of lx===0?[0,-1]:lx===CSIZE-1?[0,1]:[0])for(const b of lz===0?[0,-1]:lz===CSIZE-1?[0,1]:[0])ks.add((cx+a)+','+(cz+b));}
- for(const k of ks){const c=CH.map.get(k);if(c)CH.pending.set(k,{cx:c.cx,cz:c.cz,rebuild:true});}
+ for(const k of ks){const c=CH.map.get(k);if(c&&!CH.pending.has(k))CH.pending.set(k,{cx:c.cx,cz:c.cz,rebuild:true});}
 }
 let last=performance.now(),acc=0,dbgT=0,sendT=0;
 function frame(now){
@@ -1288,7 +1313,7 @@ function frame(now){
   interact(dt);
    streamChunks(P.x,P.z,false);pumpChunks();
   updateRemotes(dt);updateDrops(dt);tickFurnace(dt);
-  waterT+=dt;if(waterT>=.1){waterT=0;const ch=tickWater(4000,3);if(ch.length)rebuildCells(ch);}
+  waterT+=dt;if(waterT>=.033){waterT=0;const wbud=dt>.022?1.5:3.5,tb=performance.now(),ch=[];for(let p=0;p<3&&W.active.size;p++){const left=wbud-(performance.now()-tb);if(left<.4)break;for(const c of tickWater(6000,left))ch.push(c);}if(ch.length)rebuildCells(ch);}
   dryT+=dt;if(dryT>=1.5){dryT=0;const c2=dryTick();if(c2.length)rebuildCells(c2);}
   if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying,held:heldItemId(),using:mouse.l||mouse.r}});}
   if(hbNameT>0){hbNameT=Math.max(0,hbNameT-dt);hbNameEl.style.opacity=Math.min(1,hbNameT*2);}
