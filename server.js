@@ -19,7 +19,7 @@ let clockBase=.08,clockAt=Date.now();
 const worldTime=()=>(((clockBase+(Date.now()-clockAt)/1000/DAY_LEN)%1)+1)%1;
 
 // ---- persistence: edits survive a restart ----
-try{const d=JSON.parse(fs.readFileSync(SAVE,'utf8'));if(Array.isArray(d.edits))for(const e of d.edits)edits.set(e.x+','+e.y+','+e.z,e);if(typeof d.time==='number'){clockBase=d.time;clockAt=Date.now();}console.log('Loaded',edits.size,'block edits');}catch{}
+try{const d=JSON.parse(fs.readFileSync(SAVE,'utf8'));if(Array.isArray(d.edits))for(const e of d.edits)if(e.id!==WATER)edits.set(e.x+','+e.y+','+e.z,e);if(typeof d.time==='number'){clockBase=d.time;clockAt=Date.now();}console.log('Loaded',edits.size,'block edits');}catch{}
 let dirty=false;
 function save(){if(!dirty)return;dirty=false;try{fs.writeFileSync(SAVE+'.tmp',JSON.stringify({time:worldTime(),edits:[...edits.values()]}));fs.renameSync(SAVE+'.tmp',SAVE);}catch(e){console.error('save failed',e.message);}}
 setInterval(save,10000);
@@ -64,6 +64,14 @@ wss.on('connection',ws=>{
    const t=Number(m.t);if(!Number.isFinite(t))return;
    clockBase=((t%1)+1)%1;clockAt=now;dirty=true;broadcast({type:'time',t:clockBase}); // everyone, including the sender
   }
+  else if(m.type==='water_add'&&p.inWorld){ // water is an event, not a stored block: every client simulates its own flow
+   const x=Number(m.x),y=Number(m.y),z=Number(m.z),v=Number(m.v);
+   if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||!Number.isSafeInteger(z)||!Number.isInteger(v)||v<1||v>32)return;
+   if(Math.abs(x)>LIMIT||Math.abs(z)>LIMIT||y<MIN_Y||y>=MAX_Y)return;
+   p.tokens=Math.min(40,p.tokens+(now-p.tokAt)/1000*40);p.tokAt=now;if(p.tokens<1)return;p.tokens--;
+   const s=p.state,dx=x-s.x,dy=y+.5-(s.y+1.62),dz=z-s.z;if(dx*dx+dy*dy+dz*dz>REACH*REACH+25)return;
+   broadcast({type:'water_add',x,y,z,v},ws);
+  }
   else if(m.type==='block_edit'&&p.inWorld){
    const x=Number(m.x),y=Number(m.y),z=Number(m.z),bid=Number(m.id);
    if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||!Number.isSafeInteger(z)||!Number.isInteger(bid))return;
@@ -73,6 +81,7 @@ wss.on('connection',ws=>{
    const s=p.state,dx=x-s.x,dy=y+.5-(s.y+1.62),dz=z-s.z;if(dx*dx+dy*dy+dz*dz>REACH*REACH+25)return; // generous for lag; +25 lets chained torch pops through
    const solid=bid>0&&bid!==WATER&&!(bid>=TORCH_MIN&&bid<=TORCH_MAX);
    if(solid&&Math.abs(x-s.x)<.55&&Math.abs(z-s.z)<.55&&y+1>s.y+.15&&y<s.y+1.65)return; // never entomb a player
+   if(bid===WATER){broadcast({type:'water_add',x,y,z,v:32},ws);return;} // old clients: treat a water block as one bucket
    edits.set(x+','+y+','+z,{x,y,z,id:bid});dirty=true;
    if(edits.size>MAX_EDITS)edits.delete(edits.keys().next().value);
    broadcast({type:'block_edit',x,y,z,id:bid},ws);

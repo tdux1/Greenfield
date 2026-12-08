@@ -207,36 +207,76 @@ function wLevel(x,y,z){
  const f=W.flow.get(k);if(f)return f;
  return e===0?0:(baseVoxel(x,y,z)===WATER?MAXW:0);
 }
-const MAXW=16,hOf=l=>l>=MAXW?.88:.12+l*.0475; // 16 levels: a source now reaches 15 blocks sideways
+const FULL=32,MAXW=FULL,hOf=l=>l>=FULL?.9:.05+.85*l/FULL; // water volume per cell: 0..32 (32 = one full block)
 const NBR=[[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],WD=[[1,0],[-1,0],[0,1],[0,-1]];
-function activateAround(x,y,z){for(const d of NBR){const Y=y+d[1];if(Y<MIN_Y||Y>=MAX_Y)continue;W.active.set(vkey(x+d[0],Y,z+d[2]),[x+d[0],Y,z+d[2]]);}}
+function activateAround(x,y,z){if(W.noActive)return;for(const d of NBR){const Y=y+d[1];if(Y<MIN_Y||Y>=MAX_Y)continue;W.active.set(vkey(x+d[0],Y,z+d[2]),[x+d[0],Y,z+d[2]]);}}
 function setEdit(x,y,z,id,act){
- const k=vkey(x,y,z);W.edits.set(k,id);if(id!==0)W.flow.delete(k);if(id&&y+1>W.editTop)W.editTop=y+1;
+ const k=vkey(x,y,z),ov=W.flow.get(k);W.edits.set(k,id);if(id!==0)W.flow.delete(k);if(id&&y+1>W.editTop)W.editTop=y+1;
  if(act)activateAround(x,y,z);
  if(W.onEdit)W.onEdit(x,y,z,id);
+ if(act&&ov&&isTarget(id))displace(x,y,z,ov); // a block placed into water pushes the water out
 }
 function setFlow(x,y,z,l,out){const k=vkey(x,y,z),old=W.flow.get(k)||0;if(old===l)return;if(l>0)W.flow.set(k,l);else W.flow.delete(k);out.push([x,z]);activateAround(x,y,z);if(W.onFlow)W.onFlow(x,y,z,l);}
 // One simulation tick (call ~5x/second). Returns changed [x,z] cells so the caller can re-mesh.
+const WDRY=new Set(),WD4=[[1,0],[-1,0],[0,1],[0,-1]];let wTick=0;
+function vdec(k){const yy=k%512,r=(k-yy)/512,zz=r%16384,xx=(r-zz)/16384;return [xx-8192,yy-256,zz-8192];}
+// add volume to a cell (overflow stacks upwards a little); the sea itself never takes any
+function addWater(x,y,z,amt,out){
+ for(let n=0;n<6&&amt>0;n++,y++){
+  if(y>=MAX_Y||isTarget(getVoxel(x,y,z)))return;
+  const k=vkey(x,y,z);if(!W.flow.has(k)&&wLevel(x,y,z)>=FULL)continue;
+  const cur=W.flow.get(k)||0,nv=Math.min(FULL,cur+amt);setFlow(x,y,z,nv,out);amt-=nv-cur;
+ }
+}
+function displace(x,y,z,v){const o=[];if(!isTarget(getVoxel(x,y+1,z)))addWater(x,y+1,z,v,o);else for(const d of WD4)addWater(x+d[0],y,z+d[1],v>>2,o);}
+// One simulation step. Water obeys three rules, in this order: fall straight down, then level out sideways
+// (never moving less than 2 units, so it comes to rest), then thin films slowly dry (dryTick). Total volume is conserved
+// except at the sea (infinite reservoir) and by evaporation. Returns changed [x,z] cells so the caller can re-mesh.
 function tickWater(max=4000,budget=3){
  const out=[];if(!W.active.size)return out;
  const t0=performance.now(),batch=[];
  for(const p of W.active.values()){batch.push(p);if(batch.length>=max)break;}
  for(const p of batch)W.active.delete(vkey(p[0],p[1],p[2]));
- let i=0;
+ wTick++;let i=0;
  for(;i<batch.length;i++){
-  if((i&31)===31&&performance.now()-t0>budget)break; // time budget: never stall a frame, finish the rest next tick
-  const [x,y,z]=batch[i],L=wLevel(x,y,z);if(!L)continue;
-  if(L<MAXW){ // flowing water needs water above or a stronger side neighbour, otherwise it drains
-   let sup=wLevel(x,y+1,z)>0;if(!sup)for(const d of WD)if(wLevel(x+d[0],y,z+d[1])>L){sup=true;break;}
-   if(!sup){setFlow(x,y,z,0,out);continue;}
+  if((i&31)===31&&performance.now()-t0>budget)break; // time budget: never stall a frame, the rest runs next step
+  const x=batch[i][0],y=batch[i][1],z=batch[i][2],k=vkey(x,y,z);
+  let v=W.flow.get(k),res=false;
+  if(v===undefined){if(!wLevel(x,y,z))continue;v=FULL;res=true;} // reservoir: sea (or legacy source)
+  const v0=v;
+  if(y>MIN_Y){ // 1. gravity
+   const bid=getVoxel(x,y-1,z);
+   if(!isTarget(bid)){
+    const bk=vkey(x,y-1,z),bf=W.flow.get(bk);
+    if(bf===undefined&&bid===WATER){if(!res)v=0;} // lands in the sea: absorbed
+    else{const bv=bf||0,room=FULL-bv;if(room>0){const m=res?room:Math.min(v,room);setFlow(x,y-1,z,bv+m,out);if(!res)v-=m;}}
+   }
   }
-  const below=y>MIN_Y?getVoxel(x,y-1,z):1;
-  if(y>MIN_Y&&!isSolid(below)){const fl=Math.min(MAXW-1,L);if(wLevel(x,y-1,z)<fl)setFlow(x,y-1,z,fl,out);} // falling keeps its strength, so reach stays bounded on slopes
-  if(L>1&&isSolid(below)&&W.flow.size<80000){ // spread sideways on a floor
-   for(const d of WD){const nx=x+d[0],nz=z+d[1];if(isSolid(getVoxel(nx,y,nz)))continue;if(wLevel(nx,y,nz)<L-1)setFlow(nx,y,nz,L-1,out);}
+  if(v>0||res){ // 2. levelling
+   const st=(wTick+x+z)&3;
+   for(let d=0;d<4;d++){
+    const dd=WD4[(d+st)&3],nx=x+dd[0],nz=z+dd[1],nid=getVoxel(nx,y,nz);
+    if(isTarget(nid))continue;
+    const nk=vkey(nx,y,nz),nf=W.flow.get(nk);
+    if(nf===undefined&&nid===WATER)continue; // neighbour is the sea
+    const nv=nf||0;
+    if(res){if(nv<FULL)setFlow(nx,y,nz,Math.min(FULL,nv+Math.max(1,(FULL-nv)>>1)),out);}
+    else if(v-nv>=2){const m=(v-nv)>>1;v-=m;setFlow(nx,y,nz,nv+m,out);}
+   }
   }
+  if(!res){if(v!==v0)setFlow(x,y,z,v,out);if(v>0&&v<=3&&W.flow.size>0)WDRY.add(k);}
  }
  for(let j=i;j<batch.length;j++)W.active.set(vkey(batch[j][0],batch[j][1],batch[j][2]),batch[j]);
+ return out;
+}
+// 3. evaporation: thin films of water slowly disappear (call every ~1.5 s)
+function dryTick(){
+ const out=[];let n=0;
+ for(const k of WDRY){
+  if(++n>1500)break;
+  const v=W.flow.get(k);if(!v||v>3){WDRY.delete(k);continue;}
+  if(Math.random()<.3){const [x,y,z]=vdec(k);setFlow(x,y,z,v-1,out);if(v<=1)WDRY.delete(k);}
+ }
  return out;
 }
 // Voxel (ix,iy,iz) occupies x in [ix-.5,ix+.5], y in [iy,iy+1], z in [iz-.5,iz+.5].
@@ -564,6 +604,7 @@ const POOL=[],SYNCQ=[];
 function initWorkers(){
  try{
   const src=document.getElementById('shared').textContent+`
+W.noActive=true; // the workers only mesh, they never simulate
 self.onmessage=e=>{const m=e.data;
  if(m.t==='sync'){const q=m.q;for(let i=0;i<q.length;i+=5){const k=q[i];
   if(k===0)setEdit(q[i+1],q[i+2],q[i+3],q[i+4],false);
@@ -963,6 +1004,21 @@ $('bRespawn').onclick=()=>{G.dead=false;G.hp=20;G.air=10;lastHearts='';respawnAt
 $('bDeadQuit').onclick=()=>location.reload();
 
 // ===================== PLAYER UPDATE =====================
+let pushT=0;
+function waterInteract(dt){
+ if(P.flying||G.dead)return;
+ const ix=Math.floor(P.x+.5),iy=Math.floor(P.y+1e-3),iz=Math.floor(P.z+.5),v=W.flow.get(vkey(ix,iy,iz))||0;
+ if(v<2)return;
+ const dep=Math.min(1,v/FULL),dr=Math.exp(-(.5+1.6*dep)*dt);P.vx*=dr;P.vz*=dr; // legs drag through water
+ let gx=0,gz=0;for(const d of WD4){if(isTarget(getVoxel(ix+d[0],iy,iz+d[1])))continue;const nv=wLevel(ix+d[0],iy,iz+d[1]);if(v>nv){gx+=d[0]*(v-nv);gz+=d[1]*(v-nv);}}
+ P.vx+=gx/FULL*14*dt;P.vz+=gz/FULL*14*dt; // steep flow nudges you downhill
+ pushT+=dt;const sp=Math.hypot(P.vx,P.vz);
+ if(pushT>=.07&&sp>.7){pushT=0; // walking pushes the water in front of you
+  const ax=Math.abs(P.vx)>Math.abs(P.vz),nx=ix+(ax?Math.sign(P.vx):0),nz=iz+(ax?0:Math.sign(P.vz));
+  if(!isTarget(getVoxel(nx,iy,nz))){const nv=wLevel(nx,iy,nz);
+   if(nv<FULL){const m=Math.min(FULL-nv,Math.max(1,Math.floor(v*.3*Math.min(1,sp/4)))),o=[];setFlow(ix,iy,iz,v-m,o);setFlow(nx,iy,nz,nv+m,o);rebuildCells(o);}}
+ }
+}
 function step(dt){
  const inp=G.screen==='game'&&locked,down=c=>inp&&K[c];
  let fx=(down('KeyD')?1:0)-(down('KeyA')?1:0),fz=(down('KeyW')?1:0)-(down('KeyS')?1:0);
@@ -987,7 +1043,7 @@ function step(dt){
   P.vy=Math.max(-58,P.vy-28*dt);
   if(down('Space')&&P.onGround)P.vy=8.6;
  }
- moveBody(P,dt);
+ moveBody(P,dt);waterInteract(dt);
  if(P.flying&&P.onGround&&shift)P.flying=false;
  if(inW&&!P.flying){const d=Math.exp(-1.1*dt);P.vx*=d;P.vz*=d;}
  // splash
@@ -1026,14 +1082,24 @@ function doBreak(t){
  applyEdit(t.x,t.y,t.z,0,true);dropTorchesAround(t.x,t.y,t.z);HELD.swing=1;sfx('break');if(S.parts)spawnParts(t.x,t.y,t.z,id);
  if(G.mode==='survival'){const mi=mineInfo(id),b=BLOCKS[id];if(mi.ok&&b.drop)for(let k=0;k<(b.dropN||1);k++)spawnDrop(b.drop,t.x,t.y+.5,t.z,(Math.random()-.5)*2,3,(Math.random()-.5)*2,.35);const it=inv[sel];if(it&&it.dur!=null){it.dur--;if(it.dur<=0){inv[sel]=null;sfx('hurt');}refreshHotbar();}}
 }
+function addWaterNet(x,y,z,v){const out=[];addWater(x,y,z,v,out);rebuildCells(out);}
+function placeWater(t,x,y,z){
+ let cx=x,cy=y,cz=z;if(getVoxel(t.x,t.y,t.z)===WATER){cx=t.x;cy=t.y;cz=t.z;} // water in hand aimed at water tops that cell up
+ if(isTarget(getVoxel(cx,cy,cz)))return false;
+ const room=FULL-wLevel(cx,cy,cz);if(room<=0)return false; // already full: water cannot be stacked
+ addWaterNet(cx,cy,cz,room);
+ if(net.ready&&net.inWorld)net.send({type:'water_add',x:cx,y:cy,z:cz,v:room});
+ return true;
+}
 function doPlace(t){
  const it=slotItem(sel);if(!it||!t||it.id>=100)return;
  const x=t.x+t.nx,y=t.y+t.ny,z=t.z+t.nz;if(!inBounds(x,y,z))return;
+ if(it.id===WATER){if(!placeWater(t,x,y,z))return;HELD.swing=1;sfx('place');if(G.mode==='survival'){it.count--;if(it.count<=0)inv[sel]=null;refreshHotbar();}return;}
  if(isSolid(getVoxel(x,y,z)))return;
  let pid=it.id;
  if(pid===TORCH){if(t.ny===-1||NOSOL[getVoxel(t.x,t.y,t.z)])return;pid=t.ny===1?TORCH:TORCH+(t.nx===1?2:t.nx===-1?1:t.nz===1?4:3);}
  if(it.id!==WATER&&!NOSOL[it.id]&&blockHitsPlayer(x,y,z))return;
- if(getVoxel(x,y,z)===pid&&!(pid===WATER&&wLevel(x,y,z)<MAXW))return;
+ if(getVoxel(x,y,z)===pid)return;
  applyEdit(x,y,z,pid,true);HELD.swing=1;sfx('place');
  if(G.mode==='survival'){it.count--;if(it.count<=0)inv[sel]=null;refreshHotbar();}
 }
@@ -1148,13 +1214,14 @@ function handleNet(m){
   case 'welcome':net.id=m.id;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};break;
   case 'world':{
    net.inWorld=true;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};
-   resetWorld();for(const e of m.blockEdits||[])if(Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.id>=0&&e.id<=NB&&inBounds(e.x,e.y,e.z)){setEdit(e.x,e.y,e.z,e.id,e.id===WATER);}
+   resetWorld();for(const e of m.blockEdits||[])if(Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.id>=0&&e.id<=NB&&inBounds(e.x,e.y,e.z)){if(e.id!==WATER)setEdit(e.x,e.y,e.z,e.id,false);}
    if(typeof m.time==='number')G.time=m.time;clearRemotes();for(const p of m.players||[])upsertRemote(p);
    if(net.onWorld){const f=net.onWorld;net.onWorld=null;f();}break;}
   case 'player_join':upsertRemote(m.player);break;
   case 'player_state':upsertRemote(m.player);break;
   case 'player_leave':{const r=net.remotes.get(m.id);if(r){disposeAvatar(r.av);net.remotes.delete(m.id);}break;}
-  case 'block_edit':if(Number.isInteger(m.x)&&Number.isInteger(m.y)&&Number.isInteger(m.z)&&Number.isInteger(m.id)&&m.id>=0&&m.id<=NB&&inBounds(m.x,m.y,m.z)){setEdit(m.x,m.y,m.z,m.id,true);rebuildAt(m.x,m.z);}break;
+  case 'block_edit':if(Number.isInteger(m.x)&&Number.isInteger(m.y)&&Number.isInteger(m.z)&&Number.isInteger(m.id)&&m.id>=0&&m.id<=NB&&inBounds(m.x,m.y,m.z)){if(m.id===WATER)addWaterNet(m.x,m.y,m.z,FULL);else{setEdit(m.x,m.y,m.z,m.id,true);rebuildAt(m.x,m.z);}}break;
+  case 'water_add':if(Number.isInteger(m.x)&&Number.isInteger(m.y)&&Number.isInteger(m.z)&&Number.isInteger(m.v)&&m.v>0&&m.v<=FULL&&inBounds(m.x,m.y,m.z))addWaterNet(m.x,m.y,m.z,m.v);break;
   case 'chat':addChat(m.name,m.message,!m.name);break;
   case 'presence':$('online').textContent='Players: '+m.count;break;
   case 'time':if(typeof m.t==='number')G.time=((m.t%1)+1)%1;break;
@@ -1206,7 +1273,7 @@ function drsTick(d){
  if(avg>.0225&&PR>.55){setPR(Math.max(.55,+(PR-.1).toFixed(2)));drsT=0;}
  else if(avg<.0175&&PR<PRMAX&&drsT>4){setPR(Math.min(PRMAX,+(PR+.05).toFixed(2)));drsT=0;}
 }
-let waterT=0;
+let waterT=0,dryT=0;
 function rebuildCells(cells){
  const ks=new Set();for(const [x,z] of cells){const cx=Math.floor(x/CSIZE),cz=Math.floor(z/CSIZE),lx=((x%CSIZE)+CSIZE)%CSIZE,lz=((z%CSIZE)+CSIZE)%CSIZE;
   for(const a of lx===0?[0,-1]:lx===CSIZE-1?[0,1]:[0])for(const b of lz===0?[0,-1]:lz===CSIZE-1?[0,1]:[0])ks.add((cx+a)+','+(cz+b));}
@@ -1221,7 +1288,8 @@ function frame(now){
   interact(dt);
    streamChunks(P.x,P.z,false);pumpChunks();
   updateRemotes(dt);updateDrops(dt);tickFurnace(dt);
-  waterT+=dt;if(waterT>=.08){waterT=0;const ch=tickWater(4000,3);if(ch.length)rebuildCells(ch);}
+  waterT+=dt;if(waterT>=.1){waterT=0;const ch=tickWater(4000,3);if(ch.length)rebuildCells(ch);}
+  dryT+=dt;if(dryT>=1.5){dryT=0;const c2=dryTick();if(c2.length)rebuildCells(c2);}
   if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying,held:heldItemId(),using:mouse.l||mouse.r}});}
   if(hbNameT>0){hbNameT=Math.max(0,hbNameT-dt);hbNameEl.style.opacity=Math.min(1,hbNameT*2);}
   if(G.hurtT>0){G.hurtT=Math.max(0,G.hurtT-dt*2.2);hurtEl.style.opacity=G.hurtT;}
