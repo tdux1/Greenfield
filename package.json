@@ -1,10 +1,8 @@
 {
-  "name": "greenfield",
-  "version": "5.0.0",
-  "private": true,
-  "description": "Greenfield - shared multiplayer Minecraft-style block world",
+  "name": "greenfield-server",
+  "version": "5.1.0",
+  "description": "Greenfield multiplayer server",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
   "dependencies": { "ws": "^8.18.0" }
 }

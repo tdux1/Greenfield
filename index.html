@@ -941,7 +941,7 @@ function runCommand(text){
   else addChat('','Usage: /effect nightvision [seconds]  |  /effect clear',true);}
  else if(c==='time'){
   const sub=(args[0]||'').toLowerCase(),v=(args[1]||'').toLowerCase(),names={day:1000,morning:1000,noon:6000,sunset:12000,night:14000,midnight:18000,sunrise:23000},n=names[v]!==undefined?names[v]:parseFloat(v);
-  if((sub==='set'||sub==='add')&&Number.isFinite(n)){G.time=((((sub==='add'?G.time*24000+n:n)%24000)+24000)%24000)/24000;addChat('','Time is now '+Math.round(G.time*24000),true);}
+  if((sub==='set'||sub==='add')&&Number.isFinite(n)){G.time=((((sub==='add'?G.time*24000+n:n)%24000)+24000)%24000)/24000;addChat('','Time is now '+Math.round(G.time*24000),true);if(net.inWorld)net.send({type:'time_set',t:G.time});}
   else addChat('','Time: '+Math.round(G.time*24000)+'.  Usage: /time set <day|noon|sunset|night|midnight|sunrise|0-24000>, /time add <ticks>',true);}
  else if(c==='help')addChat('',' Commands: /gamemode <survival|creative>, /gm, /spawn, /tp <x> <z>, /effect nightvision [sec], /effect clear, /time set <day|night|...>, /help',true);
  else addChat('','Unknown command. Try /help',true);
@@ -1149,7 +1149,7 @@ function handleNet(m){
   case 'world':{
    net.inWorld=true;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};
    resetWorld();for(const e of m.blockEdits||[])if(Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.id>=0&&e.id<=NB&&inBounds(e.x,e.y,e.z)){setEdit(e.x,e.y,e.z,e.id,e.id===WATER);}
-   clearRemotes();for(const p of m.players||[])upsertRemote(p);
+   if(typeof m.time==='number')G.time=m.time;clearRemotes();for(const p of m.players||[])upsertRemote(p);
    if(net.onWorld){const f=net.onWorld;net.onWorld=null;f();}break;}
   case 'player_join':upsertRemote(m.player);break;
   case 'player_state':upsertRemote(m.player);break;
@@ -1157,6 +1157,7 @@ function handleNet(m){
   case 'block_edit':if(Number.isInteger(m.x)&&Number.isInteger(m.y)&&Number.isInteger(m.z)&&Number.isInteger(m.id)&&m.id>=0&&m.id<=NB&&inBounds(m.x,m.y,m.z)){setEdit(m.x,m.y,m.z,m.id,true);rebuildAt(m.x,m.z);}break;
   case 'chat':addChat(m.name,m.message,!m.name);break;
   case 'presence':$('online').textContent='Players: '+m.count;break;
+  case 'time':if(typeof m.t==='number')G.time=((m.t%1)+1)%1;break;
  }
 }
 function updateRemotes(dt){
