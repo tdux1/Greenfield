@@ -2,7 +2,7 @@
 // The terrain is generated identically on every client; the server relays players, chat, block edits and the world clock.
 const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer,WebSocket}=require('ws');
-const VERSION='5.4',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),SAVE=path.join(__dirname,'world.json');
+const VERSION='5.5',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),SAVE=path.join(__dirname,'world.json');
 const MAX_ID=63,MIN_Y=-200,MAX_Y=128,LIMIT=8000,MAX_EDITS=200000,DAY_LEN=600,REACH=10;
 const TORCH_MIN=32,TORCH_MAX=36,WATER=10; // ids that never trap a player
 
