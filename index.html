@@ -755,8 +755,8 @@ function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.blo
  if(HELD.own){HELD.item.geometry.dispose();HELD.own=false;}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
   if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(.02,.1,-.56);HELD.item.rotation.set(-.15,-.3,.08);}
-  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.155,.155,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
-   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,0,-.5);HELD.item.rotation.set(-.35,-.3,.45);}}}
+  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.206,.24,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
+   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(.0,.0,-.42);HELD.item.rotation.set(-.55,-.25,-.34);}}}
 const EAT={t:0,last:0};
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
 function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
@@ -971,7 +971,7 @@ function giveItem(id,n=1,dur){
 }
 // dropped items: hover + spin on the ground, magnet to you when close (local only)
 const DROPS=[];
-function spawnDrop(id,x,y,z,vx,vy,vz,delay,dur){const m=id>=100?new THREE.Mesh(itemGeometry(id,.48),ITEMMAT):new THREE.Mesh(blockGeometry(id,.26),VOXMAT);m.position.set(x,y,z);scene.add(m);DROPS.push({m,id,x,y,z,vx,vy,vz,t:0,delay,life:300,rest:false,dur});}
+function spawnDrop(id,x,y,z,vx,vy,vz,delay,dur){let m;if(id>=100){const food=!!(ITEMS[id]&&ITEMS[id].food),vg=food?null:itemVoxelGeometry(id,.52,.15);m=food?new THREE.Mesh(itemGeometry(id,.45),FOODMAT):vg?new THREE.Mesh(vg.clone(),ITEM3D):new THREE.Mesh(itemGeometry(id,.48),ITEMMAT);}else m=new THREE.Mesh(blockGeometry(id,.26),VOXMAT);m.position.set(x,y,z);scene.add(m);DROPS.push({m,id,x,y,z,vx,vy,vz,t:0,delay,life:300,rest:false,dur});}
 function updateDrops(dt){
  for(let i=DROPS.length-1;i>=0;i--){const d=DROPS[i];d.t+=dt;d.life-=dt;
   d.vy-=20*dt;d.x+=d.vx*dt;d.z+=d.vz*dt;d.y+=d.vy*dt;
