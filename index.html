@@ -751,7 +751,13 @@ const HELD=(function(){
  const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;item.position.set(-.08,.24,-.58);item.rotation.set(0,-.5,0);pivot.add(item);
  pivot.position.set(.5,-.62,-.18);camera.add(pivot);return {pivot,block,item,id:-1,swing:0};
 })();
-function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}if(it){const p=itemParts(id,.55,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;const sz=.55;HELD.item.position.set(.08,.2,-.64);HELD.item.rotation.set(-.3,-.45,.5);}}
+function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}
+ if(HELD.own){HELD.item.geometry.dispose();HELD.own=false;}
+ if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
+  if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(.02,.1,-.56);HELD.item.rotation.set(-.15,-.3,.08);}
+  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.155,.155,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
+   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,0,-.5);HELD.item.rotation.set(-.35,-.3,.45);}}}
+const EAT={t:0,last:0};
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
 function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
 function damageHeldTool(){if(G.mode!=='survival')return;const it=inv[sel];if(it&&it.dur!=null){it.dur--;if(it.dur<=0){inv[sel]=null;toast('Your tool broke');sfx('hurt');}refreshHotbar();}}
@@ -1014,7 +1020,11 @@ function resume(){showScreen('game');mouse.l=mouse.r=mouse.lp=mouse.rp=false;rel
 // if the browser refuses the lock the game would sit there 'frozen' (no look, no input): fall back to the pause menu
 document.addEventListener('pointerlockerror',()=>{if(G.playing&&G.screen==='game'&&!locked)openPause();});
 function openPause(){if(!G.playing||G.dead)return;mouse.l=mouse.r=false;$('bMode').textContent='Game Mode: '+(G.mode==='creative'?'Creative':'Survival');showScreen('pause');exitLock();}
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas;if(!locked){mouse.l=mouse.r=false;if(G.playing&&G.screen==='game')openPause();}});
+let lastRDown=-1e9,relockPending=false;
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas;if(!locked){mouse.l=mouse.r=false;EAT.t=0;
+ if(G.playing&&G.screen==='game'){if(performance.now()-lastRDown<800)relockPending=true; // some browsers drop the lock on a right click: take it back on the next input instead of opening the menu
+  else openPause();}}});
+for(const ev of ['mouseup','mousedown','keydown'])addEventListener(ev,()=>{if(relockPending){relockPending=false;if(G.playing&&G.screen==='game'&&!locked)relock();}},true);
 document.addEventListener('pointerlockerror',()=>{if(G.playing&&G.screen==='game')openPause();});
 canvas.addEventListener('click',()=>{if(G.playing&&G.screen==='game'&&!locked)canvas.requestPointerLock();});
 
@@ -1300,7 +1310,13 @@ function interact(dt){
  const mob=aimedVillager(3.2),remote=aimedRemote(3.8);
  if(remote&&mouse.l&&(mouse.lp||pvpCd<=0)){attackRemote(remote);mouse.lp=false;mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  if(mob&&mouse.rp){tradeTarget=mob;openInventory('trade');mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
- if(mouse.rp&&eatHeldFood()){mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
+ {const hi=heldItemId(),f=hi>=100&&ITEMS[hi]&&ITEMS[hi].food&&G.mode==='survival';
+  if(f&&mouse.r){
+   if(mouse.rp&&G.food>=20&&G.hp>=20){toast('You are not hungry');mouse.rp=false;mouse.r=false;EAT.t=0;return;}
+   if(G.food<20||G.hp<20){EAT.t+=dt;if(EAT.t-EAT.last>.22){EAT.last=EAT.t;sfx('place');}
+    if(EAT.t>=1.1){EAT.t=0;EAT.last=0;eatHeldFood();mouse.r=false;mouse.l=false;mouse.lp=false;}
+    mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
+  }else{EAT.t=0;EAT.last=0;}}
  if(mob&&mouse.l){if(mouse.lp||mob.hitCd<=0)attackVillager(mob);mining.key=null;mining.t=0;mineEl.style.display='none';mouse.lp=false;mouse.rp=false;return;}
  if(mouse.l){
   if(!t){mining.key=null;mining.t=0;mineEl.style.display='none';if(mouse.lp)HELD.swing=1;}
@@ -1379,7 +1395,8 @@ function updateCamera(dt){
  if(me.av){me.av.g.visible=G.cam!==0;me.av.g.position.set(P.x,P.y,P.z);me.av.g.rotation.y=P.yaw+Math.PI;setAvatarHeld(me.av,heldItemId());me.av.update(dt,sp,P.pitch,P.sneak,mouse.l||mouse.r);me.av.tag.visible=false;}
  // held item swing / bob
  HELD.swing=Math.max(0,HELD.swing-dt*4.6);const sw=Math.sin(Math.min(1,HELD.swing)*Math.PI),mv=Math.min(1,sp/6),bob=Math.sin(performance.now()/110)*.012*mv*(P.onGround?1:0);
- HELD.pivot.rotation.set(.24-sw*.9+P.pitch*.08,.18-sw*.2,-sw*.2);HELD.pivot.position.set(.49,-.63+bob+sw*.025,-.18-sw*.12);
+ const ea=EAT.t>0?Math.min(1,EAT.t/.25):0,eb=EAT.t>0?Math.sin(EAT.t*30)*.02*ea:0; // eating: raise the food towards the mouth and chew
+ HELD.pivot.rotation.set(.24-sw*.9+P.pitch*.08+ea*.55,.18-sw*.2-ea*.25,-sw*.2);HELD.pivot.position.set(.49-ea*.3,-.63+bob+sw*.025+ea*.3+eb,-.18-sw*.12+ea*.06);
  // water look
  const wet=eyeInWater({x:camera.position.x,y:camera.position.y-0,z:camera.position.z},0);
  if(wet!==wetNow){wetNow=wet;wetEl.style.opacity=wet?1:0;WATERMAT.side=wet?THREE.DoubleSide:THREE.FrontSide;WATERMAT.needsUpdate=true;applyFog(wet);}
@@ -1505,7 +1522,7 @@ addEventListener('mousemove',e=>{if(!locked||G.screen!=='game')return;const s=.0
 addEventListener('mousedown',e=>{
  if(G.playing&&G.screen==='game'&&!locked&&e.target===canvas){relock();e.preventDefault();return;}
  if(!G.playing||G.screen!=='game'||!locked)return;
- if(e.button===0){mouse.l=true;mouse.lp=true;}else if(e.button===2){mouse.r=true;mouse.rp=true;}
+ if(e.button===0){mouse.l=true;mouse.lp=true;}else if(e.button===2){mouse.r=true;mouse.rp=true;lastRDown=performance.now();}
  else if(e.button===1&&G.mode==='creative'&&G.target){let id=getVoxel(G.target.x,G.target.y,G.target.z);if(id&&BLOCKS[id].torch)id=TORCH;if(id){const ex=creativeBar.indexOf(id);if(ex>=0)select(ex);else{creativeBar[sel]=id;refreshHotbar();}}}
  e.preventDefault();
 });
