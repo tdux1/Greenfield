@@ -68,6 +68,9 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
 #ui.dead{background:rgba(120,0,0,.55)}
 .keys{font-size:11px;line-height:1.6;color:#ddd;text-shadow:1px 1px #000;text-align:center;margin-top:12px}
 @media(max-width:600px){.slot{width:36px;height:36px}.slot canvas{width:28px;height:28px}#stats{width:280px;margin-left:-140px}.logo{font-size:34px}}
+#curItem{position:fixed;z-index:998;pointer-events:none;display:none;width:40px;height:40px;margin:-8px 0 0 -8px}#curItem canvas{width:40px;height:40px;image-rendering:pixelated}#curItem span{position:absolute;right:-2px;bottom:-2px;font:bold 14px var(--f);color:#fff;text-shadow:2px 2px #000}
+.cwrap{display:flex;align-items:center;justify-content:center;gap:16px;margin:6px 0}.cgrid{display:grid;gap:4px}.fcol{display:flex;flex-direction:column;align-items:center;gap:6px}.arrow{width:54px;height:18px;background:#222;border:2px solid #000;position:relative}.arrow i{display:block;height:100%;background:#f1b43a;transition:width .1s}.flame{width:22px;height:30px;background:#222;border:2px solid #000;position:relative;display:flex;align-items:flex-end}.flame i{display:block;width:100%;background:linear-gradient(#ffd24a,#f0612b)}.slot.big{width:68px;height:68px}.slot.big canvas{width:52px;height:52px}.rb{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-height:176px;overflow-y:auto;padding:2px}.rb .slot{width:100%;height:44px}.rb .slot canvas{width:32px;height:32px}.slot.dim{opacity:.35}
+#tip{position:fixed;z-index:999;pointer-events:none;display:none;background:rgba(18,4,30,.95);border:2px solid #3b1b73;color:#fff;font:13px var(--f);padding:6px 10px;max-width:250px;line-height:1.4;box-shadow:2px 2px 0 rgba(0,0,0,.5)}#tip b{display:block;font-size:14px;margin-bottom:2px}#tip span{display:block;color:#bbb}#tip .g{color:#7f7}#tip .y{color:#fd5}#tip .r{color:#f77}#tip .m{color:#9bf}
 </style></head><body>
 <canvas id="gl"></canvas>
 <div id="wet"></div><div id="hurt"></div>
@@ -76,7 +79,7 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
  <div id="stats"><div id="hearts"></div><div id="air"></div><div id="food"></div></div>
  <div id="hotbar"></div><div id="hotbarName"></div>
  <div id="chatLog"></div><input id="chatInput" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Type a message or /help">
- <div id="debug"></div><div id="online"></div><div id="toast"></div>
+ <div id="debug"></div><div id="online"></div><div id="toast"></div><div id="tip"></div>
 </div>
 <div id="ui" class="dirt">
  <div class="scr on" id="sTitle">
@@ -723,7 +726,7 @@ function resetChunks(){CH.gen++;for(const c of CH.map.values())disposeChunk(c);C
 canvas.addEventListener('webglcontextlost',e=>e.preventDefault());canvas.addEventListener('webglcontextrestored',()=>{resetChunks();streamChunks(P.x,P.z,true);});
 
 // ---- block icons, held block, selection box, particles ----
-function drawBlockIcon(cv,id){
+function drawBlockIcon(cv,id){cv._id=id;
  const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,40,40);if(id>=100){if(ITEMS[id]&&ITEMS[id].food&&FOODATLAS.img){x.imageSmoothingEnabled=false;x.drawImage(FOODATLAS.img,ITEMS[id].tile*64,0,64,64,2,2,36,36);}else if(ITEMATLAS.img&&ITEMS[id]){const t=ITEMS[id].tile;x.imageSmoothingEnabled=false;x.drawImage(ITEMATLAS.img,(t%8)*32,((t/8)|0)*32,32,32,4,4,32,32);}return;}if(id&&BLOCKS[id].torch){x.imageSmoothingEnabled=false;torchPixels(x,17,4,3);return;}
  if(!ATLAS.img||!id)return;x.imageSmoothingEnabled=false;
  const b=BLOCKS[id],kx=.5625,ky=.28125,kz=.625;
@@ -755,8 +758,8 @@ function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.blo
  if(HELD.own){HELD.item.geometry.dispose();HELD.own=false;}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
   if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(.02,.1,-.56);HELD.item.rotation.set(-.15,-.3,.08);}
-  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.206,.24,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
-   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(.0,.0,-.42);HELD.item.rotation.set(-.55,-.25,-.34);}}}
+  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
+   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,0,-.55);HELD.item.rotation.set(-.6,-.4,.1);}}}
 const EAT={t:0,last:0};
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
 function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
@@ -867,10 +870,8 @@ function makeVillager(){
   const legPivot=new THREE.Group();legPivot.position.set(side*.15,.73,0);g.add(legPivot);
   const leg=box(legPivot,.27,.72,.29,shoe,0,-.36,0);legs.push(legPivot);
  }
- const tagCanvas=document.createElement('canvas');tagCanvas.width=256;tagCanvas.height=64;const tx=tagCanvas.getContext('2d');
- tx.fillStyle='rgba(0,0,0,.5)';tx.fillRect(25,8,206,48);tx.fillStyle='#fff';tx.font='bold 26px monospace';tx.textAlign='center';tx.textBaseline='middle';tx.fillText('Villager',128,32);
- const tagTex=new THREE.CanvasTexture(tagCanvas),tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tagTex,transparent:true,depthTest:false}));tag.scale.set(1.15,.29,1);tag.position.y=2.35;g.add(tag);
- const v={g,head,headPivot,body,arms,legs,tag,phase:Math.random()*6.28,idle:Math.random()*6.28,home:null,target:null,wait:1,hp:20,maxHp:20,hitCd:0,hurt:0,dead:false,respawnT:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:0,panic:0,panicDir:{x:0,z:0},knock:0,offers:makeVillagerOffers()};
+
+ const v={g,head,headPivot,body,arms,legs,phase:Math.random()*6.28,idle:Math.random()*6.28,home:null,target:null,wait:1,hp:20,maxHp:20,hitCd:0,hurt:0,dead:false,respawnT:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:0,panic:0,panicDir:{x:0,z:0},knock:0,offers:makeVillagerOffers()};
  applyVillagerMaterials(v);return v;
 }
 function spawnVillagers(){
@@ -930,18 +931,146 @@ function attackRemote(target){if(!target||pvpCd>0||!net.inWorld)return false;pvp
 function receivePlayerHit(m){
  const kx=Number(m.kx)||0,kz=Number(m.kz)||0;
  if(String(m.targetId)===String(net.id)){hurt(Number(m.damage)||2,'Player combat',true);P.vx+=kx;P.vz+=kz;P.vy=Math.max(P.vy,1.6);}
- else{const r=net.remotes.get(String(m.targetId));if(r){r.hp=m.hp;r.kx=(r.kx||0)+kx;r.kz=(r.kz||0)+kz;r.hurt=.3;}}
- if(String(m.attackerId)===String(net.id))toast('Hit player: '+Math.max(0,Math.ceil(m.hp))+' HP');
+ else{const r=net.remotes.get(String(m.targetId));if(r){r.hp=m.hp;r.kx=(r.kx||0)+kx;r.kz=(r.kz||0)+kz;r.hurt=.3;hitFx(r.x,r.y+1.4,r.z,Number(m.damage)||2);}}
 }
 
 function attackVillager(v){
  if(!v||v.dead||v.hitCd>0)return false;
  const held=heldItemId(),dmg=itemDamage(held);v.hp=Math.max(0,v.hp-dmg);v.hitCd=.42;v.hurt=.34;v.panic=4.5;
  const dx=v.x-P.x,dz=v.z-P.z,d=Math.hypot(dx,dz)||1;v.panicDir={x:dx/d,z:dz/d};v.knockX=(v.knockX||0)+dx/d*5.2;v.knockZ=(v.knockZ||0)+dz/d*5.2;v.vy=3.1;
- damageHeldTool();toast(v.hp>0?'Villager: '+Math.ceil(v.hp)+' HP':'Villager defeated');HELD.swing=1;sfx('hurt');
- if(v.hp<=0){v.dead=true;v.respawnT=15;v.g.visible=false;}
+ damageHeldTool();HELD.swing=1;sfx('hurt');hitFx(v.x,v.y+1.3,v.z,dmg);
+ if(v.hp<=0){v.dead=true;v.respawnT=15;v.g.visible=false;hitFx(v.x,v.y+1,v.z,0,true);}
  return true;
 }
+
+// ===================== HIT EFFECTS =====================
+const POPS=[],HITMATS=[0xd01818,0x8a0c0c,0xff5a3c].map(c=>new THREE.MeshBasicMaterial({color:c}));
+function hitFx(x,y,z,dmg,death){
+ const n=death?18:9;
+ for(let i=0;i<n;i++){const mesh=new THREE.Mesh(PGEO,HITMATS[i%3]);mesh.position.set(x+(Math.random()-.5)*.5,y+(Math.random()-.5)*.5,z+(Math.random()-.5)*.5);scene.add(mesh);PARTS.push({m:mesh,v:new THREE.Vector3((Math.random()-.5)*4.2,1.2+Math.random()*3.2,(Math.random()-.5)*4.2),t:.55+Math.random()*.2});}
+ if(dmg>0){
+  const big=dmg>=5,c=document.createElement('canvas');c.width=160;c.height=64;const g=c.getContext('2d');
+  g.font='bold '+(big?44:36)+'px monospace';g.textAlign='center';g.textBaseline='middle';g.lineWidth=7;g.strokeStyle='#000';const txt='-'+(Math.round(dmg*10)/10);
+  g.strokeText(txt,80,34);g.fillStyle=big?'#ffd43b':'#ff4040';g.fillText(txt,80,34);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));sp.scale.set(big?1.25:1,big?.5:.4,1);sp.renderOrder=120;
+  sp.position.set(x+(Math.random()-.5)*.5,y+.5,z+(Math.random()-.5)*.5);scene.add(sp);POPS.push({s:sp,t:0,vx:(Math.random()-.5)*.8,vz:(Math.random()-.5)*.8});
+ }
+ hitMark=.18;
+}
+let hitMark=0;
+function updatePops(dt){
+ for(let i=POPS.length-1;i>=0;i--){const p=POPS[i];p.t+=dt;if(p.t>.9){scene.remove(p.s);p.s.material.map.dispose();p.s.material.dispose();POPS.splice(i,1);continue;}
+  p.s.position.y+=dt*(1.5-p.t);p.s.position.x+=p.vx*dt;p.s.position.z+=p.vz*dt;p.s.material.opacity=Math.min(1,(.9-p.t)/.35);}
+ if(hitMark>0){hitMark=Math.max(0,hitMark-dt);const c=$('cross');if(c)c.style.filter=hitMark>0?'drop-shadow(0 0 3px #f22) sepia(1) saturate(8) hue-rotate(-30deg)':'';}
+}
+
+// ===================== COWS =====================
+const COWS=[];let cowTex=null,cowTimer=0;
+function cowTexture(){
+ if(cowTex)return cowTex;const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');g.fillStyle='#5b3a26';g.fillRect(0,0,16,16);
+ let sd=7;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
+ for(let i=0;i<5;i++){g.fillStyle=i%2?'#efeae2':'#f6f2ea';g.fillRect(Math.floor(rnd()*12),Math.floor(rnd()*12),3+Math.floor(rnd()*4),3+Math.floor(rnd()*4));}
+ for(let i=0;i<14;i++){g.fillStyle='#3f2616';g.fillRect(Math.floor(rnd()*16),Math.floor(rnd()*16),1,1);}
+ cowTex=new THREE.CanvasTexture(c);cowTex.magFilter=THREE.NearestFilter;cowTex.minFilter=THREE.NearestFilter;return cowTex;
+}
+function makeCow(){
+ const g=new THREE.Group(),mats=[],M=(o)=>{const m=new THREE.MeshLambertMaterial(o);mats.push(m);return m;};
+ const hide=M({map:cowTexture()}),dark=M({color:0x3b2616}),snout=M({color:0xd9a38a}),white=M({color:0xf1ede6}),pink=M({color:0xe8a0a8});
+ const box=(p,w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);p.add(m);return m;};
+ const body=box(g,.72,.66,1.15,hide,0,.98,0);
+ box(g,.4,.14,.26,pink,0,.6,-.28); // udder
+ const headPivot=new THREE.Group();headPivot.position.set(0,1.22,.62);g.add(headPivot);
+ box(headPivot,.5,.46,.44,hide,0,0,.18);box(headPivot,.3,.2,.12,snout,0,-.12,.43);
+ box(headPivot,.07,.07,.07,dark,-.12,-.1,.5);box(headPivot,.07,.07,.07,dark,.12,-.1,.5);
+ box(headPivot,.06,.06,.06,dark,-.25,.06,.34);box(headPivot,.06,.06,.06,dark,.25,.06,.34); // eyes
+ box(headPivot,.07,.14,.07,white,-.27,.3,.1);box(headPivot,.07,.14,.07,white,.27,.3,.1); // horns
+ const legs=[];for(const [x,z] of [[-.22,.4],[.22,.4],[-.22,-.4],[.22,-.4]]){const p=new THREE.Group();p.position.set(x,.68,z);g.add(p);box(p,.2,.68,.2,dark,0,-.34,0);box(p,.21,.14,.21,white,0,-.61,0);legs.push(p);}
+ box(g,.08,.4,.08,dark,0,1.05,-.6).rotation.x=.4; // tail
+ return {g,body,headPivot,legs,mats,hp:10,maxHp:10,hitCd:0,hurt:0,dead:false,deathT:0,phase:Math.random()*6.28,idle:Math.random()*6.28,wait:1+Math.random()*4,target:null,panic:0,panicDir:{x:0,z:0},knockX:0,knockZ:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,h:1.3,onGround:false,hitX:false,hitZ:false,yaw:Math.random()*6.28,moo:3+Math.random()*10};
+}
+function cowSpot(minR,maxR){
+ for(let tries=0;tries<12;tries++){const a=Math.random()*Math.PI*2,r=minR+Math.random()*(maxR-minR),x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r,y=surfaceY(x,z);
+  if(getVoxel(Math.floor(x+.5),Math.floor(y-.2),Math.floor(z+.5))===WATER||getVoxel(Math.floor(x+.5),Math.floor(y+.2),Math.floor(z+.5))===WATER)continue;return {x,z,y:y+.02};}
+ return null;
+}
+function spawnCow(minR=22,maxR=90){
+ const sp=cowSpot(minR,maxR);if(!sp)return null;const c=makeCow();c.x=sp.x;c.z=sp.z;c.y=sp.y;c.g.position.set(c.x,c.y,c.z);c.g.rotation.y=c.yaw;scene.add(c.g);COWS.push(c);return c;
+}
+function spawnCows(){if(COWS.length)return;for(let i=0;i<14;i++)spawnCow(14,80);}
+function removeCow(c){scene.remove(c.g);c.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});for(const m of c.mats)m.dispose();const i=COWS.indexOf(c);if(i>=0)COWS.splice(i,1);}
+function clearCows(){while(COWS.length)removeCow(COWS[0]);}
+function updateCows(dt){
+ if(!G.playing)return;
+ cowTimer-=dt;if(cowTimer<=0){cowTimer=6;if(COWS.length<14)spawnCow(35,95);}
+ for(let i=COWS.length-1;i>=0;i--){const c=COWS[i];
+  c.hitCd=Math.max(0,c.hitCd-dt);c.hurt=Math.max(0,c.hurt-dt);
+  if(c.dead){c.deathT+=dt;c.g.rotation.z=Math.min(1.5,c.deathT*3.2);c.g.position.y=c.y;if(c.deathT>.9){removeCow(c);}continue;}
+  const pd=Math.hypot(P.x-c.x,P.z-c.z);
+  if(pd>115){removeCow(c);continue;}
+  c.idle+=dt;c.wait-=dt;c.panic=Math.max(0,c.panic-dt);c.moo-=dt;
+  if(c.moo<=0){c.moo=8+Math.random()*14;if(pd<14)sfx('place');}
+  if(c.panic>0){c.target={x:c.x+c.panicDir.x*8,z:c.z+c.panicDir.z*8};}
+  else if(c.wait<=0){if(c.target){c.target=null;c.wait=1.5+Math.random()*4;}else{const a=Math.random()*6.28;c.target={x:c.x+Math.cos(a)*4,z:c.z+Math.sin(a)*4};c.wait=2+Math.random()*2.5;}}
+  let speed=0,dx=0,dz=0;
+  if(c.target){dx=c.target.x-c.x;dz=c.target.z-c.z;const d=Math.hypot(dx,dz);if(d>.2){speed=c.panic>0?3.6:.9;dx/=d;dz/=d;c.yaw=Math.atan2(dx,dz);
+    // don't wander into water
+    const wx=Math.floor(c.x+dx*.9+.5),wz=Math.floor(c.z+dz*.9+.5);if(c.panic<=0&&getVoxel(wx,Math.floor(c.y-.3),wz)===WATER){c.target=null;speed=0;}}else{c.target=null;if(c.panic>0)c.panic=0;}}
+  c.vx=dx*speed+c.knockX;c.vz=dz*speed+c.knockZ;c.knockX*=Math.exp(-5*dt);c.knockZ*=Math.exp(-5*dt);
+  if(speed>.1&&c.onGround){const ax=c.x+dx*.5,az=c.z+dz*.5;if(boxHits(ax,c.y+.02,az,1.2)&&!boxHits(ax,c.y+1.02,az,.5))c.vy=6.2;}
+  c.vy-=18*dt;moveBody(c,dt);
+  const floor=surfaceY(c.x,c.z,c.y+.25);if(c.y<floor){c.y=floor;c.vy=0;c.onGround=true;}
+  const walk=Math.min(1,Math.hypot(c.vx,c.vz)/.9),sw=Math.sin(c.idle*(c.panic>0?12:6))*walk*.6;
+  c.legs[0].rotation.x=sw;c.legs[3].rotation.x=sw;c.legs[1].rotation.x=-sw;c.legs[2].rotation.x=-sw;
+  c.headPivot.rotation.x=Math.sin(c.idle*1.1)*.05+(c.target?0:.25*Math.max(0,Math.sin(c.idle*.45)));
+  c.g.position.set(c.x,c.y,c.z);c.g.rotation.y=c.yaw;
+  const flash=c.hurt>0&&(c.hurt%.12<.06);for(const m of c.mats)if(m.color)m.color.setHex(flash?0xff6a6a:m.userData.base===undefined?(m.userData.base=m.color.getHex()):m.userData.base);
+ }
+}
+function aimedCow(maxDist=3.2){
+ if(!COWS.length)return null;const e=eyePos(),d=lookDir();let best=null,bestT=maxDist;
+ for(const c of COWS){if(c.dead)continue;const rx=c.x-e[0],ry=c.y+.85-e[1],rz=c.z-e[2],t=rx*d[0]+ry*d[1]+rz*d[2];if(t<0||t>bestT)continue;
+  const px=rx-d[0]*t,py=ry-d[1]*t,pz=rz-d[2]*t;if(px*px+py*py+pz*pz>.75*.75)continue;
+  const wall=castVoxel(e[0],e[1],e[2],d[0],d[1],d[2],t,false);if(wall&&wall.t<t-.12)continue;best=c;bestT=t;}
+ return best;
+}
+function attackCow(c){
+ if(!c||c.dead||c.hitCd>0)return false;
+ const dmg=itemDamage(heldItemId());c.hp=Math.max(0,c.hp-dmg);c.hitCd=.42;c.hurt=.34;c.panic=5;
+ const dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz)||1;c.panicDir={x:dx/d,z:dz/d};c.knockX+=dx/d*5;c.knockZ+=dz/d*5;c.vy=3;
+ damageHeldTool();HELD.swing=1;sfx('hurt');hitFx(c.x,c.y+1.1,c.z,dmg);
+ if(c.hp<=0){c.dead=true;c.deathT=0;hitFx(c.x,c.y+.9,c.z,0,true);
+  const n=1+Math.floor(Math.random()*3);for(let i=0;i<n;i++)spawnDrop(131,c.x,c.y+.7,c.z,(Math.random()-.5)*2.5,3+Math.random()*1.5,(Math.random()-.5)*2.5,.5,undefined);}
+ return true;
+}
+
+// ===================== ITEM TOOLTIPS =====================
+const MAT_DESC={100:'A basic crafting material. Used for tool handles.',101:'Fuel for furnaces. Burns for one smelt.',102:'Smelted from Iron Ore. Used to craft iron tools.',103:'Smelted from Gold Ore. Used to craft golden tools.',104:'A rare gem. Crafts the strongest tools.',105:'Villagers trade valuable goods for emeralds.',106:'A blue dye stone from Lapis Ore.',107:'A glowing red dust from Redstone Ore.',108:'Bright dust that shines in the dark.'};
+const BLK_DESC={'Crafting Table':'Right-click to open all crafting recipes.','Furnace':'Right-click to smelt ores and cook food. Needs coal or logs as fuel.','Torch':'Lights up the area. Can be placed on floors and walls.','Glowstone':'A bright light source.','Glass':'See-through. Smelt sand to make it.','Ice':'A slippery see-through block.','Obsidian':'Extremely hard. Takes a long time to mine.','Water':'Flows and spreads.','Leaves':'Grows on trees.','Marble':'A smooth decorative stone.'};
+const NEED_NAME=['any tool','a wooden pickaxe or better','a stone pickaxe or better','an iron pickaxe or better','a diamond pickaxe'];
+const TOOL_USE={pick:'Mines stone and ores.',axe:'Chops wood and planks quickly.',shovel:'Digs dirt, sand and snow quickly.',sword:'The best weapon for combat.'};
+function tipHTML(id){
+ const it=id>=100?ITEMS[id]:BLOCKS[id];if(!it||!id)return '';let h='<b>'+it.name+'</b>';const L=(t,c)=>{h+='<span'+(c?' class="'+c+'"':'')+'>'+t+'</span>';};
+ if(id>=100){
+  if(it.tool){const tier=TIERS[Math.floor((id-110)/4)];L(TOOL_USE[it.tool]);L('Tier: '+tier[0],'m');L('Attack damage: '+itemDamage(id).toFixed(1),'g');L('Mining speed: x'+it.speed,'g');L('Durability: '+it.dur,'y');}
+  else if(it.food){L(id===131?'Raw. Cook it in a furnace for better healing.':id===132?'A hearty cooked meal.':'Fresh baked.');L('Restores '+it.hunger+' hunger and '+it.heal+' HP','g');L('Hold right-click to eat','m');}
+  else L(MAT_DESC[id]||'A crafting material.');
+ }else{
+  L(BLK_DESC[it.name]||'A placeable block.');
+  if(it.light)L('Light level: '+it.light,'y');
+  if(it.tool&&it.hard>0)L('Best tool: '+it.tool+(it.need?' ('+NEED_NAME[it.need]+')':''),'m');
+  if(it.hard>0)L('Hardness: '+it.hard,'');
+ }
+ return h;
+}
+(function(){
+ const tip=$('tip');let cur='';
+ const find=e=>{const row=e.target.closest&&e.target.closest('.slot,.recipe');if(!row)return 0;const cv=row.querySelector('canvas');return cv&&cv._id||0;};
+ const extra=e=>{const row=e.target.closest&&e.target.closest('.slot');return row&&row.dataset.extra||'';};
+ const place=e=>{const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+16,y=e.clientY+16;if(x+w>innerWidth-4)x=e.clientX-w-12;if(y+h>innerHeight-4)y=innerHeight-h-4;tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px';};
+ document.addEventListener('mousemove',e=>{if(locked){tip.style.display='none';cur='';return;}const id=find(e);if(!id){tip.style.display='none';cur='';return;}const ex=extra(e),key=id+'|'+ex;if(key!==cur){cur=key;tip.innerHTML=tipHTML(id)+(ex?'<span class="m">'+ex+'</span>':'');}tip.style.display='block';place(e);});
+ document.addEventListener('mouseleave',()=>{tip.style.display='none';cur='';});
+ document.addEventListener('click',()=>{cur='';},true);
+})();
 // ===================== SETTINGS =====================
 const $=id=>document.getElementById(id);
 const DEFAULTS={fov:75,render:MOB?4:6,sens:100,vol:60,bright:60,bob:true,names:true,parts:true,drs:true};
@@ -992,8 +1121,10 @@ const countAny=ids=>ids.reduce((s,id)=>s+countOf(id),0);
 const countOf=id=>inv.reduce((s,it)=>s+(it&&it.id===id?it.count:0),0);
 function takeItems(id,n){for(let i=0;i<inv.length&&n>0;i++){const it=inv[i];if(it&&it.id===id){const t=Math.min(n,it.count);it.count-=t;n-=t;if(!it.count)inv[i]=null;}}refreshHotbar();}
 function takeAny(ids,n){for(const id of ids){const t=Math.min(countOf(id),n);if(t){takeItems(id,t);n-=t;}if(n<=0)break;}}
-function persist(){try{localStorage.setItem('gf5_save',JSON.stringify({mode:G.mode,inv,creativeBar,food:G.food}));}catch(e){}}
+const FURN={inp:null,fuel:null,out:null,burn:0,burnMax:1,prog:0,dirty:false};
+function persist(){try{localStorage.setItem('gf5_save',JSON.stringify({mode:G.mode,inv,creativeBar,food:G.food,furn:{inp:FURN.inp,fuel:FURN.fuel,out:FURN.out}}));}catch(e){}}
 try{const sv=JSON.parse(localStorage.getItem('gf5_save')||'null');if(sv){if(sv.mode==='survival'||sv.mode==='creative')G.mode=sv.mode;if(Number.isFinite(sv.food))G.food=Math.max(0,Math.min(20,sv.food));if(Array.isArray(sv.inv))sv.inv.slice(0,33).forEach((it,i)=>{if(it&&((it.id>0&&it.id<=NB&&it.id!==WATER)||ITEMS[it.id])&&it.count>0){inv[i]={id:it.id|0,count:Math.min(64,it.count|0)};if(it.id>=110)inv[i].dur=it.dur!=null?it.dur|0:ITEMS[it.id].dur;}});if(Array.isArray(sv.creativeBar))sv.creativeBar.slice(0,9).forEach((v,i)=>{creativeBar[i]=(v>=0&&(v<=NB||ITEMS[v]))?v|0:0;});}}catch(e){}
+try{const sv=JSON.parse(localStorage.getItem('gf5_save')||'null');if(sv&&sv.furn)for(const k of ['inp','fuel','out']){const it=sv.furn[k];if(it&&it.count>0&&((it.id>0&&it.id<=NB)||ITEMS[it.id]))FURN[k]={id:it.id|0,count:Math.min(64,it.count|0)};}}catch(e){}
 
 // ===================== SOUND =====================
 let AC=null;
@@ -1074,43 +1205,172 @@ function drawStats(){
 }
 // ----- creative picker, crafting (hand + crafting table), furnace -----
 const LOGS=[5,22,23],PLANKS=[8,29];
-const RECIPES=[{o:[8,4],i:[[LOGS,1]],hand:1},{o:[100,4],i:[[PLANKS,2]],hand:1},{o:[30,1],i:[[PLANKS,4]],hand:1},{o:[31,1],i:[[[7],8]]},{o:[9,2],i:[[[7],2]]},{o:[24,4],i:[[[3],4]]},{o:[28,1],i:[[[4],4]]},{o:[19,1],i:[[[108],4]]}];
-[PLANKS,[7],[102],[103],[104]].forEach((m,ti)=>[[0,3,2],[1,3,2],[2,1,2],[3,2,1]].forEach(([k,mn,sn])=>RECIPES.push({o:[110+ti*4+k,1],i:[[m,mn],[[100],sn]]})));
-RECIPES.push({o:[TORCH,4],i:[[[101],1],[[100],1]],hand:1}); // 1 coal + 1 stick = 4 torches
-const SMELT=[{i:12,o:102},{i:13,o:103},{i:4,o:18},{i:7,o:3}];
-let invKind='inv',furnaceJob=null;
-const ingText=ing=>ing.map(([ids,n])=>n+' '+nameOf(ids[0])+(ids.length>1?' (any)':'')).join(' + ');
-function iconEl(id){const c=document.createElement('canvas');c.width=c.height=40;c.style.cssText='width:34px;height:34px;image-rendering:pixelated;flex:none';drawBlockIcon(c,id);return c;}
-function giveOrDrop(id,n){if(!giveItem(id,n)){const e=eyePos();spawnDrop(id,e[0],e[1]-.3,e[2],0,2,0,.5);}}
-function furnaceFuelId(){if(countOf(101)>0)return 101;return LOGS.find(id=>countOf(id)>0)||0;}
-function startSmelt(sm){
- if(furnaceJob||countOf(sm.i)<1)return;const fuel=furnaceFuelId();if(!fuel)return;
- takeItems(sm.i,1);takeItems(fuel,1);furnaceJob={out:sm.o,t:0,duration:3};sfx('place');openInventory('furnace');
+// ---- crafting: shaped recipes (placement matters, mirrored allowed) and shapeless lists ----
+const CRAFT=[];
+const shaped=(o,n,rows,key)=>CRAFT.push({o:[o,n],rows,key,w:rows[0].length,h:rows.length});
+const shapeless=(o,n,list)=>CRAFT.push({o:[o,n],list});
+shapeless(8,4,[LOGS]);
+shaped(100,4,['P','P'],{P:PLANKS});
+shaped(30,1,['PP','PP'],{P:PLANKS});
+shaped(31,1,['CCC','C C','CCC'],{C:[7]});
+shapeless(9,2,[[7],[7]]);
+shaped(24,4,['SS','SS'],{S:[3]});
+shaped(28,1,['AA','AA'],{A:[4]});
+shaped(19,1,['DD','DD'],{D:[108]});
+shaped(TORCH,4,['C','S'],{C:[101],S:[100]});
+[PLANKS,[7],[102],[103],[104]].forEach((m,ti)=>{
+ const o=k=>110+ti*4+k;
+ shaped(o(0),1,['MMM',' S ',' S '],{M:m,S:[100]});
+ shaped(o(1),1,['MM','MS',' S'],{M:m,S:[100]});
+ shaped(o(2),1,['M','S','S'],{M:m,S:[100]});
+ shaped(o(3),1,['M','M','S'],{M:m,S:[100]});
+});
+const SMELT=[{i:12,o:102},{i:13,o:103},{i:4,o:18},{i:7,o:3},{i:131,o:132}];
+const SMELT_T=3,fuelTime=id=>id===101?24:LOGS.includes(id)?6:PLANKS.includes(id)?3:id===100?1.5:0;
+let invKind='inv',CUR=null,craftW=2,craftGrid=Array(4).fill(null),rbScroll=0;
+const mkStack=(id,n)=>{const st={id,count:n};if(id>=110&&ITEMS[id]&&ITEMS[id].dur)st.dur=ITEMS[id].dur;return st;};
+function matchCraft(grid,w){
+ let x0=w,y0=w,x1=-1,y1=-1;const items=[];
+ for(let y=0;y<w;y++)for(let x=0;x<w;x++){const c=grid[y*w+x];if(c){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);items.push(c.id);}}
+ if(!items.length)return null;const bw=x1-x0+1,bh=y1-y0+1;
+ for(const r of CRAFT){
+  if(r.list){if(r.list.length!==items.length)continue;const used=new Set();let ok=true;for(const ids of r.list){const j=items.findIndex((id,k)=>!used.has(k)&&ids.includes(id));if(j<0){ok=false;break;}used.add(j);}if(ok)return r;continue;}
+  if(r.w!==bw||r.h!==bh)continue;
+  for(const mir of [0,1]){let ok=true;
+   for(let y=0;y<bh&&ok;y++)for(let x=0;x<bw;x++){const ch=r.rows[y][mir?bw-1-x:x],c=grid[(y0+y)*w+x0+x];if(ch===' '){if(c){ok=false;break;}}else if(!c||!r.key[ch].includes(c.id)){ok=false;break;}}
+   if(ok)return r;}
+ }
+ return null;
 }
+const fitsGrid=(r,w)=>r.list?r.list.length<=w*w:(r.w<=w&&r.h<=w);
+function recipeNeeds(r){ // [[ids,count],...]
+ if(r.list)return r.list.map(ids=>[ids,1]);const m={};for(const row of r.rows)for(const ch of row)if(ch!==' ')m[ch]=(m[ch]||0)+1;return Object.keys(m).map(k=>[r.key[k],m[k]]);
+}
+const ingName=ids=>nameOf(ids[0])+(ids.length>1?' (any)':'');
+const ingText=ing=>ing.map(([ids,n])=>n+' '+ingName(ids)).join(' + ');
+function canCraft(r){return recipeNeeds(r).every(([ids,n])=>countAny(ids)>=n);}
+function iconEl(id){const c=document.createElement('canvas');c.width=c.height=40;c.style.cssText='width:34px;height:34px;image-rendering:pixelated;flex:none';drawBlockIcon(c,id);return c;}
+function giveOrDrop(id,n){const left=addStack(mkStack(id,n));if(left>0)dropStack({id,count:left});}
+// ---- stacks, cursor, helpers ----
+function addStackRange(st,from,to){
+ const ms=maxStack(st.id);
+ if(ms>1)for(let i=from;i<to&&st.count>0;i++){const t=inv[i];if(t&&t.id===st.id&&t.count<ms){const m=Math.min(st.count,ms-t.count);t.count+=m;st.count-=m;}}
+ for(let i=from;i<to&&st.count>0;i++){if(!inv[i]){const m=Math.min(st.count,ms),n={id:st.id,count:m};if(st.dur!=null)n.dur=st.dur;inv[i]=n;st.count-=m;}}
+ return st.count;
+}
+function addStack(st){const left=addStackRange(st,0,33);refreshHotbar();return left;}
+function dropStack(st){const e=eyePos(),n=Math.min(64,st.count);for(let k=0;k<n;k++)spawnDrop(st.id,e[0],e[1]-.3,e[2],(Math.random()-.5)*2,2,(Math.random()-.5)*2,.6,st.dur);}
+function roomFor(id,n){const ms=maxStack(id);let r=0;for(const t of inv){if(!t)r+=ms;else if(t.id===id&&ms>1)r+=ms-t.count;}return r>=n;}
+function flushStuff(){
+ const all=[CUR,...craftGrid];CUR=null;craftGrid=craftGrid.map(()=>null);
+ for(const st of all)if(st&&st.count>0){const left=addStack(st);if(left>0)dropStack(st);}
+ persist();
+}
+// ---- furnace: input + fuel + output, keeps burning while the screen is closed ----
 function tickFurnace(dt){
- if(!furnaceJob)return;furnaceJob.t+=dt;
- if(furnaceJob.t>=furnaceJob.duration){const out=furnaceJob.out;furnaceJob=null;giveOrDrop(out,1);sfx('craft');if(G.screen==='inv'&&invKind==='furnace')openInventory('furnace');return;}
- if(G.screen==='inv'&&invKind==='furnace'){const bar=$('furnaceProgress');if(bar)bar.style.width=Math.min(100,furnaceJob.t/furnaceJob.duration*100)+'%';const status=$('furnaceStatus');if(status)status.textContent='Smelting... '+Math.ceil(furnaceJob.duration-furnaceJob.t)+'s';}
+ const F=FURN,rec=F.inp&&SMELT.find(s=>s.i===F.inp.id);
+ const canOut=!!rec&&(!F.out||(F.out.id===rec.o&&F.out.count<64));
+ if(F.burn>0)F.burn=Math.max(0,F.burn-dt);
+ if(canOut&&F.burn<=0&&F.fuel&&fuelTime(F.fuel.id)>0){F.burnMax=F.burn=fuelTime(F.fuel.id);F.fuel.count--;if(F.fuel.count<=0)F.fuel=null;F.dirty=true;}
+ if(canOut&&F.burn>0){F.prog+=dt;if(F.prog>=SMELT_T){F.prog=0;F.inp.count--;if(F.inp.count<=0)F.inp=null;if(F.out)F.out.count++;else F.out={id:rec.o,count:1};F.dirty=true;sfx('place');persist();}}
+ else if(F.prog>0)F.prog=Math.max(0,F.prog-dt*2);
+ if(G.screen==='inv'&&invKind==='furnace'){
+  if(F.dirty){F.dirty=false;openInventory('furnace',true);return;}
+  const pb=$('fProg'),fl=$('fFlame');if(pb)pb.style.width=Math.min(100,F.prog/SMELT_T*100)+'%';if(fl)fl.style.height=(F.burn>0?Math.round(F.burn/F.burnMax*100):0)+'%';
+ }
 }
 function addRow(p,id,text,ok,label,fn){const row=document.createElement('div');row.className='recipe';const l=document.createElement('div');l.style.cssText='display:flex;align-items:center;gap:8px;flex:1;min-width:0';const t=document.createElement('span');t.textContent=text;l.append(iconEl(id),t);const b=document.createElement('button');b.className='btn'+(ok?' go':'');b.textContent=label;b.disabled=!ok;b.onclick=fn;row.append(l,b);p.appendChild(row);}
-let heldSlot=-1;
 function fillSlot(s,it){drawBlockIcon(s.firstChild,it?it.id:0);s.querySelector('.n').textContent=(it&&it.count>1)?it.count:'';const bar=s.querySelector('.bar');if(it&&it.dur!=null){const f=it.dur/ITEMS[it.id].dur;bar.style.display=f<1?'block':'none';bar.style.width=Math.round(30*f)+'px';bar.style.background=f>.5?'#6f6':f>.2?'#fc4':'#f44';}else bar.style.display='none';}
-function slotClick(i){
- if(heldSlot<0){if(inv[i])heldSlot=i;}
- else if(heldSlot===i)heldSlot=-1;
- else{const a=inv[heldSlot],b=inv[i];
-  if(a&&b&&a.id===b.id&&maxStack(a.id)>1){const t=Math.min(a.count,maxStack(a.id)-b.count);b.count+=t;a.count-=t;if(!a.count)inv[heldSlot]=null;}
-  else{inv[heldSlot]=b;inv[i]=a;}
-  heldSlot=-1;}
- refreshHotbar();openInventory(invKind);
+
+// ---- slot UI: left click = pick up / place / swap, right click = half / one, shift click = quick move ----
+const curEl=document.createElement('div');curEl.id='curItem';curEl.innerHTML='<canvas width="40" height="40"></canvas><span></span>';document.body.appendChild(curEl);
+function drawCursor(){if(!CUR){curEl.style.display='none';return;}drawBlockIcon(curEl.firstChild,CUR.id);curEl.lastChild.textContent=CUR.count>1?CUR.count:'';curEl.style.display='block';}
+addEventListener('mousemove',e=>{curEl.style.left=e.clientX+'px';curEl.style.top=e.clientY+'px';});
+function afterChange(){refreshHotbar();persist();drawCursor();openInventory(invKind,true);}
+const invRef=i=>({kind:'inv',i,g:()=>inv[i],s:v=>{inv[i]=v;},ok:()=>true});
+const gridRef=i=>({kind:'grid',g:()=>craftGrid[i],s:v=>{craftGrid[i]=v;},ok:()=>true});
+const furnRef=(k)=>({kind:k,g:()=>FURN[k==='inp'?'inp':k==='fuel'?'fuel':'out'],s:v=>{FURN[k==='inp'?'inp':k==='fuel'?'fuel':'out']=v;},ok:st=>k==='inp'?SMELT.some(x=>x.i===st.id):k==='fuel'?fuelTime(st.id)>0:false});
+function craftOnce(){const r=matchCraft(craftGrid,craftW);if(!r)return null;for(let i=0;i<craftGrid.length;i++){const c=craftGrid[i];if(c){c.count--;if(c.count<=0)craftGrid[i]=null;}}return mkStack(r.o[0],r.o[1]);}
+function takeCraftOut(shift){
+ const r=matchCraft(craftGrid,craftW);if(!r)return;const out=mkStack(r.o[0],r.o[1]);
+ if(shift){for(let n=0;n<64;n++){const rr=matchCraft(craftGrid,craftW);if(!rr)break;const o=mkStack(rr.o[0],rr.o[1]);if(!roomFor(o.id,o.count))break;craftOnce();addStack(o);}sfx('craft');}
+ else{if(CUR&&!(CUR.id===out.id&&maxStack(out.id)>1&&CUR.count+out.count<=maxStack(out.id)))return;craftOnce();if(CUR)CUR.count+=out.count;else CUR=out;sfx('craft');}
+ afterChange();
 }
-function invGrid(parent){ // 24 storage slots (8 x 3) + the 9 hotbar slots; click one slot then another to move / merge / swap
- const mk=(from,to,cols,label)=>{const l=document.createElement('div');l.className='lbl';l.style.margin='6px 0 3px';l.textContent=label;parent.appendChild(l);const g=document.createElement('div');g.className='igrid';g.style.gridTemplateColumns='repeat('+cols+',1fr)';
-  for(let i=from;i<to;i++){const s=document.createElement('div');s.className='slot'+(heldSlot===i?' on':'');const c=document.createElement('canvas');c.width=c.height=40;const n=document.createElement('span');n.className='n';const b=document.createElement('i');b.className='bar';s.append(c,n,b);s.title=inv[i]?nameOf(inv[i].id):'';s.onclick=()=>slotClick(i);fillSlot(s,inv[i]);g.appendChild(s);}parent.appendChild(g);};
- mk(9,33,8,'Backpack (24 slots)');mk(0,9,9,'Hotbar');
+function takeFurnOut(shift){
+ const o=FURN.out;if(!o)return;
+ if(shift){const left=addStackRange(o,0,33);if(left<=0)FURN.out=null;}
+ else if(!CUR){CUR=o;FURN.out=null;}
+ else if(CUR.id===o.id&&maxStack(o.id)>1){const m=Math.min(o.count,maxStack(o.id)-CUR.count);CUR.count+=m;o.count-=m;if(o.count<=0)FURN.out=null;}
+ afterChange();
 }
-function openInventory(kind){
- if(!G.playing||G.dead)return;invKind=kind||(G.mode==='creative'?'inv':'hand');const body=$('invBody');body.innerHTML='';const p=document.createElement('div');p.className='panel';body.appendChild(p);
+function quickMove(ref){
+ const st=ref.g();if(!st)return;
+ if(ref.kind==='inv'){
+  if(invKind==='furnace'){
+   const tgt=SMELT.some(x=>x.i===st.id)?'inp':fuelTime(st.id)>0?'fuel':null;
+   if(tgt){const cur=FURN[tgt];if(!cur){FURN[tgt]=st;inv[ref.i]=null;}else if(cur.id===st.id){const m=Math.min(st.count,64-cur.count);cur.count+=m;st.count-=m;if(st.count<=0)inv[ref.i]=null;}afterChange();return;}
+  }
+  const [a,b]=ref.i<9?[9,33]:[0,9];addStackRange(st,a,b);if(st.count<=0)inv[ref.i]=null;
+ }else{const left=addStackRange(st,0,33);if(left<=0)ref.s(null);}
+ afterChange();
+}
+function slotMouse(ref,e){
+ e.preventDefault();const right=e.button===2;
+ if(ref.kind==='out'){ref.take(e.shiftKey);return;}
+ const st=ref.g();
+ if(e.shiftKey&&st){quickMove(ref);return;}
+ if(!right){
+  if(!CUR){if(st){CUR=st;ref.s(null);}}
+  else if(!ref.ok(CUR)){return;}
+  else if(!st){ref.s(CUR);CUR=null;}
+  else if(st.id===CUR.id&&maxStack(st.id)>1){const t=Math.min(CUR.count,maxStack(st.id)-st.count);st.count+=t;CUR.count-=t;if(CUR.count<=0)CUR=null;}
+  else{ref.s(CUR);CUR=st;}
+ }else{
+  if(!CUR){if(st){const h=Math.ceil(st.count/2),n={id:st.id,count:h};if(st.dur!=null)n.dur=st.dur;st.count-=h;if(st.count<=0)ref.s(null);CUR=n;}}
+  else if(!ref.ok(CUR)){return;}
+  else if(!st){const one={id:CUR.id,count:1};if(CUR.dur!=null)one.dur=CUR.dur;ref.s(one);CUR.count--;if(CUR.count<=0)CUR=null;}
+  else if(st.id===CUR.id&&maxStack(st.id)>1&&st.count<maxStack(st.id)){st.count++;CUR.count--;if(CUR.count<=0)CUR=null;}
+  else{ref.s(CUR);CUR=st;}
+ }
+ afterChange();
+}
+function slotEl(ref,cls){
+ const s=document.createElement('div');s.className='slot'+(cls?' '+cls:'');const c=document.createElement('canvas');c.width=c.height=40;const n=document.createElement('span');n.className='n';const b=document.createElement('i');b.className='bar';s.append(c,n,b);
+ fillSlot(s,ref.g?ref.g():null);s.addEventListener('mousedown',e=>slotMouse(ref,e));s.addEventListener('contextmenu',e=>e.preventDefault());return s;
+}
+function invGrid(parent){
+ const mk=(from,to,cols,label)=>{const l=document.createElement('div');l.className='lbl';l.style.margin='8px 0 3px';l.textContent=label;parent.appendChild(l);const g=document.createElement('div');g.className='igrid';g.style.gridTemplateColumns='repeat('+cols+',1fr)';for(let i=from;i<to;i++)g.appendChild(slotEl(invRef(i)));parent.appendChild(g);};
+ mk(9,33,8,'Backpack');mk(0,9,9,'Hotbar');
+}
+// recipe book: click = fill the grid from your inventory, shift+click = craft as many as possible
+function autoFill(r){
+ for(let i=0;i<craftGrid.length;i++){const c=craftGrid[i];if(c){const left=addStack(c);if(left>0)dropStack(c);craftGrid[i]=null;}}
+ const avail=new Map(),need=[];const cells=[];
+ if(r.list)r.list.forEach((ids,k)=>cells.push({ids,pos:k}));
+ else for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const ch=r.rows[y][x];if(ch!==' ')cells.push({ids:r.key[ch],pos:y*craftW+x});}
+ const have=id=>avail.has(id)?avail.get(id):countOf(id);
+ for(const c of cells){const id=c.ids.find(i=>have(i)>0);if(!id)return false;avail.set(id,have(id)-1);need.push([id,c.pos]);}
+ for(const [id,pos] of need){takeItems(id,1);craftGrid[pos]=mkStack(id,1);}
+ return true;
+}
+function recipeBook(parent){
+ const l=document.createElement('div');l.className='lbl';l.style.margin='10px 0 3px';l.textContent='Recipe book - click to fill the grid, Shift+click to craft the most you can';parent.appendChild(l);
+ const box=document.createElement('div');box.className='rb';
+ for(const r of CRAFT){if(!fitsGrid(r,craftW))continue;const ok=canCraft(r);
+  const s=document.createElement('div');s.className='slot'+(ok?'':' dim');const c=document.createElement('canvas');c.width=c.height=40;const n=document.createElement('span');n.className='n';n.textContent=r.o[1]>1?r.o[1]:'';s.append(c,n);drawBlockIcon(c,r.o[0]);
+  s.dataset.extra='Needs: '+ingText(recipeNeeds(r))+(r.list?'':' (shaped)');
+  s.addEventListener('mousedown',e=>{e.preventDefault();if(!canCraft(r)){toast('Missing ingredients');return;}
+   if(e.shiftKey){for(let k=0;k<64;k++){if(!canCraft(r)||!roomFor(r.o[0],r.o[1]))break;if(!autoFill(r))break;const o=craftOnce();if(!o)break;addStack(o);}sfx('craft');}
+   else{if(!autoFill(r))toast('Missing ingredients');}
+   afterChange();});
+  box.appendChild(s);}
+ parent.appendChild(box);box.scrollTop=rbScroll;
+}
+function openInventory(kind,keep){
+ if(!G.playing||G.dead)return;const nk=kind||(G.mode==='creative'?'inv':'hand');
+ if(!keep){flushStuff();craftW=nk==='table'?3:2;craftGrid=Array(craftW*craftW).fill(null);}
+ invKind=nk;{const rb=document.querySelector('.rb');if(rb)rbScroll=rb.scrollTop;}const body=$('invBody');body.innerHTML='';const p=document.createElement('div');p.className='panel';body.appendChild(p);
  if(invKind==='inv'){
   $('invTitle').textContent='Creative Inventory';const grid=document.createElement('div');grid.className='grid';
   const ids=[];for(let i=1;i<=NB;i++)if(!BLOCKS[i].hide)ids.push(i);for(const k in ITEMS)ids.push(+k);
@@ -1124,18 +1384,30 @@ function openInventory(kind){
    if(!offers.length){const t=document.createElement('div');t.className='lbl';t.textContent='This villager has no offers left.';p.appendChild(t);}
  }else if(invKind==='furnace'){
    $('invTitle').textContent='Furnace';
-   p.insertAdjacentHTML('afterbegin','<div class="lbl" style="margin-bottom:6px">Fuel: 1 Coal or Log per item. Smelting takes 3 seconds.</div><div style="height:10px;background:#171717;border:1px solid #000;margin:6px 0"><div id="furnaceProgress" style="height:100%;width:0;background:#f89b36;transition:width .1s"></div></div><div id="furnaceStatus" class="lbl" style="margin-bottom:8px">'+(furnaceJob?'Smelting...':'Ready')+'</div>');
-   for(const sm of SMELT){const ok=countOf(sm.i)>=1&&!!furnaceFuelId()&&!furnaceJob;
-    addRow(p,sm.o,nameOf(sm.i)+'  >  '+nameOf(sm.o),ok,furnaceJob?'Smelting...':'Smelt',()=>startSmelt(sm));}
+   const wrap=document.createElement('div');wrap.className='cwrap';
+   const col=document.createElement('div');col.className='fcol';
+   const flame=document.createElement('div');flame.className='flame';flame.innerHTML='<i id="fFlame" style="height:'+(FURN.burn>0?Math.round(FURN.burn/FURN.burnMax*100):0)+'%"></i>';
+   col.append(slotEl(furnRef('inp')),flame,slotEl(furnRef('fuel')));
+   const arrow=document.createElement('div');arrow.className='arrow';arrow.innerHTML='<i id="fProg" style="width:'+Math.min(100,FURN.prog/SMELT_T*100)+'%"></i>';
+   const out=slotEl({kind:'out',g:()=>FURN.out,take:takeFurnOut},'big');
+   wrap.append(col,arrow,out);p.appendChild(wrap);
+   const h=document.createElement('div');h.className='lbl';h.style.textAlign='center';h.textContent='Top: item to smelt   Bottom: fuel (Coal, Logs, Planks, Sticks)';p.appendChild(h);
+   invGrid(p);
  }else{
   $('invTitle').textContent=invKind==='table'?'Crafting Table':'Inventory';
-  if(invKind==='hand'){invGrid(p);p.insertAdjacentHTML('beforeend','<div class="lbl" style="margin:10px 0 6px">Crafting - place a Crafting Table, then right-click it for all recipes.</div>');}
-  for(const r of RECIPES){if(invKind!=='table'&&!r.hand)continue;const ok=r.i.every(([ids,n])=>countAny(ids)>=n);
-   addRow(p,r.o[0],nameOf(r.o[0])+' x'+r.o[1]+'  <  '+ingText(r.i),ok,'Craft',()=>{if(!r.i.every(([ids,n])=>countAny(ids)>=n))return;r.i.forEach(([ids,n])=>takeAny(ids,n));giveOrDrop(r.o[0],r.o[1]);sfx('craft');openInventory(invKind);});}
+  const wrap=document.createElement('div');wrap.className='cwrap';
+  const g=document.createElement('div');g.className='cgrid';g.style.gridTemplateColumns='repeat('+craftW+',auto)';
+  for(let i=0;i<craftGrid.length;i++)g.appendChild(slotEl(gridRef(i)));
+  const arrow=document.createElement('div');arrow.className='arrow';arrow.innerHTML='<i style="width:100%"></i>';
+  const r=matchCraft(craftGrid,craftW);arrow.firstChild.style.opacity=r?1:.25;
+  const out=slotEl({kind:'out',g:()=>{const m=matchCraft(craftGrid,craftW);return m?mkStack(m.o[0],m.o[1]):null;},take:takeCraftOut},'big');
+  wrap.append(g,arrow,out);p.appendChild(wrap);
+  if(invKind==='hand'){const h=document.createElement('div');h.className='lbl';h.style.textAlign='center';h.textContent='2x2 crafting. Place a Crafting Table and right-click it for the 3x3 grid.';p.appendChild(h);}
+  invGrid(p);recipeBook(p);
  }
  showScreen('inv');exitLock();
 }
-function closeInventory(){resume();}
+function closeInventory(){flushStuff();drawCursor();resume();}
 $('bInvClose').onclick=closeInventory;
 
 // ----- chat & commands -----
@@ -1307,7 +1579,7 @@ function interact(dt){
  const t=targetBlock();G.target=t;
  if(t){selBox.position.set(t.x,t.y+.5,t.z);selBox.visible=true;}else selBox.visible=false;
  mining.cd-=dt;placeCd.t-=dt;
- const mob=aimedVillager(3.2),remote=aimedRemote(3.8);
+ const mob=aimedVillager(3.2),cow=aimedCow(3.2),remote=aimedRemote(3.8);
  if(remote&&mouse.l&&(mouse.lp||pvpCd<=0)){attackRemote(remote);mouse.lp=false;mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  if(mob&&mouse.rp){tradeTarget=mob;openInventory('trade');mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  {const hi=heldItemId(),f=hi>=100&&ITEMS[hi]&&ITEMS[hi].food&&G.mode==='survival';
@@ -1317,6 +1589,7 @@ function interact(dt){
     if(EAT.t>=1.1){EAT.t=0;EAT.last=0;eatHeldFood();mouse.r=false;mouse.l=false;mouse.lp=false;}
     mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
   }else{EAT.t=0;EAT.last=0;}}
+ if(cow&&!mob&&mouse.l){if(mouse.lp||cow.hitCd<=0)attackCow(cow);mining.key=null;mining.t=0;mineEl.style.display='none';mouse.lp=false;mouse.rp=false;return;}
  if(mob&&mouse.l){if(mouse.lp||mob.hitCd<=0)attackVillager(mob);mining.key=null;mining.t=0;mineEl.style.display='none';mouse.lp=false;mouse.rp=false;return;}
  if(mouse.l){
   if(!t){mining.key=null;mining.t=0;mineEl.style.display='none';if(mouse.lp)HELD.swing=1;}
@@ -1454,7 +1727,7 @@ function startGame(){
  if(net.inWorld)resetChunks();
  P.x=G.spawn.x;P.z=G.spawn.z;P.y=surfaceY(P.x,P.z)+.01;P.vx=P.vy=P.vz=0;P.yaw=G.spawn.yaw;P.pitch=0;P.flying=false;P.sneak=false;P.fallPeak=P.y;P.eyeSm=EYE;
  G.playing=true;G.dead=false;drsGrace=performance.now()+6000;G.hp=20;G.air=10;G.food=20;lastHearts='';lastAir='';
- if(me.av)disposeAvatar(me.av);me.av=makeAvatar(G.name);scene.add(me.av.g);spawnVillagers();
+ if(me.av)disposeAvatar(me.av);me.av=makeAvatar(G.name);scene.add(me.av.g);spawnVillagers();spawnCows();
   streamChunks(P.x,P.z,true);
  refreshHotbar();select(sel,true);addChat('','Welcome, '+G.name+'! Type /help for commands.',true);
  $('online').textContent=net.inWorld?$('online').textContent:'';
@@ -1500,7 +1773,7 @@ function frame(now){
   acc+=dt;let n=0;while(acc>=1/60&&n<6){step(1/60);acc-=1/60;n++;}if(n>=6)acc=0;
   try{interact(dt);}catch(err){console.error('interact',err);mouse.l=mouse.r=mouse.lp=mouse.rp=false;mining.key=null;mining.t=0;}
    streamChunks(P.x,P.z,false);pumpChunks();
-  updateRemotes(dt);updateVillagers(dt);updateDrops(dt);tickFurnace(dt);
+  updateRemotes(dt);updateVillagers(dt);updateCows(dt);updateDrops(dt);tickFurnace(dt);
   waterT+=dt*WSPEED;if(waterT>=.08){const n=Math.min(4,Math.floor(waterT/.08));waterT-=n*.08;if(waterT>.08)waterT=0;const wbud=dt>.022?1.5:3.5,tb=performance.now(),ch=[];for(let p=0;p<n&&W.active.size;p++){const left=wbud-(performance.now()-tb);if(left<.4)break;for(const c of tickWater(6000,left))ch.push(c);}if(ch.length)rebuildCells(ch);}
   dryT+=dt;if(dryT>=1.5){dryT=0;const c2=dryTick();if(c2.length)rebuildCells(c2);}
   if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying,held:heldItemId(),using:mouse.l||mouse.r,mode:G.mode}});}
@@ -1511,7 +1784,7 @@ function frame(now){
  }
  if(!G.playing){pumpChunks();camera.rotation.y+=.0015*Math.min(dt*60,3);}
  WATER_CLOCK.value+=dt;
- if(G.playing)updateCamera(dt);updateParts(dt);updateSky(dt);
+ if(G.playing)updateCamera(dt);updateParts(dt);updatePops(dt);updateSky(dt);
  renderer.render(scene,camera);
 }
 // idle title-screen camera
