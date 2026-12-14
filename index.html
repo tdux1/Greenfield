@@ -1063,7 +1063,7 @@ function tipHTML(id){
  return h;
 }
 (function(){
- const tip=$('tip');let cur='';
+ const tip=document.getElementById('tip');let cur='';
  const find=e=>{const row=e.target.closest&&e.target.closest('.slot,.recipe');if(!row)return 0;const cv=row.querySelector('canvas');return cv&&cv._id||0;};
  const extra=e=>{const row=e.target.closest&&e.target.closest('.slot');return row&&row.dataset.extra||'';};
  const place=e=>{const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+16,y=e.clientY+16;if(x+w>innerWidth-4)x=e.clientX-w-12;if(y+h>innerHeight-4)y=innerHeight-h-4;tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px';};
