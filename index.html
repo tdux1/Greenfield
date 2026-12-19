@@ -3937,8 +3937,8 @@ function urbanInfo(c,x,z){ // description of one urban column
  const lx=x-c.cx,lz=z-c.cz,a=((lx%GRID)+GRID)%GRID,b=((lz%GRID)+GRID)%GRID,H=c.H;
  const inX=b<9,inZ=a<9;let type,line=0,lamp=false;
  if(inX&&inZ)type=((a===0||a===8)&&(b===0||b===8))?1:0;
- else if(inX){type=(b===0||b===8)?1:0;if(type===0&&b===4&&(((lx%4)+4)%4)<2)line=1;if(type===1&&b===8&&(((lx%8)+8)%8)===4)lamp=true;}
- else if(inZ){type=(a===0||a===8)?1:0;if(type===0&&a===4&&(((lz%4)+4)%4)<2)line=2;if(type===1&&a===8&&(((lz%8)+8)%8)===4)lamp=true;}
+ else if(inX){type=(b===0||b===8)?1:0;if(type===0&&b===4&&(((lx%4)+4)%4)<2)line=1;if(type===1&&b===8&&(((lx%16)+16)%16)===4)lamp=true;}
+ else if(inZ){type=(a===0||a===8)?1:0;if(type===0&&a===4&&(((lz%4)+4)%4)<2)line=2;if(type===1&&a===8&&(((lz%16)+16)%16)===4)lamp=true;}
  else type=2;
  const cc={type,h:type===0?H:H+1,surf:type===0?(line===1?LINEX:line===2?LINEZ:ASPH):CONC,top:0,lamp,lot:null};
  if(type===0)cc.top=cc.h;
@@ -4697,55 +4697,117 @@ function applyVillagerMaterials(v){
  v.head.material=clone(VILLAGER_MATS.head);v.body.material=clone(VILLAGER_MATS.body);
  v.arms[0].children[0].material=Array(6).fill(VILLAGER_MATS.arm[0].clone());v.arms[1].children[0].material=Array(6).fill(VILLAGER_MATS.arm[1].clone());
  v.legs[0].children[0].material=Array(6).fill(VILLAGER_MATS.legs[0].clone());v.legs[1].children[0].material=Array(6).fill(VILLAGER_MATS.legs[1].clone());
- v.baseMaterials=[...v.head.material,v.body.material,...v.arms.flatMap(a=>a.children[0].material),...v.legs.flatMap(a=>a.children[0].material)];
+ v.baseMaterials=[...v.head.material,...v.body.material,...v.arms.flatMap(a=>a.children[0].material),...v.legs.flatMap(a=>a.children[0].material)];
+ const tint=({farmer:0x9bc17d,baker:0xd8b783,blacksmith:0x858b98,guard:0x849db8}[v.job]||0xffffff);for(const m of v.body.material)if(m.color)m.color.setHex(tint);
 }
-function makeVillagerOffers(){
- const pool=[{id:130,w:38,min:1,max:3},{id:132,w:22,min:1,max:3},{id:131,w:15,min:1,max:2},{id:114,w:6,min:1,max:1},{id:115,w:6,min:1,max:1},{id:116,w:6,min:1,max:1},{id:117,w:5,min:1,max:1},{id:104,w:2,min:1,max:1}];
- const pick=()=>{let n=Math.random()*pool.reduce((a,b)=>a+b.w,0);for(const o of pool){n-=o.w;if(n<=0)return o;}return pool[0];};
- return Array.from({length:3},()=>{const o=pick(),count=o.min+Math.floor(Math.random()*(o.max-o.min+1));return {cost:1+Math.floor(Math.random()*4),id:o.id,count,dur:o.id>=114&&o.id<=117?Math.ceil(ITEMS[o.id].dur*.5):undefined};});
+function setVillagerNameTag(v){
+ if(!v||!v.g)return;const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 30px monospace';x.textAlign='center';x.textBaseline='middle';x.lineWidth=7;x.strokeStyle='#24190f';x.strokeText(v.name||'Villager',128,32);x.fillStyle='#fff2cf';x.fillText(v.name||'Villager',128,32);const tex=new THREE.CanvasTexture(c);tex.minFilter=THREE.LinearFilter;const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false});if(v.tag){v.headPivot.remove(v.tag);if(v.tag.material.map)v.tag.material.map.dispose();v.tag.material.dispose();}v.tag=new THREE.Sprite(mat);v.tag.position.set(0,1.02,0);v.tag.scale.set(1.55,.39,1);v.tag.renderOrder=90;v.headPivot.add(v.tag);
 }
-let tradeTarget=null;
-function makeVillager(){
+const VILLAGER_NAMES=['Adam','Alex','Amelia','Arthur','Benjamin','Chloe','Daniel','Ethan','Emma','Felix','Grace','Henry','Isabella','Jack','James','Liam','Lucas','Mia','Noah','Oliver','Olivia','Ruby','Samuel','Sophie','Thomas','William','Zoe','Aiden','Alice','Caleb','Ella','George','Leo','Lily','Mason','Oscar','Rose','Theo'];
+const VILLAGER_JOBS=['farmer','baker','blacksmith','guard'];
+const VILLAGER_JOB_LABEL={farmer:'Farmer',baker:'Baker',blacksmith:'Blacksmith',guard:'Guard'};
+const VILLAGER_USED_NAMES=new Set();
+function randomVillagerName(){let pool=VILLAGER_NAMES.filter(n=>!VILLAGER_USED_NAMES.has(n));if(!pool.length){VILLAGER_USED_NAMES.clear();pool=VILLAGER_NAMES;}const n=pool[(Math.random()*pool.length)|0];VILLAGER_USED_NAMES.add(n);return n;}
+function makeVillagerOffers(job){
+ // All inputs and outputs use items already present in this build. Prices are intentionally modest and finite per villager.
+ const sets={
+  farmer:{buy:[{id:2,n:12,p:1},{id:5,n:8,p:1},{id:6,n:16,p:1},{id:4,n:12,p:1}],sell:[{id:130,n:2,p:2},{id:132,n:1,p:3},{id:5,n:4,p:1}]},
+  baker:{buy:[{id:5,n:10,p:1},{id:2,n:16,p:1},{id:100,n:8,p:1}],sell:[{id:130,n:4,p:2},{id:130,n:8,p:4},{id:132,n:2,p:4}]},
+  blacksmith:{buy:[{id:101,n:8,p:2},{id:102,n:4,p:3},{id:103,n:4,p:2},{id:104,n:2,p:4}],sell:[{id:111,n:1,p:3},{id:114,n:1,p:5},{id:117,n:1,p:6},{id:115,n:1,p:5}]},
+  guard:{buy:[{id:101,n:8,p:2},{id:102,n:3,p:2}],sell:[{id:111,n:1,p:4},{id:115,n:1,p:6}]}
+ };
+ const cfg=sets[job]||sets.farmer;
+ const offers=[];
+ for(const x of cfg.buy)offers.push({kind:'buy',id:x.id,count:x.n,emerald:x.p});
+ for(const x of cfg.sell)offers.push({kind:'sell',id:x.id,count:x.n,emerald:x.p});
+ return offers;
+}
+let tradeTarget=null,dialogueTarget=null;
+function makeVillager(job){
  const g=new THREE.Group(),box=(parent,w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;};
  const plain=c=>new THREE.MeshLambertMaterial({color:c});
- const skin=plain(0xc88e70),robe=plain(0x684638),shoe=plain(0x40302a),headM=Array(6).fill(skin);
+ const skin=plain(0xc88e70),robe=plain(({farmer:0x527b3b,baker:0xb58a50,blacksmith:0x555b68,guard:0x536477}[job]||0x684638)),shoe=plain(0x40302a),headM=Array(6).fill(skin);
  const body=box(g,.58,.72,.34,robe,0,1.05,0);
  const headPivot=new THREE.Group();headPivot.position.set(0,1.48,0);g.add(headPivot);
  const head=box(headPivot,.62,.62,.62,headM,0,.18,0);
  const arms=[],legs=[];
- for(const side of [-1,1]){
-  const armPivot=new THREE.Group();armPivot.position.set(side*.39,1.36,0);g.add(armPivot);
-  const arm=box(armPivot,.24,.70,.25,robe,0,-.35,0);arms.push(armPivot);
-  const legPivot=new THREE.Group();legPivot.position.set(side*.15,.73,0);g.add(legPivot);
-  const leg=box(legPivot,.27,.72,.29,shoe,0,-.36,0);legs.push(legPivot);
+ for(const side of [-1,1]){const armPivot=new THREE.Group();armPivot.position.set(side*.39,1.36,0);g.add(armPivot);const arm=box(armPivot,.24,.70,.25,robe,0,-.35,0);arms.push(armPivot);const legPivot=new THREE.Group();legPivot.position.set(side*.15,.73,0);g.add(legPivot);box(legPivot,.27,.72,.29,shoe,0,-.36,0);legs.push(legPivot);}
+ const v={g,head,headPivot,body,arms,legs,phase:Math.random()*6.28,idle:Math.random()*6.28,home:null,target:null,wait:1,hp:20,maxHp:20,hitCd:0,hurt:0,dead:false,respawnT:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:0,panic:0,panicDir:{x:0,z:0},knock:0,job:job||VILLAGER_JOBS[(Math.random()*VILLAGER_JOBS.length)|0],name:randomVillagerName(),offers:[]};
+ v.offers=makeVillagerOffers(v.job);
+ if(v.job==='guard'){
+  v.guardCd=0;v.guardTarget=null;v.guardSword=[];
+  // A single sword design is duplicated into both hands.
+  for(const side of [-1,1]){const sword=new THREE.Group();const metal=plain(Math.random()<.5?0x8b929b:0xc5cbd1),grip=plain(0x4b3426);const blade=box(sword,.10,.66,.12,metal,0,.33,0);box(sword,.17,.10,.16,plain(0x8a713c),0,-.02,0);box(sword,.07,.22,.08,grip,0,-.17,0);sword.position.set(side*.25,.78,.18);sword.rotation.x=-.25;sword.rotation.z=side*.12;g.add(sword);v.guardSword.push(sword);}
  }
-
- const v={g,head,headPivot,body,arms,legs,phase:Math.random()*6.28,idle:Math.random()*6.28,home:null,target:null,wait:1,hp:20,maxHp:20,hitCd:0,hurt:0,dead:false,respawnT:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:0,panic:0,panicDir:{x:0,z:0},knock:0,offers:makeVillagerOffers()};
- applyVillagerMaterials(v);return v;
+ v.baseMaterials=[...v.head.material,v.body.material,...v.arms.flatMap(a=>a.children[0].material),...v.legs.flatMap(a=>a.children[0].material)];
+ applyVillagerMaterials(v);setVillagerNameTag(v);return v;
+}
+function villagerVillageAt(x,z){
+ // Deterministic little settlement cluster around a sampled, dry, level location.
+ const group=new THREE.Group(),wood=new THREE.MeshLambertMaterial({color:0x987044}),roof=new THREE.MeshLambertMaterial({color:0x684331}),stone=new THREE.MeshLambertMaterial({color:0x777777}),brick=new THREE.MeshLambertMaterial({color:0x9a5940}),glass=new THREE.MeshLambertMaterial({color:0x8fc9d8}),dirt=new THREE.MeshLambertMaterial({color:0x765039}),green=new THREE.MeshLambertMaterial({color:0x557d35});
+ const cube=(w,h,d,mat,px,py,pz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(px,py,pz);group.add(m);};
+ const house=(hx,hz,w=6,d=5,wall=wood)=>{const gy=surfaceY(hx,hz)+.02,base=gy;cube(w,.18,d,stone,hx,base+.09,hz);cube(w,2.5,d,wall,hx,base+1.42,hz);cube(w+.35,.25,d+.35,roof,hx,base+2.72,hz);cube(w+.1,.25,d+.1,roof,hx,base+2.98,hz);cube(.9,1.8,.12,roof,hx,base+.98,hz+d/2+.07);cube(1.2,.9,.08,glass,hx-w/2-.07,base+1.55,hz);cube(1.2,.9,.08,glass,hx+w/2+.07,base+1.55,hz);return base;};
+ const by=house(x,z,6,5,wood),bakey=house(x+11,z+3,6,5,brick),smithy=house(x-10,z+4,6,5,stone);cube(.8,1.4,.8,stone,x-10,bakey+3.6,z+4);cube(.8,1.4,.8,stone,x+11,bakey+3.6,z+3);cube(1.4,1,.8,stone,x-10,bakey+.65,z+4+2.8);
+ // Small crop plot and paths give each settlement a readable centre.
+ const gy=surfaceY(x+3,z-8);cube(9,.12,7,dirt,x+3,gy+.06,z-8);for(let i=-3;i<=3;i+=2)for(let j=-2;j<=2;j+=2)cube(.35,.35,.35,green,x+3+i,gy+.3,z-8+j);
+ cube(2,.12,18,stone,x,gy+.05,z-1);return group;
+}
+const VILLAGE_STRUCTURES=[];
+function isNpcAuthority(){if(!net.inWorld||!net.id)return true;let min=Number(net.id);for(const id of net.remotes.keys())if(Number(id)<min)min=Number(id);return Number(net.id)===min;}
+function applyNpcSnapshot(m){
+ if(!m||!Array.isArray(m.villagers))return;
+ if(isNpcAuthority())return;
+ makeVillagerMaterials();
+ const seen=new Set();
+ for(let i=0;i<m.villagers.length&&i<40;i++){const q=m.villagers[i];if(!q||typeof q.name!=='string'||!Number.isFinite(q.x)||!Number.isFinite(q.z))continue;let v=VILLAGERS.find(o=>o.netId===q.id);if(!v){v=makeVillager(q.job);v.netId=q.id;scene.add(v.g);VILLAGERS.push(v);}seen.add(q.id);if(v.name!==q.name){v.name=q.name;setVillagerNameTag(v);}v.job=q.job||'farmer';v.offers=Array.isArray(q.offers)?q.offers:[];v.x=q.x;v.y=q.y;v.z=q.z;v.yaw=q.yaw||0;v.hp=q.hp||20;v.dead=!!q.dead;v.g.visible=!v.dead;v.home=q.home||{x:q.x,z:q.z};v.village=q.village||null;v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;}
+ for(let i=VILLAGERS.length-1;i>=0;i--){const v=VILLAGERS[i];if(!seen.has(v.netId)){scene.remove(v.g);VILLAGERS.splice(i,1);}}
+ if(Array.isArray(m.villages)){while(VILLAGE_STRUCTURES.length<m.villages.length){const c=m.villages[VILLAGE_STRUCTURES.length];const g=villagerVillageAt(c.x,c.z);g.userData.center={x:c.x,z:c.z};scene.add(g);VILLAGE_STRUCTURES.push(g);}}
+}
+function sendNpcSnapshot(){if(!net.inWorld||!isNpcAuthority())return;const now=performance.now();if(now-(net.lastNpcSend||0)<300)return;net.lastNpcSend=now;net.send({type:'npc_state',villages:VILLAGE_STRUCTURES.map(g=>g.userData.center||{x:0,z:0}),villagers:VILLAGERS.map((v,i)=>({id:i,name:v.name,job:v.job,offers:v.offers,x:v.x,y:v.y,z:v.z,yaw:v.yaw,hp:v.hp,dead:v.dead,home:v.home,village:v.village}))});}
+function addVillagerVillage(c){
+ const structure=villagerVillageAt(c.x,c.z);structure.userData.center={x:c.x,z:c.z};scene.add(structure);VILLAGE_STRUCTURES.push(structure);const jobs=['farmer','farmer','baker','blacksmith','guard','guard'];
+ for(let i=0;i<jobs.length;i++){const a=i/jobs.length*Math.PI*2,r=5+Math.random()*5,x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;if(!standable(x,z))continue;const v=makeVillager(jobs[i]);v.home={x,z};v.village={x:c.x,z:c.z};v.x=x;v.z=z;v.y=surfaceY(x,z)+.01;v.yaw=Math.random()*Math.PI*2;v.wait=1+Math.random()*5;v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;scene.add(v.g);VILLAGERS.push(v);}
+}
+let villageSpawnTimer=10;
+function maybeSpawnVillage(dt){
+ if(net.inWorld&&!isNpcAuthority())return;if(VILLAGE_STRUCTURES.length>=8||VILLAGERS.length>=42)return;villageSpawnTimer-=dt;if(villageSpawnTimer>0)return;villageSpawnTimer=18+Math.random()*12;
+ let nearest=Infinity;for(const g of VILLAGE_STRUCTURES){const c=g.userData.center;if(c)nearest=Math.min(nearest,Math.hypot(P.x-c.x,P.z-c.z));}if(nearest<145)return;
+ for(let t=0;t<36;t++){const a=Math.random()*Math.PI*2,r=38+Math.random()*65,x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;if(biomeAt(Math.floor(x),Math.floor(z))==='sea'||!standable(x,z))continue;const y=surfaceY(x,z);let ok=true;for(const [dx,dz] of [[7,0],[-7,0],[0,7],[0,-7]])if(!standable(x+dx,z+dz)||Math.abs(surfaceY(x+dx,z+dz)-y)>1)ok=false;if(ok){addVillagerVillage({x,z});return;}}
 }
 function spawnVillagers(){
+ if(VILLAGERS.length)return;if(net.inWorld&&!isNpcAuthority())return;
  if(VILLAGERS.length)return;makeVillagerMaterials();
- // Populate the area around the player; the population recentres as the player explores.
- for(let i=0;i<20;i++){
-  const a=(i/20)*Math.PI*2+(Math.random()-.5)*.35,r=24+Math.random()*68;
-  let x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;
-  for(let tries=0;tries<8&&getVoxel(Math.floor(x+.5),Math.floor(surfaceY(x,z)+.1),Math.floor(z+.5))===WATER;tries++){x=P.x+(Math.random()-.5)*70;z=P.z+(Math.random()-.5)*70;}
-  const v=makeVillager();v.home={x,z};v.x=x;v.z=z;v.y=surfaceY(x,z)+.01;v.yaw=Math.random()*Math.PI*2;v.wait=1+Math.random()*5;
-  v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;scene.add(v.g);VILLAGERS.push(v);
+ // Search dry, reasonably level plains around the explored area. A cluster gets homes and a small job mix.
+ const centres=[];
+ for(let a=0;a<6&&centres.length<2;a++){
+  let found=null;for(let t=0;t<32;t++){const ang=Math.random()*Math.PI*2,r=34+Math.random()*72,x=P.x+Math.cos(ang)*r,z=P.z+Math.sin(ang)*r;if(biomeAt(Math.floor(x),Math.floor(z))==='sea'||!standable(x,z))continue;const y=surfaceY(x,z);let good=true;for(const [dx,dz] of [[7,0],[-7,0],[0,7],[0,-7]])if(!standable(x+dx,z+dz)||Math.abs(surfaceY(x+dx,z+dz)-y)>1)good=false;if(good){found={x,z};break;}}
+  if(found&&!centres.some(c=>Math.hypot(c.x-found.x,c.z-found.z)<55))centres.push(found);
  }
+ if(!centres.length)centres.push({x:P.x+28,z:P.z+28});
+ for(const c of centres)addVillagerVillage(c);
 }
 function updateVillagers(dt){
  if(!G.playing)return;
+ if(net.inWorld&&!isNpcAuthority()){
+  for(const v of VILLAGERS){v.idle+=dt;const sw=Math.sin(v.idle*7.2)*.08;v.legs[0].rotation.x=sw;v.legs[1].rotation.x=-sw;v.arms[0].rotation.x=-sw*.7;v.arms[1].rotation.x=sw*.7;v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;if(v.tag)v.tag.visible=Math.hypot(P.x-v.x,P.z-v.z)<18;}
+  return;
+ }
+ maybeSpawnVillage(dt);
  for(const v of VILLAGERS){
   v.hitCd=Math.max(0,v.hitCd-dt);v.hurt=Math.max(0,v.hurt-dt);
   if(v.dead){v.respawnT-=dt;if(v.respawnT<=0){v.dead=false;v.hp=v.maxHp;v.x=v.home.x;v.z=v.home.z;v.y=surfaceY(v.x,v.z)+.01;v.vx=v.vy=v.vz=0;v.g.visible=true;}else continue;}
   v.idle+=dt;v.wait-=dt;v.panic=Math.max(0,v.panic-dt);
   const playerDist=Math.hypot(P.x-v.x,P.z-v.z);
-  // Keep a living population around the current exploration area.
-  if(playerDist>105){const a=Math.random()*Math.PI*2,r=28+Math.random()*72;v.home={x:P.x+Math.cos(a)*r,z:P.z+Math.sin(a)*r};v.x=v.home.x;v.z=v.home.z;v.y=surfaceY(v.x,v.z)+.01;v.target=null;}
-  if(v.panic>0){v.target={x:v.x+v.panicDir.x*8,z:v.z+v.panicDir.z*8};}
+  // Guards prioritize nearby Yakuza; civilians panic and flee from them.
+  let nearbyYak=null,nearYak=22;
+  for(const e of YAK){if(e.dead)continue;const dd=Math.hypot(e.x-v.x,e.z-v.z);if(dd<nearYak){nearYak=dd;nearbyYak=e;}}
+  if(v.job==='guard'&&nearbyYak){v.guardTarget=nearbyYak;v.target={x:nearbyYak.x,z:nearbyYak.z};v.panic=0;}
+  else if(nearbyYak&&nearYak<13){v.panic=Math.max(v.panic,2.5);const ax=v.x-nearbyYak.x,az=v.z-nearbyYak.z,ad=Math.hypot(ax,az)||1;v.panicDir={x:ax/ad,z:az/ad};v.target={x:v.x+v.panicDir.x*9,z:v.z+v.panicDir.z*9};}
+  else if(v.panic>0){v.target={x:v.x+v.panicDir.x*8,z:v.z+v.panicDir.z*8};}
   else if(playerDist<4){v.target=null;v.yaw=Math.atan2(P.x-v.x,P.z-v.z);}
-  else if(v.wait<=0){if(!v.target){const a=v.idle*.55+VILLAGERS.indexOf(v)*2.1;v.target={x:v.home.x+Math.cos(a)*5,z:v.home.z+Math.sin(a)*5};v.wait=4.2;}else{v.target=null;v.wait=2.4;}}
+  else if(v.wait<=0){
+   if(!v.target){const pals=VILLAGERS.filter(o=>o!==v&&!o.dead&&o.job!=='guard'&&o.village&&v.village&&o.village.x===v.village.x&&o.village.z===v.village.z&&Math.hypot(o.x-v.x,o.z-v.z)<13);if(pals.length&&Math.random()<.58){const pal=pals[(Math.random()*pals.length)|0];v.target={x:pal.x+(Math.random()-.5)*2,z:pal.z+(Math.random()-.5)*2};v.wait=5+Math.random()*5;v.gatherWith=pal;}else{const a=v.idle*.55+VILLAGERS.indexOf(v)*2.1;v.target={x:v.home.x+Math.cos(a)*5,z:v.home.z+Math.sin(a)*5};v.wait=4.2;}}
+   else{v.target=null;v.wait=2.4+Math.random()*2;v.gatherWith=null;}}
   let speed=0,dx=0,dz=0;
   if(v.target){dx=v.target.x-v.x;dz=v.target.z-v.z;const d=Math.hypot(dx,dz);if(d>.18){speed=v.panic>0?4.8:1.05;dx/=d;dz/=d;v.yaw=Math.atan2(dx,dz);}else{v.target=null;if(v.panic>0)v.panic=0;}}
   v.vx=dx*speed+v.knockX||dx*speed;v.vz=dz*speed+v.knockZ||dz*speed;v.knockX=(v.knockX||0)*Math.exp(-5*dt);v.knockZ=(v.knockZ||0)*Math.exp(-5*dt);
@@ -4753,15 +4815,17 @@ function updateVillagers(dt){
   if(speed>.1&&v.onGround){const ax=v.x+dx*.48,az=v.z+dz*.48;if(boxHits(ax,v.y+.02,az,1.72)&&!boxHits(ax,v.y+1.02,az,.72))v.vy=6.2;}
   v.vy-=18*dt;moveBody(v,dt);
   const floor=surfaceY(v.x,v.z,v.y+.25);if(v.y<floor){v.y=floor;v.vy=0;v.onGround=true;}
+  if(v.job==='guard'&&v.guardTarget&&!v.guardTarget.dead){const e=v.guardTarget,gd=Math.hypot(e.x-v.x,e.z-v.z);v.guardCd=Math.max(0,(v.guardCd||0)-dt);if(gd<2.25&&v.guardCd<=0){v.guardCd=.72;damageYak(e,5);e.knockX=(e.knockX||0)+(e.x-v.x)/(gd||1)*3.2;e.knockZ=(e.knockZ||0)+(e.z-v.z)/(gd||1)*3.2;}if(gd>30||e.dead)v.guardTarget=null;}
   const walk=Math.min(1,speed/1.05),sw=Math.sin(v.idle*7.2)*walk*.72;
   v.legs[0].rotation.x=sw;v.legs[1].rotation.x=-sw;
   v.arms[0].rotation.x=-sw*.75;v.arms[1].rotation.x=sw*.75;
   v.headPivot.rotation.y=Math.sin(v.idle*.8)*.035;v.headPivot.rotation.x=Math.sin(v.idle*1.2)*.018;
-  v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;
+  v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;if(v.tag)v.tag.visible=Math.hypot(P.x-v.x,P.z-v.z)<18;
   if(v.baseMaterials){const flash=v.hurt>0&&(v.hurt%0.12<.06);for(const m of v.baseMaterials)if(m.color)m.color.setHex(flash?0xff7777:0xffffff);}
  }
+ sendNpcSnapshot();
 }
-function clearVillagers(){for(const v of VILLAGERS){scene.remove(v.g);v.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});}VILLAGERS.length=0;}
+function clearVillagers(){for(const v of VILLAGERS){scene.remove(v.g);v.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});}VILLAGERS.length=0;for(const g of VILLAGE_STRUCTURES){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();});}VILLAGE_STRUCTURES.length=0;VILLAGER_USED_NAMES.clear();}
 function aimedVillager(maxDist=3.2){
  if(!VILLAGERS.length)return null;const e=eyePos(),d=lookDir();let best=null,bestT=maxDist;
  for(const v of VILLAGERS){if(v.dead)continue;const cx=v.x,cy=v.y+1.15,cz=v.z,rx=cx-e[0],ry=cy-e[1],rz=cz-e[2],t=rx*d[0]+ry*d[1]+rz*d[2];if(t<0||t>bestT)continue;
@@ -4783,6 +4847,8 @@ function receivePlayerHit(m){
  else{const r=net.remotes.get(String(m.targetId));if(r){r.hp=m.hp;r.kx=(r.kx||0)+kx;r.kz=(r.kz||0)+kz;r.hurt=.3;hitFx(r.x,r.y+1.4,r.z,Number(m.damage)||2);}}
 }
 
+function closeVillagerDialogue(){const el=document.getElementById('villagerTalk');if(el)el.remove();dialogueTarget=null;}
+function openVillagerDialogue(v){if(!v||v.dead)return;closeVillagerDialogue();dialogueTarget=v;const el=document.createElement('div');el.id='villagerTalk';el.style.cssText='position:fixed;inset:0;z-index:180;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.58);font-family:monospace;color:#fff';const card=document.createElement('div');card.style.cssText='width:min(440px,90vw);padding:18px;background:#342a20;border:3px solid #b58b55;box-shadow:0 12px 40px #0009';const title=document.createElement('div');title.style.cssText='font-size:20px;font-weight:bold;margin-bottom:5px';title.textContent=v.name+' — '+VILLAGER_JOB_LABEL[v.job];const line=document.createElement('div');line.style.cssText='color:#e6d4b6;margin-bottom:14px';line.textContent=v.job==='guard'?'I keep this village safe.':v.job==='farmer'?'Good day. The fields have been busy.':v.job==='baker'?'Fresh goods, when the oven is warm.':'Need tools or materials?';card.append(title,line);const choices=[['What is your job?',()=>{line.textContent='I am the village '+VILLAGER_JOB_LABEL[v.job].toLowerCase()+'. '+(v.job==='guard'?'I protect villagers from Yakuza.':'I trade goods related to my work.');}],['How is the village?',()=>{line.textContent='The village is doing well. It is good to see visitors.';}],['Trade',()=>{tradeTarget=v;closeVillagerDialogue();openInventory('trade');}],['Goodbye',closeVillagerDialogue]];for(const [label,fn] of choices){const b=document.createElement('button');b.textContent=label;b.style.cssText='display:block;width:100%;margin:7px 0;padding:10px;background:#705337;color:white;border:2px solid #c7a574;font:bold 14px monospace;cursor:pointer';b.onclick=fn;card.appendChild(b);}el.appendChild(card);el.addEventListener('click',e=>{if(e.target===el)closeVillagerDialogue();});document.body.appendChild(el);}
 function attackVillager(v){
  if(!v||v.dead||v.hitCd>0)return false;
  const held=heldItemId(),dmg=itemDamage(held);v.hp=Math.max(0,v.hp-dmg);v.hitCd=.42;v.hurt=.34;v.panic=4.5;
@@ -4839,7 +4905,7 @@ function makeCow(){
 }
 function cowSpot(minR,maxR){
  for(let tries=0;tries<12;tries++){const a=Math.random()*Math.PI*2,r=minR+Math.random()*(maxR-minR),x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r,y=surfaceY(x,z);
-  if(underAt(x,y,z)||underAt(x,y+1,z))continue;return {x,z,y:y+.02};}
+  if(getVoxel(Math.floor(x+.5),Math.floor(y-.2),Math.floor(z+.5))===WATER||getVoxel(Math.floor(x+.5),Math.floor(y+.2),Math.floor(z+.5))===WATER)continue;return {x,z,y:y+.02};}
  return null;
 }
 function spawnCow(minR=22,maxR=90){
@@ -4852,7 +4918,7 @@ function updateCows(dt){
  if(!G.playing)return;
  cowTimer-=dt;if(cowTimer<=0){cowTimer=6;if(COWS.length<14)spawnCow(35,95);}
  for(let i=COWS.length-1;i>=0;i--){const c=COWS[i];
-  c.hitCd=Math.max(0,c.hitCd-dt);c.hurt=Math.max(0,c.hurt-dt);smoothLight(c,dt);
+  c.hitCd=Math.max(0,c.hitCd-dt);c.hurt=Math.max(0,c.hurt-dt);
   if(c.dead){c.deathT+=dt;c.g.rotation.z=Math.min(1.5,c.deathT*3.2);c.g.position.y=c.y;if(c.deathT>.9){removeCow(c);}continue;}
   const pd=Math.hypot(P.x-c.x,P.z-c.z);
   if(pd>115){removeCow(c);continue;}
@@ -4866,13 +4932,13 @@ function updateCows(dt){
     const wx=Math.floor(c.x+dx*.9+.5),wz=Math.floor(c.z+dz*.9+.5);if(c.panic<=0&&getVoxel(wx,Math.floor(c.y-.3),wz)===WATER){c.target=null;speed=0;}}else{c.target=null;if(c.panic>0)c.panic=0;}}
   c.vx=dx*speed+c.knockX;c.vz=dz*speed+c.knockZ;c.knockX*=Math.exp(-5*dt);c.knockZ*=Math.exp(-5*dt);
   if(speed>.1&&c.onGround){const ax=c.x+dx*.5,az=c.z+dz*.5;if(boxHits(ax,c.y+.02,az,1.2)&&!boxHits(ax,c.y+1.02,az,.5))c.vy=6.2;}
-  c.vy-=18*dt;if(wetAt(c.x,c.y,c.z)){c.vy+=32*dt;if(c.vy>2.2)c.vy=2.2;c.vx*=.5;c.vz*=.5;}moveBody(c,dt);
+  c.vy-=18*dt;moveBody(c,dt);
   const floor=surfaceY(c.x,c.z,c.y+.25);if(c.y<floor){c.y=floor;c.vy=0;c.onGround=true;}
   const walk=Math.min(1,Math.hypot(c.vx,c.vz)/.9),sw=Math.sin(c.idle*(c.panic>0?12:6))*walk*.6;
   c.legs[0].rotation.x=sw;c.legs[3].rotation.x=sw;c.legs[1].rotation.x=-sw;c.legs[2].rotation.x=-sw;
   c.headPivot.rotation.x=Math.sin(c.idle*1.1)*.05+(c.target?0:.25*Math.max(0,Math.sin(c.idle*.45)));
   c.g.position.set(c.x,c.y,c.z);c.g.rotation.y=c.yaw;
-  const flash=c.hurt>0&&(c.hurt%.12<.06);for(const m of c.mats)if(m.color)m.color.setHex(flash?0xff6a6a:m.userData.base===undefined?(m.userData.base=m.color.getHex()):m.userData.base).multiplyScalar(c.lk===undefined?1:c.lk);
+  const flash=c.hurt>0&&(c.hurt%.12<.06);for(const m of c.mats)if(m.color)m.color.setHex(flash?0xff6a6a:m.userData.base===undefined?(m.userData.base=m.color.getHex()):m.userData.base);
  }
 }
 function aimedCow(maxDist=3.2){
@@ -4949,27 +5015,9 @@ async function initEnemies(){
  }catch(e){console.warn('Yakuza/car assets not available:',e);}
  enemyBusy=false;
 }
-
-// ---------- light + water for mobs ----------
-const wetAt=(x,y,z)=>getVoxel(Math.floor(x+.5),Math.floor(y+.35),Math.floor(z+.5))===WATER;
-const underAt=(x,y,z)=>getVoxel(Math.floor(x+.5),Math.floor(y+1.3),Math.floor(z+.5))===WATER||getVoxel(Math.floor(x+.5),Math.floor(y+.35),Math.floor(z+.5))===WATER;
-function entLight(x,y,z){ // 0.16 (pitch black) .. 1 (full daylight / next to a torch or lamp)
- const ix=Math.floor(x+.5),iy=Math.floor(y+1.2),iz=Math.floor(z+.5);let open=true;
- for(let k=1;k<=26;k++)if(isSolid(getVoxel(ix,iy+k,iz))){open=false;break;}
- let b=0;
- for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){const d0=Math.abs(dx)+Math.abs(dz);if(d0>6)continue;
-  for(let dy=-1;dy<=6;dy++){const id=getVoxel(ix+dx,iy+dy,iz+dz);if(id>0){const bl=BLOCKS[id];if(bl&&bl.light){const v=bl.light-d0-Math.abs(dy-1)*.5;if(v>b)b=v;}}}}
- const lv=Math.max((open?1:.1)*SKYU.uSky.value,b/15,.04);
- return .16+.84*Math.pow(Math.min(1,lv),.85);
-}
-function smoothLight(e,dt){e.lt=(e.lt||0)-dt;if(e.lt<=0||e.lg===undefined){e.lt=.5+Math.random()*.3;e.lg=entLight(e.x,e.y,e.z);if(e.lk===undefined)e.lk=e.lg;}e.lk+=(e.lg-e.lk)*Math.min(1,dt*4);return e.lk;}
-function tintGroup(g,k){g.traverse(o=>{if(!o.isMesh||!o.material)return;const first=Array.isArray(o.material)?o.material[0]:o.material;if(first.blending===THREE.AdditiveBlending||first.isSpriteMaterial)return;
- if(!o.userData.own){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();o.userData.own=true;}
- for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(m.userData.base===undefined)m.userData.base=m.color.getHex();m.color.setHex(m.userData.base).multiplyScalar(k);}});}
-let cityGlow=0;
 // ---------- cars ----------
 const groundY=(x,z)=>surfaceY(x,z,colH(Math.floor(x+.5),Math.floor(z+.5))+2);
-function standable(x,z){const y=groundY(x,z),ix=Math.floor(x+.5),iz=Math.floor(z+.5);return !underAt(x,y,z)&&!underAt(x,y+1,z)&&y-colH(ix,iz)<=1.2&&!isSolid(getVoxel(ix,Math.floor(y)+1,iz))&&!isSolid(getVoxel(ix,Math.floor(y)+2,iz))&&!isSolid(getVoxel(ix,Math.floor(y)+6,iz))&&getVoxel(ix,Math.floor(y),iz)!==WATER;}
+function standable(x,z){const y=groundY(x,z),ix=Math.floor(x+.5),iz=Math.floor(z+.5);return y-colH(ix,iz)<=1.2&&!isSolid(getVoxel(ix,Math.floor(y)+1,iz))&&!isSolid(getVoxel(ix,Math.floor(y)+2,iz))&&!isSolid(getVoxel(ix,Math.floor(y)+6,iz))&&getVoxel(ix,Math.floor(y),iz)!==WATER;}
 function makeCar(x,z,yaw){
  const g=new THREE.Group();g.rotation.order='YXZ';const wheels={};
  for(const p of CARTPL.parts){
@@ -5139,11 +5187,14 @@ function yakFire(e,k){
  if(L<36)sfx('shot');
 }
 function updateYak(e,dt){
- const g=e.inst.group;{const lk=smoothLight(e,dt);if(e.lkA===undefined||Math.abs(lk-e.lkA)>.03){e.lkA=lk;tintGroup(g,lk);}}e.t+=dt;e.hitCd=Math.max(0,e.hitCd-dt);e.hurt=Math.max(0,e.hurt-dt*3.5);e.rl=Math.max(0,e.rl-dt*6);e.rr=Math.max(0,e.rr-dt*6);e.fl-=dt;e.fr-=dt;
- const dx=P.x-e.x,dz=P.z-e.z,dist=Math.hypot(dx,dz);
+ const g=e.inst.group;e.t+=dt;e.hitCd=Math.max(0,e.hitCd-dt);e.hurt=Math.max(0,e.hurt-dt*3.5);e.rl=Math.max(0,e.rl-dt*6);e.rr=Math.max(0,e.rr-dt*6);e.fl-=dt;e.fr-=dt;
+ let targetX=P.x,targetZ=P.z,targetY=P.y+1.1;const dx0=P.x-e.x,dz0=P.z-e.z,playerDist=Math.hypot(dx0,dz0);if(e.villagerTarget&&Math.hypot(e.villagerTarget.x-e.x,e.villagerTarget.z-e.z)<playerDist){targetX=e.villagerTarget.x;targetZ=e.villagerTarget.z;targetY=e.villagerTarget.y+1.1;}const dx=targetX-e.x,dz=targetZ-e.z,dist=Math.hypot(dx,dz);
  if(e.dead){e.deathT+=dt;g.position.set(e.x,e.y,e.z);g.rotation.y=e.yaw;e.inst.pose({death:Math.min(1,e.deathT/.55),t:e.t,aim:0,y0:e.y});e.inst.flashes.l.visible=e.inst.flashes.r.visible=false;if(e.deathT>6)removeYak(e);return;}
  if(dist>130){removeYak(e);return;}
  const hostile=!G.dead&&G.screen!=='dead';
+ // Yakuza also threaten the settlement: nearby civilians become targets, guards can intercept them.
+ let victim=null,victimD=25;for(const v of VILLAGERS){if(v.dead)continue;const vd=Math.hypot(v.x-e.x,v.z-e.z);if(vd<victimD){victimD=vd;victim=v;}}
+ e.villagerTarget=victim;if(victim&&victimD<25)e.alert=Math.max(e.alert,8);
  e.losT-=dt;if(e.losT<=0){e.losT=.2+Math.random()*.1;const ey=e.y+1.5,ty=P.y+1.1,L=Math.hypot(P.x-e.x,ty-ey,P.z-e.z)||1;e.los=hostile&&L<34&&!castVoxel(e.x,ey,e.z,(P.x-e.x)/L,(ty-ey)/L,(P.z-e.z)/L,L-.6,false);}
  if(e.los){if(e.alert<=0)e.gunT=Math.max(e.gunT,.5+Math.random()*.6);e.alert=Math.max(e.alert,8);}else e.alert=Math.max(0,e.alert-dt);
  let sp=0,mx=0,mz=0;
@@ -5153,7 +5204,7 @@ function updateYak(e,dt){
   e.strafeT-=dt;if(e.strafeT<=0){e.strafe=-e.strafe;e.strafeT=1.2+Math.random()*2.2;}
   const fx=dx/(dist||1),fz=dz/(dist||1);
   if(dist>17){sp=2.5;mx=fx;mz=fz;}else if(dist<8){sp=2;mx=-fx;mz=-fz;}else{sp=1.5;mx=-fz*e.strafe;mz=fx*e.strafe;}
-  e.gunT-=dt;if(e.los&&e.aim>.8&&e.gunT<=0&&dist<32){yakFire(e,e.gun?'l':'r');e.gun^=1;e.gunT=.7+Math.random()*.9;}
+  e.gunT-=dt;if(e.los&&!e.villagerTarget&&e.aim>.8&&e.gunT<=0&&dist<32){yakFire(e,e.gun?'l':'r');e.gun^=1;e.gunT=.7+Math.random()*.9;}
  }else{
   e.aim+=(0-e.aim)*Math.min(1,5*dt);e.wait-=dt;
   if(e.wait<=0){if(e.target){e.target=null;e.wait=2+Math.random()*4;}else{const a=Math.random()*6.28,r=1+Math.random()*4;e.target={x:e.home.x+Math.cos(a)*r*1.3,z:e.home.z+Math.sin(a)*r*1.3};e.wait=3+Math.random()*3;}}
@@ -5162,8 +5213,9 @@ function updateYak(e,dt){
  // movement (character yaw: forward = (sin, cos)); the legs follow the real speed
  e.vx+=(mx*sp+e.knockX-e.vx)*Math.min(1,10*dt);e.vz+=(mz*sp+e.knockZ-e.vz)*Math.min(1,10*dt);e.knockX*=Math.exp(-5*dt);e.knockZ*=Math.exp(-5*dt);
  if(sp>.1&&e.onGround){const ax=e.x+mx*.6,az=e.z+mz*.6;if(boxHits(ax,e.y+.02,az,1.2)&&!boxHits(ax,e.y+1.02,az,.6))e.vy=6.4;}
- e.vy-=24*dt;if(wetAt(e.x,e.y,e.z)){e.vy+=40*dt;if(e.vy>2.4)e.vy=2.4;e.vx*=.5;e.vz*=.5;}moveBody(e,dt);
+ e.vy-=24*dt;moveBody(e,dt);
  const fl=surfaceY(e.x,e.z,e.y+.25);if(e.y<fl){e.y=fl;e.vy=0;e.onGround=true;}
+ if(e.villagerTarget&&!e.villagerTarget.dead&&Math.hypot(e.villagerTarget.x-e.x,e.villagerTarget.z-e.z)<2.1){e.villagerAttackCd=(e.villagerAttackCd||0)-dt;if(e.villagerAttackCd<=0){e.villagerAttackCd=1.05;const v=e.villagerTarget;v.hp=Math.max(0,v.hp-3);v.hurt=.3;v.panic=4;const ax=v.x-e.x,az=v.z-e.z,ad=Math.hypot(ax,az)||1;v.panicDir={x:ax/ad,z:az/ad};if(v.hp<=0){v.dead=true;v.respawnT=20;v.g.visible=false;}}}
  const spd=Math.hypot(e.vx,e.vz),bodyFwd=Math.sin(e.yaw)*e.vx+Math.cos(e.yaw)*e.vz,dir=bodyFwd>=-.2?1:-1;
  e.mv+=(Math.min(1,spd/2.6)-e.mv)*Math.min(1,10*dt);e.ph+=spd*5.4*dt*dir;
  if(dist<85){
@@ -5174,10 +5226,6 @@ function updateYak(e,dt){
 }
 let wasCity=false,cityT=0;
 function updateEnemies(dt){
- for(const v of VILLAGERS){if(!v.g||!v.g.visible)continue;
-  if(!v.chk){v.chk=1;if(underAt(v.x,v.y,v.z)||underAt(v.x,v.y+1,v.z)){const sp=cowSpot(10,60);if(sp){v.x=sp.x;v.z=sp.z;v.y=sp.y;}}}
-  const lk=smoothLight(v,dt);if(v.lkA===undefined||Math.abs(lk-v.lkA)>.03){v.lkA=lk;tintGroup(v.g,lk);}}
- for(const c of CARS){if(Math.hypot(c.x-P.x,c.z-P.z)>90)continue;const lk=smoothLight(c,dt);if(c.lkA===undefined||Math.abs(lk-c.lkA)>.03){c.lkA=lk;tintGroup(c.g,Math.max(.35,lk));}}
  cityT-=dt;if(cityT<=0){cityT=1;const ic=biomeAt(Math.floor(P.x+.5),Math.floor(P.z+.5))==='city';if(ic&&!wasCity)toast('You entered the city - the streets are made for the Subaru!');wasCity=ic;}
  if(!enemyReady)return;
  groupTimer-=dt;
@@ -5500,9 +5548,9 @@ function openInventory(kind,keep){
   p.appendChild(grid);const t=document.createElement('div');t.className='lbl';t.style.cssText='text-align:center;margin-top:8px';t.textContent='Click to put it in hotbar slot '+(sel+1)+'.';p.appendChild(t);
  }else if(invKind==='trade'){
    $('invTitle').textContent='Villager Trading';
-   const intro=document.createElement('div');intro.className='lbl';intro.style.marginBottom='8px';intro.textContent='Exchange emeralds for one of this villager’s random offers.';p.appendChild(intro);
+   const intro=document.createElement('div');intro.className='lbl';intro.style.marginBottom='8px';intro.textContent=(tradeTarget?tradeTarget.name+' · '+VILLAGER_JOB_LABEL[tradeTarget.job]:'Villager')+' — sell items for emeralds or buy job goods.';p.appendChild(intro);
    const offers=tradeTarget&&tradeTarget.offers||[];
-   for(const offer of offers){const reward=nameOf(offer.id),label=offer.count+' × '+reward+(offer.dur?' (50% durability)':'');const enough=countOf(105)>=offer.cost;addRow(p,offer.id,offer.cost+' Emerald  →  '+label,enough,'Trade',()=>{if(!tradeTarget||tradeTarget.dead||countOf(105)<offer.cost)return;takeItems(105,offer.cost);if(!giveItem(offer.id,offer.count,offer.dur)){const e=eyePos();spawnDrop(offer.id,e[0],e[1]-.3,e[2],0,2,0,.5,offer.dur);}tradeTarget.offers.splice(tradeTarget.offers.indexOf(offer),1);toast('Trade completed');sfx('craft');persist();openInventory('trade');});}
+   for(const offer of offers){const item=nameOf(offer.id);if(offer.kind==='buy'){const enough=countOf(offer.id)>=offer.count;addRow(p,105,offer.count+' × '+item+'  →  '+offer.emerald+' Emerald',enough,'Sell',()=>{if(!tradeTarget||tradeTarget.dead||countOf(offer.id)<offer.count)return;takeItems(offer.id,offer.count);giveItem(105,offer.emerald);toast('Sold '+item);sfx('craft');persist();openInventory('trade');});}else{const enough=countOf(105)>=offer.emerald;addRow(p,offer.id,offer.emerald+' Emerald  →  '+offer.count+' × '+item,enough,'Buy',()=>{if(!tradeTarget||tradeTarget.dead||countOf(105)<offer.emerald)return;takeItems(105,offer.emerald);if(!giveItem(offer.id,offer.count)){const e=eyePos();spawnDrop(offer.id,e[0],e[1]-.3,e[2],0,2,0,.5);}toast('Bought '+item);sfx('craft');persist();openInventory('trade');});}}
    if(!offers.length){const t=document.createElement('div');t.className='lbl';t.textContent='This villager has no offers left.';p.appendChild(t);}
  }else if(invKind==='furnace'){
    $('invTitle').textContent='Furnace';
@@ -5707,7 +5755,7 @@ function interact(dt){
  mining.cd-=dt;placeCd.t-=dt;
  const mob=aimedVillager(3.2),cow=aimedCow(3.2),yak=aimedYak(3.6),remote=aimedRemote(3.8);
  if(remote&&mouse.l&&(mouse.lp||pvpCd<=0)){attackRemote(remote);mouse.lp=false;mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
- if(mob&&mouse.rp){tradeTarget=mob;openInventory('trade');mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
+ if(mob&&mouse.rp){openVillagerDialogue(mob);mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  {const hi=heldItemId(),f=hi>=100&&ITEMS[hi]&&ITEMS[hi].food&&G.mode==='survival';
   if(f&&mouse.r){
    if(mouse.rp&&G.food>=20&&G.hp>=20){toast('You are not hungry');mouse.rp=false;mouse.r=false;EAT.t=0;return;}
@@ -5761,7 +5809,7 @@ function updateSky(dt){
  if(G.screen!=='pause')G.time=(G.time+dt/DAY_LEN)%1;
  const a=G.time*Math.PI*2,se=Math.sin(a);sunDir.set(Math.cos(a),se,.25).normalize();
  const d=smooth(-.14,.2,se),dusk=Math.max(0,1-Math.abs(se)/.28)*.55;
- SKYU.uSky.value=.14+.86*d;cityGlow+=((wasCity?1:0)-cityGlow)*Math.min(1,dt*1.2);if(.55*cityGlow>SKYU.uSky.value)SKYU.uSky.value=.55*cityGlow;
+ SKYU.uSky.value=.14+.86*d;
  skyNow.copy(C_NIGHT).lerp(C_DAY,d);if(dusk>0)skyNow.lerp(C_SET,dusk);
  if(wetNow){const k=.25+.75*d;scene.fog.color.setRGB(.114*k,.29*k,.604*k);scene.background.copy(scene.fog.color);}
  else{scene.fog.color.copy(skyNow);scene.background.copy(skyNow);}
@@ -5803,7 +5851,7 @@ function updateCamera(dt){
  if(wet!==wetNow){wetNow=wet;wetEl.style.opacity=wet?1:0;WATERMAT.side=wet?THREE.DoubleSide:THREE.FrontSide;WATERMAT.needsUpdate=true;applyFog(wet);}
 }
 // ===================== NETWORK =====================
-const net={ws:null,ready:false,inWorld:false,id:null,remotes:new Map(),lastSend:0,onWorld:null,wasOpen:false};
+const net={ws:null,ready:false,inWorld:false,id:null,remotes:new Map(),lastSend:0,lastNpcSend:0,onWorld:null,wasOpen:false};
 net.send=d=>{if(net.ws&&net.ws.readyState===1)net.ws.send(JSON.stringify(d));};
 function connect(){
  try{net.ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){setNet('Offline - singleplayer');return;}
@@ -5827,10 +5875,11 @@ function handleNet(m){
   case 'world':{
    net.inWorld=true;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};
    resetWorld();for(const e of m.blockEdits||[])if(Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.id>=0&&e.id<=NB&&inBounds(e.x,e.y,e.z)){if(e.id!==WATER)setEdit(e.x,e.y,e.z,e.id,false);}
-   if(typeof m.time==='number')G.time=m.time;clearRemotes();for(const p of m.players||[])upsertRemote(p);
+   if(typeof m.time==='number')G.time=m.time;clearRemotes();for(const p of m.players||[])upsertRemote(p);if(m.npcSnapshot)applyNpcSnapshot(m.npcSnapshot);
    if(net.onWorld){const f=net.onWorld;net.onWorld=null;f();}break;}
   case 'player_join':upsertRemote(m.player);break;
   case 'player_state':upsertRemote(m.player);break;
+  case 'npc_state':applyNpcSnapshot(m);break;
   case 'player_leave':{const r=net.remotes.get(m.id);if(r){disposeAvatar(r.av);net.remotes.delete(m.id);}break;}
   case 'player_hurt':receivePlayerHit(m);break;
   case 'player_respawn':if(String(m.id)===String(net.id)){G.hp=20;G.dead=false;lastHearts='';}break;

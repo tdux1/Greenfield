@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{
  res.writeHead(404);res.end('Not found');
 });
 const wss=new WebSocketServer({server,maxPayload:8*1024});
-const players=new Map(),edits=new Map();let nextId=1;
+const players=new Map(),edits=new Map();let nextId=1,npcSnapshot=null,npcAt=0;
 
 // ---- world clock (0..1 of a day, shared by everybody) ----
 let clockBase=.08,clockAt=Date.now();
@@ -46,7 +46,7 @@ wss.on('connection',ws=>{
   if(m.type==='join'){p.name=String(m.name||'').replace(/[<>\u0000-\u001f\u007f]/g,'').trim().slice(0,16)||p.name;}
   else if(m.type==='enter_world'){
    if(p.inWorld)return;p.inWorld=true;
-   send(ws,{type:'world',spawn,time:worldTime(),blockEdits:[...edits.values()],players:inWorld().filter(([s])=>s!==ws).map(([,q])=>pub(q))});
+   send(ws,{type:'world',spawn,time:worldTime(),blockEdits:[...edits.values()],players:inWorld().filter(([s])=>s!==ws).map(([,q])=>pub(q)),npcSnapshot});
    broadcast({type:'player_join',player:pub(p)},ws);systemChat(p.name+' joined the game');presence();
   }
   else if(m.type==='state'&&p.inWorld&&m.state&&typeof m.state==='object'){
@@ -54,6 +54,14 @@ wss.on('connection',ws=>{
    p.state={x:num(s.x,LIMIT+64),y:num(s.y,500),z:num(s.z,LIMIT+64),yaw:num(s.yaw),pitch:num(s.pitch,4),sneak:!!s.sneak,fly:!!s.fly,
     held:Number.isInteger(s.held)&&s.held>=0&&s.held<100000?s.held:0,using:!!s.using,mode:s.mode==='creative'?'creative':'survival'};
    broadcast({type:'player_state',player:pub(p)},ws);
+  }
+  else if(m.type==='npc_state'&&p.inWorld){
+   // One elected client simulates villagers; the server relays snapshots so names, trades and movement match for everyone.
+   const authority=[...players.values()].filter(q=>q.inWorld).sort((a,b)=>Number(a.id)-Number(b.id))[0];
+   if(authority!==p||now-npcAt<180||!Array.isArray(m.villagers)||m.villagers.length>40)return;
+   const clean=[];
+   for(const v of m.villagers){if(!v||typeof v.name!=='string'||!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.z))continue;clean.push({id:Number(v.id)||0,name:v.name.slice(0,24),job:String(v.job||'farmer').slice(0,16),offers:Array.isArray(v.offers)?v.offers.slice(0,16):[],x:num(v.x,LIMIT),y:num(v.y,500),z:num(v.z,LIMIT),yaw:num(v.yaw,7),hp:num(v.hp,20),dead:!!v.dead,home:v.home&&Number.isFinite(v.home.x)&&Number.isFinite(v.home.z)?{x:num(v.home.x,LIMIT),z:num(v.home.z,LIMIT)}:null,village:v.village&&Number.isFinite(v.village.x)&&Number.isFinite(v.village.z)?{x:num(v.village.x,LIMIT),z:num(v.village.z,LIMIT)}:null});}
+   npcSnapshot={villagers:clean,villages:Array.isArray(m.villages)?m.villages.slice(0,8).filter(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.z)).map(v=>({x:num(v.x,LIMIT),z:num(v.z,LIMIT)})):[]};npcAt=now;broadcast({type:'npc_state',...npcSnapshot});
   }
   else if(m.type==='player_attack'&&p.inWorld){
    if(now-p.lastAttack<380)return;
