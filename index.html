@@ -4743,14 +4743,60 @@ function makeVillager(job){
  applyVillagerMaterials(v);setVillagerNameTag(v);return v;
 }
 function villagerVillageAt(x,z){
- // Deterministic little settlement cluster around a sampled, dry, level location.
- const group=new THREE.Group(),wood=new THREE.MeshLambertMaterial({color:0x987044}),roof=new THREE.MeshLambertMaterial({color:0x684331}),stone=new THREE.MeshLambertMaterial({color:0x777777}),brick=new THREE.MeshLambertMaterial({color:0x9a5940}),glass=new THREE.MeshLambertMaterial({color:0x8fc9d8}),dirt=new THREE.MeshLambertMaterial({color:0x765039}),green=new THREE.MeshLambertMaterial({color:0x557d35});
- const cube=(w,h,d,mat,px,py,pz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(px,py,pz);group.add(m);};
- const house=(hx,hz,w=6,d=5,wall=wood)=>{const gy=surfaceY(hx,hz)+.02,base=gy;cube(w,.18,d,stone,hx,base+.09,hz);cube(w,2.5,d,wall,hx,base+1.42,hz);cube(w+.35,.25,d+.35,roof,hx,base+2.72,hz);cube(w+.1,.25,d+.1,roof,hx,base+2.98,hz);cube(.9,1.8,.12,roof,hx,base+.98,hz+d/2+.07);cube(1.2,.9,.08,glass,hx-w/2-.07,base+1.55,hz);cube(1.2,.9,.08,glass,hx+w/2+.07,base+1.55,hz);return base;};
- const by=house(x,z,6,5,wood),bakey=house(x+11,z+3,6,5,brick),smithy=house(x-10,z+4,6,5,stone);cube(.8,1.4,.8,stone,x-10,bakey+3.6,z+4);cube(.8,1.4,.8,stone,x+11,bakey+3.6,z+3);cube(1.4,1,.8,stone,x-10,bakey+.65,z+4+2.8);
- // Small crop plot and paths give each settlement a readable centre.
- const gy=surfaceY(x+3,z-8);cube(9,.12,7,dirt,x+3,gy+.06,z-8);for(let i=-3;i<=3;i+=2)for(let j=-2;j<=2;j+=2)cube(.35,.35,.35,green,x+3+i,gy+.3,z-8+j);
- cube(2,.12,18,stone,x,gy+.05,z-1);return group;
+ // Build the settlement from individual voxel cubes so it reads as a real block village.
+ const group=new THREE.Group();
+ const mat=c=>new THREE.MeshLambertMaterial({color:c});
+ const M={oak:mat(0x95663d),plank:mat(0xb17b49),log:mat(0x69452d),roof:mat(0x75442f),roof2:mat(0x8c5035),stone:mat(0x777b7d),cobble:mat(0x666b70),glass:mat(0x8ec8d8),door:mat(0x604027),soil:mat(0x68472f),grass:mat(0x527b37),crop:mat(0x8eae3c),hay:mat(0xc7a34b),iron:mat(0x555d65),fire:mat(0xd66b28),lantern:mat(0xf3c66e),fence:mat(0x80552f)};
+ const block=(px,py,pz,m=M.oak)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),m);o.position.set(px,py,pz);group.add(o);return o;};
+ const floorY=(cx,cz)=>Math.round(surfaceY(cx,cz));
+ function house(cx,cz,opt={}){
+  const w=opt.w||7,d=opt.d||7,base=floorY(cx,cz),wall=opt.wall||M.plank,roof=opt.roof||M.roof;
+  // cobblestone foundation and timber floor
+  for(let ix=0;ix<w;ix++)for(let iz=0;iz<d;iz++)block(cx-Math.floor(w/2)+ix,base,cz-Math.floor(d/2)+iz,M.stone);
+  for(let ix=0;ix<w;ix++)for(let iz=0;iz<d;iz++)block(cx-Math.floor(w/2)+ix,base+1,cz-Math.floor(d/2)+iz,M.oak);
+  // block walls with an actual doorway and paired glass windows
+  for(let y=2;y<=4;y++)for(let ix=0;ix<w;ix++)for(let iz=0;iz<d;iz++){
+   const edge=ix===0||ix===w-1||iz===0||iz===d-1;if(!edge)continue;
+   const wx=cx-Math.floor(w/2)+ix,wz=cz-Math.floor(d/2)+iz;
+   const front=iz===d-1,door=front&&ix===Math.floor(w/2)&&y<=3;
+   const window=(y===3)&&((front&&(ix===1||ix===w-2))||(ix===0&&iz===Math.floor(d/2))||(ix===w-1&&iz===Math.floor(d/2)));
+   if(door)continue;block(wx,base+y,wz,window?M.glass:((ix===0||ix===w-1)&&(iz===0||iz===d-1)?M.log:wall));
+  }
+  // door lintel and stepped pitched roof, made from individual blocks
+  block(cx,base+4,cz+Math.floor(d/2),M.log);
+  for(let layer=0;layer<3;layer++)for(let ix=0;ix<w+2-layer*2;ix++)for(let iz=0;iz<d+2-layer*2;iz++){
+   const edge=ix===0||ix===w+1-layer*2||iz===0||iz===d+1-layer*2;
+   if(edge||layer===2)block(cx-Math.floor((w-layer*2)/2)+ix,base+5+layer,cz-Math.floor((d-layer*2)/2)+iz,roof);
+  }
+  // doorway frame, door slab and a warm lantern
+  block(cx-Math.floor(w/2)+1,base+2,cz+Math.floor(d/2),M.log);block(cx+Math.floor(w/2)-1,base+2,cz+Math.floor(d/2),M.log);
+  block(cx,base+2,cz+Math.floor(d/2),M.door);block(cx+1,base+2,cz+Math.floor(d/2),M.door);
+  block(cx,base+4,cz+Math.floor(d/2)+1,M.lantern);
+  return base;
+ }
+ // Central homes plus recognisable job buildings around a compact cobblestone street.
+ const h0=house(x,z,{w:7,d:7});
+ const hb=house(x+12,z+2,{w:7,d:7,wall:M.plank,roof:M.roof2});
+ const hs=house(x-12,z+3,{w:8,d:7,wall:M.stone,roof:M.cobble});
+ const roadY=Math.min(h0,hb,hs);
+ for(let i=-2;i<=2;i++)for(let j=-12;j<=13;j++)block(x+i,roadY,z+j,M.cobble);
+ for(let i=-12;i<=12;i++)for(let j=-2;j<=2;j++)block(x+i,roadY,z+j,M.cobble);
+ // Farmer's fenced crop field, furrows, mature crop blocks and hay stack.
+ const fy=floorY(x+3,z-11);for(let ix=-4;ix<=4;ix++)for(let iz=-3;iz<=3;iz++)block(x+3+ix,fy,z-11+iz,M.soil);
+ for(let ix=-4;ix<=4;ix+=2)for(let iz=-2;iz<=2;iz++)block(x+3+ix,fy+1,z-11+iz,M.crop);
+ for(let ix=-5;ix<=5;ix++){block(x+3+ix,fy+1,z-15,M.fence);block(x+3+ix,fy+1,z-7,M.fence);}for(let iz=-4;iz<=4;iz++){block(x-2,fy+1,z-11+iz,M.fence);block(x+8,fy+1,z-11+iz,M.fence);}
+ for(let i=0;i<3;i++)block(x+7+i,fy+1,z-13,M.hay);
+ // Blacksmith furnace, anvil and chimney beside the stone smithy.
+ const sy=hs;for(let ix=-2;ix<=0;ix++)for(let iz=-2;iz<=-1;iz++)block(x-12+ix,sy+1,z+3+iz,M.iron);
+ block(x-12,sy+2,z+1,M.fire);block(x-9,sy+1,z+1,M.iron);block(x-9,sy+2,z+1,M.iron);
+ for(let yy=6;yy<=8;yy++)block(x-15,sy+yy,z+1,M.cobble);
+ // Baker's oven and chimney; the warm front is a distinct block.
+ for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=0;iz++)block(x+12+ix,hb+1,z+2+iz,M.stone);
+ block(x+12,hb+2,z+1,M.fire);block(x+14,hb+5,z+1,M.cobble);block(x+14,hb+6,z+1,M.cobble);
+ // Street lamps and small benches make the square feel inhabited.
+ for(const [lx,lz] of [[x+5,z+5],[x-5,z+5],[x+5,z-5],[x-5,z-5]]){const ly=floorY(lx,lz);block(lx,ly+1,lz,M.log);block(lx,ly+2,lz,M.log);block(lx,ly+3,lz,M.lantern);}
+ for(let i=-1;i<=1;i++){block(x+i,roadY+1,z+7,M.log);block(x+i,roadY+2,z+7,M.plank);}
+ group.userData.center={x,z};return group;
 }
 const VILLAGE_STRUCTURES=[];
 function isNpcAuthority(){if(!net.inWorld||!net.id)return true;let min=Number(net.id);for(const id of net.remotes.keys())if(Number(id)<min)min=Number(id);return Number(net.id)===min;}
@@ -4848,7 +4894,49 @@ function receivePlayerHit(m){
 }
 
 function closeVillagerDialogue(){const el=document.getElementById('villagerTalk');if(el)el.remove();dialogueTarget=null;}
-function openVillagerDialogue(v){if(!v||v.dead)return;closeVillagerDialogue();dialogueTarget=v;const el=document.createElement('div');el.id='villagerTalk';el.style.cssText='position:fixed;inset:0;z-index:180;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.58);font-family:monospace;color:#fff';const card=document.createElement('div');card.style.cssText='width:min(440px,90vw);padding:18px;background:#342a20;border:3px solid #b58b55;box-shadow:0 12px 40px #0009';const title=document.createElement('div');title.style.cssText='font-size:20px;font-weight:bold;margin-bottom:5px';title.textContent=v.name+' — '+VILLAGER_JOB_LABEL[v.job];const line=document.createElement('div');line.style.cssText='color:#e6d4b6;margin-bottom:14px';line.textContent=v.job==='guard'?'I keep this village safe.':v.job==='farmer'?'Good day. The fields have been busy.':v.job==='baker'?'Fresh goods, when the oven is warm.':'Need tools or materials?';card.append(title,line);const choices=[['What is your job?',()=>{line.textContent='I am the village '+VILLAGER_JOB_LABEL[v.job].toLowerCase()+'. '+(v.job==='guard'?'I protect villagers from Yakuza.':'I trade goods related to my work.');}],['How is the village?',()=>{line.textContent='The village is doing well. It is good to see visitors.';}],['Trade',()=>{tradeTarget=v;closeVillagerDialogue();openInventory('trade');}],['Goodbye',closeVillagerDialogue]];for(const [label,fn] of choices){const b=document.createElement('button');b.textContent=label;b.style.cssText='display:block;width:100%;margin:7px 0;padding:10px;background:#705337;color:white;border:2px solid #c7a574;font:bold 14px monospace;cursor:pointer';b.onclick=fn;card.appendChild(b);}el.appendChild(card);el.addEventListener('click',e=>{if(e.target===el)closeVillagerDialogue();});document.body.appendChild(el);}
+function openVillagerDialogue(v){
+ if(!v||v.dead)return;closeVillagerDialogue();dialogueTarget=v;
+ const el=document.createElement('div');el.id='villagerTalk';
+ el.innerHTML=`<style>
+ #villagerTalk{position:fixed;inset:0;z-index:180;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,12,10,.42);font-family:monospace;color:#fff;animation:gvFade .13s ease-out}
+ #villagerTalk .gv-card{position:relative;width:min(520px,94vw);background:linear-gradient(180deg,#4a3928,#30271f);border:4px solid #171512;outline:2px solid #b99a66;box-shadow:0 8px 0 #171512,0 18px 50px #0009;padding:0;image-rendering:pixelated;animation:gvPop .16s ease-out}
+ #villagerTalk .gv-head{display:flex;align-items:center;gap:13px;padding:14px 16px;background:linear-gradient(90deg,#6b4a2d,#4b3828);border-bottom:3px solid #211a13}
+ #villagerTalk .gv-avatar{width:58px;height:58px;flex:0 0 58px;background:#b68a58;border:3px solid #211a13;box-shadow:inset 0 0 0 2px #d4b27d;display:grid;place-items:center;font-size:31px;text-shadow:2px 2px #392719}
+ #villagerTalk .gv-name{font-size:19px;font-weight:900;color:#fff0c8;text-shadow:2px 2px #2b1b10;letter-spacing:.3px}
+ #villagerTalk .gv-job{display:inline-block;margin-top:5px;padding:3px 7px;background:#3b3023;border:1px solid #b9955e;color:#e7d0a6;font-size:11px;text-transform:uppercase;letter-spacing:1px}
+ #villagerTalk .gv-close{margin-left:auto;align-self:flex-start;width:32px;height:32px;border:2px solid #211a13;background:#873f32;color:#fff;font:bold 18px monospace;cursor:pointer;box-shadow:0 3px #211a13}
+ #villagerTalk .gv-close:active,#villagerTalk .gv-choice:active{transform:translateY(2px);box-shadow:0 1px #171512}
+ #villagerTalk .gv-body{padding:16px}
+ #villagerTalk .gv-speech{position:relative;min-height:54px;padding:13px 15px;background:#e2d1a9;color:#3b2b1c;border:3px solid #211a13;box-shadow:inset 0 0 0 2px #f5e8c8;font: bold 13px/1.55 monospace}
+ #villagerTalk .gv-speech:before{content:'“';font-size:24px;color:#9a6a3d;margin-right:4px}
+ #villagerTalk .gv-prompt{margin:16px 0 8px;color:#c6a879;font-size:10px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase}
+ #villagerTalk .gv-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #villagerTalk .gv-choice{min-height:42px;padding:9px 10px;text-align:left;background:linear-gradient(#786044,#59452f);border:2px solid #211a13;box-shadow:0 3px #171512;color:#fff0cf;font:bold 12px monospace;cursor:pointer;transition:filter .12s,transform .12s}
+ #villagerTalk .gv-choice:hover{filter:brightness(1.2)}#villagerTalk .gv-choice.trade{background:linear-gradient(#63854a,#405d31);color:#f2ffcf}
+ #villagerTalk .gv-foot{padding:8px 16px;background:#241d17;color:#a99473;font-size:10px;display:flex;justify-content:space-between}
+ @keyframes gvFade{from{opacity:0}to{opacity:1}}@keyframes gvPop{from{transform:scale(.96) translateY(7px)}to{transform:scale(1) translateY(0)}}
+ @media(max-width:420px){#villagerTalk .gv-choices{grid-template-columns:1fr}#villagerTalk .gv-name{font-size:16px}}
+ </style>`;
+ const card=document.createElement('div');card.className='gv-card';
+ const head=document.createElement('div');head.className='gv-head';
+ const avatar=document.createElement('div');avatar.className='gv-avatar';avatar.textContent=({farmer:'♟',baker:'✦',blacksmith:'⚒',guard:'⚔'}[v.job]||'♟');
+ const identity=document.createElement('div');const name=document.createElement('div');name.className='gv-name';name.textContent=v.name;
+ const job=document.createElement('div');job.className='gv-job';job.textContent=VILLAGER_JOB_LABEL[v.job]||'Villager';identity.append(name,job);
+ const close=document.createElement('button');close.className='gv-close';close.type='button';close.textContent='×';close.title='Close';close.onclick=closeVillagerDialogue;head.append(avatar,identity,close);
+ const body=document.createElement('div');body.className='gv-body';const line=document.createElement('div');line.className='gv-speech';
+ const greetings={guard:'Stay close to the village. I will keep watch.',farmer:'Lovely day for the fields. Need anything fresh?',baker:'The oven is warm and the bread is fresh!',blacksmith:'Tools, weapons, repairs. What are you after?'};line.textContent=greetings[v.job]||'Hello, traveller.';
+ const prompt=document.createElement('div');prompt.className='gv-prompt';prompt.textContent='Choose a response';
+ const choices=document.createElement('div');choices.className='gv-choices';
+ const addChoice=(label,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.className='gv-choice '+cls;b.textContent=label;b.onclick=fn;choices.appendChild(b);};
+ addChoice('Tell me about your work',()=>{line.textContent=({guard:'I patrol the streets and protect the village from Yakuza.',farmer:'I grow crops and trade food from the fields.',baker:'I turn wheat and other ingredients into food for the village.',blacksmith:'I work metal into tools and weapons.'}[v.job]||'I live and work here.');});
+ addChoice('How is the village?',()=>{const count=VILLAGERS.filter(q=>!q.dead&&q.village&&v.village&&q.village.x===v.village.x&&q.village.z===v.village.z).length;line.textContent='Things are peaceful right now. There are '+count+' villagers living around here.';});
+ if(v.job!=='guard')addChoice('Show me your trades',()=>{tradeTarget=v;closeVillagerDialogue();openInventory('trade');},'trade');
+ else addChoice('Any trouble nearby?',()=>{const threats=typeof ENEMIES!=='undefined'?ENEMIES.filter(e=>e&&e.alive&&Math.hypot(e.x-v.x,e.z-v.z)<35).length:0;line.textContent=threats?'I have spotted danger nearby. Stay alert!':'No threats nearby at the moment. I am keeping watch.';});
+ addChoice('Goodbye',closeVillagerDialogue);
+ body.append(line,prompt,choices);const foot=document.createElement('div');foot.className='gv-foot';foot.innerHTML='<span>GREENFIELD VILLAGE</span><span>ESC · CLOSE</span>';
+ card.append(head,body,foot);el.appendChild(card);el.addEventListener('click',e=>{if(e.target===el)closeVillagerDialogue();});document.body.appendChild(el);
+ const onKey=e=>{if(e.key==='Escape'){closeVillagerDialogue();document.removeEventListener('keydown',onKey);}};document.addEventListener('keydown',onKey);
+}
 function attackVillager(v){
  if(!v||v.dead||v.hitCd>0)return false;
  const held=heldItemId(),dmg=itemDamage(held);v.hp=Math.max(0,v.hp-dmg);v.hitCd=.42;v.hurt=.34;v.panic=4.5;
