@@ -3937,8 +3937,8 @@ function urbanInfo(c,x,z){ // description of one urban column
  const lx=x-c.cx,lz=z-c.cz,a=((lx%GRID)+GRID)%GRID,b=((lz%GRID)+GRID)%GRID,H=c.H;
  const inX=b<9,inZ=a<9;let type,line=0,lamp=false;
  if(inX&&inZ)type=((a===0||a===8)&&(b===0||b===8))?1:0;
- else if(inX){type=(b===0||b===8)?1:0;if(type===0&&b===4&&(((lx%4)+4)%4)<2)line=1;if(type===1&&b===8&&(((lx%16)+16)%16)===4)lamp=true;}
- else if(inZ){type=(a===0||a===8)?1:0;if(type===0&&a===4&&(((lz%4)+4)%4)<2)line=2;if(type===1&&a===8&&(((lz%16)+16)%16)===4)lamp=true;}
+ else if(inX){type=(b===0||b===8)?1:0;if(type===0&&b===4&&(((lx%4)+4)%4)<2)line=1;if(type===1&&b===8&&(((lx%8)+8)%8)===4)lamp=true;}
+ else if(inZ){type=(a===0||a===8)?1:0;if(type===0&&a===4&&(((lz%4)+4)%4)<2)line=2;if(type===1&&a===8&&(((lz%8)+8)%8)===4)lamp=true;}
  else type=2;
  const cc={type,h:type===0?H:H+1,surf:type===0?(line===1?LINEX:line===2?LINEZ:ASPH):CONC,top:0,lamp,lot:null};
  if(type===0)cc.top=cc.h;
@@ -4839,7 +4839,7 @@ function makeCow(){
 }
 function cowSpot(minR,maxR){
  for(let tries=0;tries<12;tries++){const a=Math.random()*Math.PI*2,r=minR+Math.random()*(maxR-minR),x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r,y=surfaceY(x,z);
-  if(getVoxel(Math.floor(x+.5),Math.floor(y-.2),Math.floor(z+.5))===WATER||getVoxel(Math.floor(x+.5),Math.floor(y+.2),Math.floor(z+.5))===WATER)continue;return {x,z,y:y+.02};}
+  if(underAt(x,y,z)||underAt(x,y+1,z))continue;return {x,z,y:y+.02};}
  return null;
 }
 function spawnCow(minR=22,maxR=90){
@@ -4852,7 +4852,7 @@ function updateCows(dt){
  if(!G.playing)return;
  cowTimer-=dt;if(cowTimer<=0){cowTimer=6;if(COWS.length<14)spawnCow(35,95);}
  for(let i=COWS.length-1;i>=0;i--){const c=COWS[i];
-  c.hitCd=Math.max(0,c.hitCd-dt);c.hurt=Math.max(0,c.hurt-dt);
+  c.hitCd=Math.max(0,c.hitCd-dt);c.hurt=Math.max(0,c.hurt-dt);smoothLight(c,dt);
   if(c.dead){c.deathT+=dt;c.g.rotation.z=Math.min(1.5,c.deathT*3.2);c.g.position.y=c.y;if(c.deathT>.9){removeCow(c);}continue;}
   const pd=Math.hypot(P.x-c.x,P.z-c.z);
   if(pd>115){removeCow(c);continue;}
@@ -4866,13 +4866,13 @@ function updateCows(dt){
     const wx=Math.floor(c.x+dx*.9+.5),wz=Math.floor(c.z+dz*.9+.5);if(c.panic<=0&&getVoxel(wx,Math.floor(c.y-.3),wz)===WATER){c.target=null;speed=0;}}else{c.target=null;if(c.panic>0)c.panic=0;}}
   c.vx=dx*speed+c.knockX;c.vz=dz*speed+c.knockZ;c.knockX*=Math.exp(-5*dt);c.knockZ*=Math.exp(-5*dt);
   if(speed>.1&&c.onGround){const ax=c.x+dx*.5,az=c.z+dz*.5;if(boxHits(ax,c.y+.02,az,1.2)&&!boxHits(ax,c.y+1.02,az,.5))c.vy=6.2;}
-  c.vy-=18*dt;moveBody(c,dt);
+  c.vy-=18*dt;if(wetAt(c.x,c.y,c.z)){c.vy+=32*dt;if(c.vy>2.2)c.vy=2.2;c.vx*=.5;c.vz*=.5;}moveBody(c,dt);
   const floor=surfaceY(c.x,c.z,c.y+.25);if(c.y<floor){c.y=floor;c.vy=0;c.onGround=true;}
   const walk=Math.min(1,Math.hypot(c.vx,c.vz)/.9),sw=Math.sin(c.idle*(c.panic>0?12:6))*walk*.6;
   c.legs[0].rotation.x=sw;c.legs[3].rotation.x=sw;c.legs[1].rotation.x=-sw;c.legs[2].rotation.x=-sw;
   c.headPivot.rotation.x=Math.sin(c.idle*1.1)*.05+(c.target?0:.25*Math.max(0,Math.sin(c.idle*.45)));
   c.g.position.set(c.x,c.y,c.z);c.g.rotation.y=c.yaw;
-  const flash=c.hurt>0&&(c.hurt%.12<.06);for(const m of c.mats)if(m.color)m.color.setHex(flash?0xff6a6a:m.userData.base===undefined?(m.userData.base=m.color.getHex()):m.userData.base);
+  const flash=c.hurt>0&&(c.hurt%.12<.06);for(const m of c.mats)if(m.color)m.color.setHex(flash?0xff6a6a:m.userData.base===undefined?(m.userData.base=m.color.getHex()):m.userData.base).multiplyScalar(c.lk===undefined?1:c.lk);
  }
 }
 function aimedCow(maxDist=3.2){
@@ -4949,9 +4949,27 @@ async function initEnemies(){
  }catch(e){console.warn('Yakuza/car assets not available:',e);}
  enemyBusy=false;
 }
+
+// ---------- light + water for mobs ----------
+const wetAt=(x,y,z)=>getVoxel(Math.floor(x+.5),Math.floor(y+.35),Math.floor(z+.5))===WATER;
+const underAt=(x,y,z)=>getVoxel(Math.floor(x+.5),Math.floor(y+1.3),Math.floor(z+.5))===WATER||getVoxel(Math.floor(x+.5),Math.floor(y+.35),Math.floor(z+.5))===WATER;
+function entLight(x,y,z){ // 0.16 (pitch black) .. 1 (full daylight / next to a torch or lamp)
+ const ix=Math.floor(x+.5),iy=Math.floor(y+1.2),iz=Math.floor(z+.5);let open=true;
+ for(let k=1;k<=26;k++)if(isSolid(getVoxel(ix,iy+k,iz))){open=false;break;}
+ let b=0;
+ for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){const d0=Math.abs(dx)+Math.abs(dz);if(d0>6)continue;
+  for(let dy=-1;dy<=6;dy++){const id=getVoxel(ix+dx,iy+dy,iz+dz);if(id>0){const bl=BLOCKS[id];if(bl&&bl.light){const v=bl.light-d0-Math.abs(dy-1)*.5;if(v>b)b=v;}}}}
+ const lv=Math.max((open?1:.1)*SKYU.uSky.value,b/15,.04);
+ return .16+.84*Math.pow(Math.min(1,lv),.85);
+}
+function smoothLight(e,dt){e.lt=(e.lt||0)-dt;if(e.lt<=0||e.lg===undefined){e.lt=.5+Math.random()*.3;e.lg=entLight(e.x,e.y,e.z);if(e.lk===undefined)e.lk=e.lg;}e.lk+=(e.lg-e.lk)*Math.min(1,dt*4);return e.lk;}
+function tintGroup(g,k){g.traverse(o=>{if(!o.isMesh||!o.material)return;const first=Array.isArray(o.material)?o.material[0]:o.material;if(first.blending===THREE.AdditiveBlending||first.isSpriteMaterial)return;
+ if(!o.userData.own){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();o.userData.own=true;}
+ for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(m.userData.base===undefined)m.userData.base=m.color.getHex();m.color.setHex(m.userData.base).multiplyScalar(k);}});}
+let cityGlow=0;
 // ---------- cars ----------
 const groundY=(x,z)=>surfaceY(x,z,colH(Math.floor(x+.5),Math.floor(z+.5))+2);
-function standable(x,z){const y=groundY(x,z),ix=Math.floor(x+.5),iz=Math.floor(z+.5);return y-colH(ix,iz)<=1.2&&!isSolid(getVoxel(ix,Math.floor(y)+1,iz))&&!isSolid(getVoxel(ix,Math.floor(y)+2,iz))&&!isSolid(getVoxel(ix,Math.floor(y)+6,iz))&&getVoxel(ix,Math.floor(y),iz)!==WATER;}
+function standable(x,z){const y=groundY(x,z),ix=Math.floor(x+.5),iz=Math.floor(z+.5);return !underAt(x,y,z)&&!underAt(x,y+1,z)&&y-colH(ix,iz)<=1.2&&!isSolid(getVoxel(ix,Math.floor(y)+1,iz))&&!isSolid(getVoxel(ix,Math.floor(y)+2,iz))&&!isSolid(getVoxel(ix,Math.floor(y)+6,iz))&&getVoxel(ix,Math.floor(y),iz)!==WATER;}
 function makeCar(x,z,yaw){
  const g=new THREE.Group();g.rotation.order='YXZ';const wheels={};
  for(const p of CARTPL.parts){
@@ -5121,7 +5139,7 @@ function yakFire(e,k){
  if(L<36)sfx('shot');
 }
 function updateYak(e,dt){
- const g=e.inst.group;e.t+=dt;e.hitCd=Math.max(0,e.hitCd-dt);e.hurt=Math.max(0,e.hurt-dt*3.5);e.rl=Math.max(0,e.rl-dt*6);e.rr=Math.max(0,e.rr-dt*6);e.fl-=dt;e.fr-=dt;
+ const g=e.inst.group;{const lk=smoothLight(e,dt);if(e.lkA===undefined||Math.abs(lk-e.lkA)>.03){e.lkA=lk;tintGroup(g,lk);}}e.t+=dt;e.hitCd=Math.max(0,e.hitCd-dt);e.hurt=Math.max(0,e.hurt-dt*3.5);e.rl=Math.max(0,e.rl-dt*6);e.rr=Math.max(0,e.rr-dt*6);e.fl-=dt;e.fr-=dt;
  const dx=P.x-e.x,dz=P.z-e.z,dist=Math.hypot(dx,dz);
  if(e.dead){e.deathT+=dt;g.position.set(e.x,e.y,e.z);g.rotation.y=e.yaw;e.inst.pose({death:Math.min(1,e.deathT/.55),t:e.t,aim:0,y0:e.y});e.inst.flashes.l.visible=e.inst.flashes.r.visible=false;if(e.deathT>6)removeYak(e);return;}
  if(dist>130){removeYak(e);return;}
@@ -5144,7 +5162,7 @@ function updateYak(e,dt){
  // movement (character yaw: forward = (sin, cos)); the legs follow the real speed
  e.vx+=(mx*sp+e.knockX-e.vx)*Math.min(1,10*dt);e.vz+=(mz*sp+e.knockZ-e.vz)*Math.min(1,10*dt);e.knockX*=Math.exp(-5*dt);e.knockZ*=Math.exp(-5*dt);
  if(sp>.1&&e.onGround){const ax=e.x+mx*.6,az=e.z+mz*.6;if(boxHits(ax,e.y+.02,az,1.2)&&!boxHits(ax,e.y+1.02,az,.6))e.vy=6.4;}
- e.vy-=24*dt;moveBody(e,dt);
+ e.vy-=24*dt;if(wetAt(e.x,e.y,e.z)){e.vy+=40*dt;if(e.vy>2.4)e.vy=2.4;e.vx*=.5;e.vz*=.5;}moveBody(e,dt);
  const fl=surfaceY(e.x,e.z,e.y+.25);if(e.y<fl){e.y=fl;e.vy=0;e.onGround=true;}
  const spd=Math.hypot(e.vx,e.vz),bodyFwd=Math.sin(e.yaw)*e.vx+Math.cos(e.yaw)*e.vz,dir=bodyFwd>=-.2?1:-1;
  e.mv+=(Math.min(1,spd/2.6)-e.mv)*Math.min(1,10*dt);e.ph+=spd*5.4*dt*dir;
@@ -5156,6 +5174,10 @@ function updateYak(e,dt){
 }
 let wasCity=false,cityT=0;
 function updateEnemies(dt){
+ for(const v of VILLAGERS){if(!v.g||!v.g.visible)continue;
+  if(!v.chk){v.chk=1;if(underAt(v.x,v.y,v.z)||underAt(v.x,v.y+1,v.z)){const sp=cowSpot(10,60);if(sp){v.x=sp.x;v.z=sp.z;v.y=sp.y;}}}
+  const lk=smoothLight(v,dt);if(v.lkA===undefined||Math.abs(lk-v.lkA)>.03){v.lkA=lk;tintGroup(v.g,lk);}}
+ for(const c of CARS){if(Math.hypot(c.x-P.x,c.z-P.z)>90)continue;const lk=smoothLight(c,dt);if(c.lkA===undefined||Math.abs(lk-c.lkA)>.03){c.lkA=lk;tintGroup(c.g,Math.max(.35,lk));}}
  cityT-=dt;if(cityT<=0){cityT=1;const ic=biomeAt(Math.floor(P.x+.5),Math.floor(P.z+.5))==='city';if(ic&&!wasCity)toast('You entered the city - the streets are made for the Subaru!');wasCity=ic;}
  if(!enemyReady)return;
  groupTimer-=dt;
@@ -5739,7 +5761,7 @@ function updateSky(dt){
  if(G.screen!=='pause')G.time=(G.time+dt/DAY_LEN)%1;
  const a=G.time*Math.PI*2,se=Math.sin(a);sunDir.set(Math.cos(a),se,.25).normalize();
  const d=smooth(-.14,.2,se),dusk=Math.max(0,1-Math.abs(se)/.28)*.55;
- SKYU.uSky.value=.14+.86*d;
+ SKYU.uSky.value=.14+.86*d;cityGlow+=((wasCity?1:0)-cityGlow)*Math.min(1,dt*1.2);if(.55*cityGlow>SKYU.uSky.value)SKYU.uSky.value=.55*cityGlow;
  skyNow.copy(C_NIGHT).lerp(C_DAY,d);if(dusk>0)skyNow.lerp(C_SET,dusk);
  if(wetNow){const k=.25+.75*d;scene.fog.color.setRGB(.114*k,.29*k,.604*k);scene.background.copy(scene.fog.color);}
  else{scene.fog.color.copy(skyNow);scene.background.copy(skyNow);}
