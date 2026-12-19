@@ -3915,7 +3915,7 @@ function cityCenter(x,z){
  return {x:cx,z:cz,d:Math.hypot(x-cx,z-cz)};
 }
 function biomeAt(x,z,c=continentalness(x,z)){
- const city=cityCenter(x,z);if(city.d<43&&Math.hypot(x,z)>55)return 'city';
+ const city=cityCenter(x,z);if(city.d<60&&Math.hypot(x,z)>55)return 'city';
  if(Math.hypot(x,z)<34)return 'plains';return c<-.15?'sea':'plains';
 }
 function terrainHeight(x,z){
@@ -4140,10 +4140,10 @@ function packMesh(a){
 // Builds one chunk. lod 0 = full depth, lod 1 = far (surface band only, smaller light margin, no bottom faces).
 function meshChunk(cx,cz,yS,yCeil,lod){
  const far=lod>0,PM=far?LMF:LM,S=CSIZE+2*PM,ox=cx*CSIZE,oz=cz*CSIZE,bx0=ox-PM,bz0=oz-PM;
- const hs=new Int16Array(S*S);let top=MIN_Y+1,minH=MAX_Y;
- for(let x=0;x<S;x++)for(let z=0;z<S;z++){const h=colH(bx0+x,bz0+z);hs[x*S+z]=h;if(h<minH)minH=h;if(x>=PM&&x<PM+CSIZE&&z>=PM&&z<PM+CSIZE&&h>top)top=h;}
+ const hs=new Int16Array(S*S);let top=MIN_Y+1,minH=MAX_Y,hasCity=false;
+ for(let x=0;x<S;x++)for(let z=0;z<S;z++){const wx=bx0+x,wz=bz0+z,h=colH(wx,wz);hs[x*S+z]=h;if(h<minH)minH=h;if(x>=PM&&x<PM+CSIZE&&z>=PM&&z<PM+CSIZE&&h>top)top=h;if(biomeAt(wx,wz)==='city')hasCity=true;}
  let yStart=yS;if(far)yStart=Math.max(yS,minH-2,MIN_Y);
- const yEnd=Math.min(MAX_Y,Math.max(top+11,W.editTop+1,far?0:yCeil)),H=yEnd-yStart;
+ const yEnd=Math.min(MAX_Y,Math.max(top+(hasCity?32:11),W.editTop+1,far?0:yCeil)),H=yEnd-yStart;
  if(H<=0)return {A:null,B:null};
  const SH=S*H,N=S*SH,vox=new Uint8Array(N);
  // --- terrain fill (column based, no per-voxel function dispatch) ---
@@ -4155,6 +4155,45 @@ function meshChunk(cx,cz,yS,yCeil,lod){
    else id=y<=SEA?WATER:0;
    vox[base+y-yStart]=id;
   }
+ }
+ // --- CITY DISTRICT: deterministic street grid, sidewalks and complete voxel buildings ---
+ // Each 12x12 parcel has a 3-block road edge and a 7x7 building footprint.
+ for(let x=0;x<S;x++)for(let z=0;z<S;z++){
+  const wx=bx0+x,wz=bz0+z,cc=cityCenter(wx,wz);
+  if(cc.d>=60||Math.hypot(wx,wz)<=55)continue;
+  const lx=wx-cc.x+60,lz=wz-cc.z+60,ix=Math.floor(lx/12),iz=Math.floor(lz/12),rx=lx-ix*12,rz=lz-iz*12;
+  const ground=hs[x*S+z],base=(x*S+z)*H;
+  // asphalt roads, raised sidewalks and occasional crosswalk markings
+  const roadX=rx<3,roadZ=rz<3,isRoad=roadX||roadZ;
+  if(isRoad){
+   const sidewalk=(!roadX&&rx===3)||(!roadZ&&rz===3);
+   vox[base+ground-yStart]=sidewalk?24:7;
+   if((roadX&&rz>=3&&rz<=9&&((Math.floor(lx/12)+Math.floor(lz/12))%3===0))||
+      (roadZ&&rx>=3&&rx<=9&&((Math.floor(lx/12)+Math.floor(lz/12))%3===0)))vox[base+ground-yStart]=4;
+   continue;
+  }
+  // Keep a little green plaza at the centre, but fill the rest with buildings.
+  if(Math.abs(ix-5)<=0&&Math.abs(iz-5)<=0)continue;
+  const bx=ix*12+4,bz=iz*12+4;
+  if(rx<4||rx>10||rz<4||rz>10)continue;
+  const seed=vhash(ix+Math.floor(cc.x)*13,iz+Math.floor(cc.z)*17);
+  const floors=2+Math.floor(seed*5),height=floors*4+1;
+  const edge=rx===4||rx===10||rz===4||rz===10;
+  const door=(rz===4&&rx>=6&&rx<=8&&ground<ground+2);
+  for(let yy=1;yy<=height;yy++){
+   const py=ground+yy-yStart;if(py<0||py>=H)continue;
+   let id=0;
+   if(yy===1||yy%4===0)id=24; // foundations and floor slabs
+   else if(edge){
+    const windowBand=(yy%4===2)&&(rx===4||rx===10||rz===4||rz===10);
+    id=windowBand?18:(seed>.55?9:8);
+    if(door&&yy<=2)id=0;
+   } else if(yy===height)id=seed>.5?27:24;
+   if(id)vox[base+py]=id;
+  }
+  // Roof parapet and rooftop utility block give each building a readable silhouette.
+  if(rx===4||rx===10||rz===4||rz===10){const py=ground+height+1-yStart;if(py>=0&&py<H)vox[base+py]=24;}
+  if(rx===7&&rz===7&&seed>.32){const py=ground+height+1-yStart;if(py>=0&&py<H)vox[base+py]=seed>.7?20:9;}
  }
  // --- trees: stamped once per tree instead of testing 25 neighbours for every air voxel ---
  const trees=[];
@@ -5004,6 +5043,7 @@ function removeYak(e){scene.remove(e.inst.group);e.inst.group.traverse(o=>{if(o.
 function groupSpot(minR,maxR){
  for(let t=0;t<25;t++){
   const a=Math.random()*Math.PI*2,r=minR+Math.random()*(maxR-minR),x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r,y=surfaceY(x,z);
+  if(biomeAt(Math.floor(x),Math.floor(z))!=='city')continue;
   let ok=getVoxel(Math.floor(x+.5),Math.floor(y),Math.floor(z+.5))!==WATER;
   for(const [dx,dz] of [[2.4,0],[-2.4,0],[0,2.4],[0,-2.4],[1.7,1.7],[-1.7,-1.7]]){const h=surfaceY(x+dx,z+dz,y+3);if(Math.abs(h-y)>1||getVoxel(Math.floor(x+dx+.5),Math.floor(h),Math.floor(z+dz+.5))===WATER){ok=false;break;}}
   if(ok&&y>MIN_Y+2)return {x,z};
