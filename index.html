@@ -4744,85 +4744,56 @@ function makeVillager(job){
  applyVillagerMaterials(v);setVillagerNameTag(v);return v;
 }
 function villagerVillageAt(x,z){
- // Village layout follows the city-biome generator: fixed grid parcels, aligned streets,
- // deterministic block footprints, and one shared ground datum instead of scattered props.
+ // Villages are built into the voxel world itself (setEdit), so every wall/floor
+ // participates in mining, placement and player collision. No decorative road/pad mesh.
  const group=new THREE.Group();
- const B={grass:1,dirt:2,stone:3,sand:4,log:5,leaves:6,cobble:7,planks:8,bricks:9,
-  glass:18,glow:19,birch:22,darkOak:23,stoneBricks:24,mossy:25,roof:29,craft:30,furnace:31,
-  torch:TORCH,asphalt:37,lineA:38,lineB:39,concrete:40};
- const placed=new Map();
- const put=(px,py,pz,id)=>{if(!Number.isInteger(id)||id<=0||id>=BLOCKS.length)return;const k=id+':'+px+','+py+','+pz;placed.set(k,{x:px,y:py,z:pz,id});};
- const ground=(px,pz)=>Math.round(surfaceY(px,pz));
- // A single datum keeps every street, doorstep and building floor level.
- let base=-Infinity,min=Infinity;
- for(let dx=-15;dx<=15;dx+=3)for(let dz=-15;dz<=15;dz+=3){const h=ground(x+dx,z+dz);base=Math.max(base,h);min=Math.min(min,h);}
- base=Math.max(base,min+1);
- // Support the raised village pad with stone foundations, following the terrain below it.
- for(let dx=-15;dx<=15;dx++)for(let dz=-15;dz<=15;dz++){
-  const h=ground(x+dx,z+dz);
-  for(let yy=h;yy<base;yy++)put(x+dx,yy,z+dz,B.stone);
-  put(x+dx,base,z+dz,B.grass);
+ const B={grass:1,dirt:2,stone:3,log:5,leaves:6,cobble:7,planks:8,bricks:9,
+  glass:18,birch:22,darkOak:23,stoneBricks:24,mossy:25,roof:29,furnace:31,glow:19};
+ let seed=((Math.floor(x)*73856093)^(Math.floor(z)*19349663))>>>0;
+ const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ const put=(px,py,pz,id)=>{if(id>0&&id<BLOCKS.length&&(!net.inWorld||isNpcAuthority()))setEdit(px,py,pz,id,false);};
+ const styles=[
+  {wall:B.planks,roof:B.roof,trim:B.log,w:6,d:6},
+  {wall:B.birch,roof:B.darkOak,trim:B.log,w:7,d:6},
+  {wall:B.stoneBricks,roof:B.roof,trim:B.mossy,w:6,d:7},
+  {wall:B.bricks,roof:B.darkOak,trim:B.log,w:7,d:7}
+ ];
+ const count=3+Math.floor(rnd()*3),sites=[];
+ // Randomized parcel positions; reject overlaps, steep ground, water and existing buildings.
+ for(let attempt=0;attempt<90&&sites.length<count;attempt++){
+  const ang=rnd()*Math.PI*2,rad=5+rnd()*15,cx=Math.round(x+Math.cos(ang)*rad),cz=Math.round(z+Math.sin(ang)*rad);
+  const st=styles[Math.floor(rnd()*styles.length)],left=cx-Math.floor(st.w/2),front=cz-Math.floor(st.d/2);
+  let ok=true,lo=Infinity,hi=-Infinity;
+  for(let ix=-2;ix<st.w+2;ix+=2)for(let iz=-2;iz<st.d+2;iz+=2){const gx=left+ix,gz=front+iz,h=surfaceY(gx,gz);lo=Math.min(lo,h);hi=Math.max(hi,h);if(biomeAt(gx,gz)==='sea')ok=false;}
+  if(hi-lo>1)ok=false;
+  for(const q of sites)if(Math.hypot(cx-q.x,cz-q.z)<10)ok=false;
+  if(ok)sites.push({x:cx,z:cz,style:st,base:Math.round(surfaceY(cx,cz))});
  }
- // Main streets: 3-block lanes, stone-brick sidewalks, and road markings like the city grid.
- for(let t=-15;t<=15;t++)for(let w=-1;w<=1;w++){
-  put(x+t,base+1,z+w,B.asphalt);put(x+w,base+1,z+t,B.asphalt);
- }
- for(let t=-15;t<=15;t++){
-  if(Math.abs(t)%8<3){put(x+t,base+1,z,B.lineA);put(x,base+1,z+t,B.lineB);}
-  for(const side of [-2,2]){put(x+t,base+1,z+side,B.concrete);put(x+side,base+1,z+t,B.concrete);}
- }
- function house(cx,cz,{w=7,d=7,wall=B.planks,roof=B.roof,accent=B.log}={}){
-  const left=cx-Math.floor(w/2),front=cz-Math.floor(d/2);
-  // Continuous foundation and timber floor.
-  for(let ix=0;ix<w;ix++)for(let iz=0;iz<d;iz++){put(left+ix,base+1,front+iz,B.cobble);put(left+ix,base+2,front+iz,B.planks);}
-  // 3-block walls, with a real open doorway and glass window openings.
-  for(let yy=3;yy<=5;yy++)for(let ix=0;ix<w;ix++)for(let iz=0;iz<d;iz++){
-   const edge=ix===0||ix===w-1||iz===0||iz===d-1;if(!edge)continue;
-   const door=iz===d-1&&ix===Math.floor(w/2)&&yy<=4;
+ // Fallbacks remain small separate homes rather than filling an entire chunk with a platform.
+ if(!sites.length){const st=styles[0];sites.push({x:Math.round(x),z:Math.round(z),style:st,base:Math.round(surfaceY(x,z))});}
+ sites.forEach((q,index)=>{
+  const {w,d,wall,roof,trim}=q.style,left=q.x-Math.floor(w/2),front=q.z-Math.floor(d/2),by=q.base;
+  // Floor, short foundation and four-block walls, with an actual doorway and windows.
+  for(let ix=0;ix<w;ix++)for(let iz=0;iz<d;iz++){
+   put(left+ix,by,front+iz,B.cobble);put(left+ix,by+1,front+iz,B.planks);
+  }
+  for(let yy=2;yy<=4;yy++)for(let ix=0;ix<w;ix++)for(let iz=0;iz<d;iz++){
+   if(ix!==0&&ix!==w-1&&iz!==0&&iz!==d-1)continue;
+   const door=iz===d-1&&ix===Math.floor(w/2)&&yy<=3;
    if(door)continue;
-   const win=yy===4&&((iz===d-1&&(ix===1||ix===w-2))||(iz===Math.floor(d/2)&&(ix===0||ix===w-1)));
-   const corner=(ix===0||ix===w-1)&&(iz===0||iz===d-1);
-   put(left+ix,base+yy,front+iz,win?B.glass:(corner?accent:wall));
+   const win=yy===3&&((iz===d-1&&(ix===1||ix===w-2))||(iz===Math.floor(d/2)&&(ix===0||ix===w-1)));
+   put(left+ix,by+yy,front+iz,win?B.glass:((ix===0||ix===w-1)&&(iz===0||iz===d-1)?trim:wall));
   }
-  // Roof tiers shrink toward the ridge, giving a stepped pitched silhouette.
-  for(let layer=0;layer<3;layer++){
-   const inset=layer,yy=base+6+layer;
-   for(let ix=-1+inset;ix<w+1-inset;ix++)for(let iz=-1+inset;iz<d+1-inset;iz++){
-    const edge=ix===-1+inset||ix===w-inset||iz===-1+inset||iz===d-inset;
-    if(edge||layer===2)put(left+ix,yy,front+iz,roof);
-   }
+  // Compact stepped roof with a solid ridge.
+  for(let layer=0;layer<2;layer++)for(let ix=-1+layer;ix<w+1-layer;ix++)for(let iz=-1+layer;iz<d+1-layer;iz++){
+   if(layer===0||ix===-1+layer||ix===w-layer||iz===-1+layer||iz===d-layer)put(left+ix,by+5+layer,front+iz,roof);
   }
-  // Door frame and porch lintel; the doorway remains walkable.
-  put(cx-1,base+3,front+d-1,accent);put(cx+1,base+3,front+d-1,accent);put(cx,base+5,front+d-1,accent);
-  put(cx,base+3,front+d,B.glow);
- }
- // Four distinct parcels around the crossroad: homes, bakery, smithy and farm.
- house(x-9,z-9,{w:7,d:7,wall:B.planks,roof:B.roof});
- house(x+9,z-9,{w:7,d:7,wall:B.birch,roof:B.roof});
- house(x-9,z+9,{w:8,d:7,wall:B.stoneBricks,roof:B.darkOak,accent:B.mossy});
- house(x+9,z+9,{w:7,d:7,wall:B.bricks,roof:B.roof,accent:B.darkOak});
- // Farmer's fenced field, soil rows and crop tops, all on the same level.
- for(let ix=-4;ix<=4;ix++)for(let iz=-3;iz<=3;iz++)put(x+9+ix,base+1,z-9+iz,B.dirt);
- for(let ix=-3;ix<=3;ix+=2)for(let iz=-2;iz<=2;iz++)put(x+9+ix,base+2,z-9+iz,B.leaves);
- for(let ix=-5;ix<=5;ix++){put(x+9+ix,base+2,z-13,B.log);put(x+9+ix,base+2,z-5,B.log);}
- for(let iz=-4;iz<=4;iz++){put(x+4,base+2,z-9+iz,B.log);put(x+14,base+2,z-9+iz,B.log);}
- // Baker: furnace counter and chimney. Blacksmith: furnace, stone-brick anvil and chimney.
- for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=0;iz++)put(x+9+ix,base+3,z+8+iz,B.furnace);
- put(x+10,base+4,z+8,B.glow);for(let yy=7;yy<=9;yy++)put(x+11,base+yy,z+8,B.bricks);
- for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=0;iz++)put(x-9+ix,base+3,z+8+iz,B.furnace);
- put(x-8,base+4,z+8,B.stoneBricks);put(x-10,base+4,z+8,B.stoneBricks);
- for(let yy=7;yy<=9;yy++)put(x-11,base+yy,z+8,B.cobble);
- // Square lights and small benches use existing log/glowstone blocks.
- for(const [dx,dz] of [[-3,-3],[3,-3],[-3,3],[3,3]]){put(x+dx,base+1,z+dz,B.log);put(x+dx,base+2,z+dz,B.log);put(x+dx,base+3,z+dz,B.glow);}
- for(let dx=-1;dx<=1;dx++){put(x+dx,base+1,z+5,B.log);put(x+dx,base+2,z+5,B.planks);}
- // Batch identical blocks into InstancedMeshes: the village is still made of real game blocks,
- // but avoids thousands of separate draw calls and keeps atlas textures pixel-sharp.
- const buckets=new Map();for(const q of placed.values()){let a=buckets.get(q.id);if(!a)buckets.set(q.id,a=[]);a.push(q);}
- const matCache=new Map();
- const matsFor=id=>{if(matCache.has(id))return matCache.get(id);const b=BLOCKS[id],tiles=b.t||[9,9,9],mats=tiles.map(tile=>{const c=document.createElement('canvas');c.width=c.height=32;const ctx=c.getContext('2d');if(ATLAS.img)ctx.drawImage(ATLAS.img,(tile%8)*32,Math.floor(tile/8)*32,32,32,0,0,32,32);const tex=new THREE.CanvasTexture(c);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;return new THREE.MeshLambertMaterial({map:tex});});const faces=[mats[1],mats[1],mats[0],mats[2],mats[1],mats[1]];matCache.set(id,faces);return faces;};
- const cube=new THREE.BoxGeometry(1,1,1),dummy=new THREE.Object3D();
- for(const [id,list] of buckets){const mesh=new THREE.InstancedMesh(cube,matsFor(id),list.length);mesh.userData.blockId=id;list.forEach((q,i)=>{dummy.position.set(q.x,q.y,q.z);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
- group.userData.center={x,z};group.userData.base=base;return group;
+  put(q.x-1,by+2,front+d-1,trim);put(q.x+1,by+2,front+d-1,trim);
+  // Job marker blocks are placed inside/alongside selected homes, using existing blocks.
+  if(index===1||index===2){put(q.x,by+2,q.z,B.furnace);put(q.x+1,by+2,q.z,B.cobble);}
+  if(index===3){for(let ix=-2;ix<=2;ix++)put(q.x+ix,by+2,q.z-2,B.leaves);}
+ });
+ group.userData.center={x,z};group.userData.homes=sites.map(q=>({x:q.x,z:q.z,base:q.base}));return group;
 }
 const VILLAGE_STRUCTURES=[];
 ATLAS.onload.push(()=>{for(let i=0;i<VILLAGE_STRUCTURES.length;i++){const old=VILLAGE_STRUCTURES[i],c=old.userData.center;if(!c)continue;const fresh=villagerVillageAt(c.x,c.z);scene.add(fresh);scene.remove(old);VILLAGE_STRUCTURES[i]=fresh;}});
@@ -4839,13 +4810,13 @@ function applyNpcSnapshot(m){
 function sendNpcSnapshot(){if(!net.inWorld||!isNpcAuthority())return;const now=performance.now();if(now-(net.lastNpcSend||0)<300)return;net.lastNpcSend=now;net.send({type:'npc_state',villages:VILLAGE_STRUCTURES.map(g=>g.userData.center||{x:0,z:0}),villagers:VILLAGERS.map((v,i)=>({id:i,name:v.name,job:v.job,offers:v.offers,x:v.x,y:v.y,z:v.z,yaw:v.yaw,hp:v.hp,dead:v.dead,home:v.home,village:v.village}))});}
 function addVillagerVillage(c){
  const structure=villagerVillageAt(c.x,c.z);structure.userData.center={x:c.x,z:c.z};scene.add(structure);VILLAGE_STRUCTURES.push(structure);const jobs=['farmer','farmer','baker','blacksmith','guard','guard'];
- for(let i=0;i<jobs.length;i++){const a=i/jobs.length*Math.PI*2,r=5+Math.random()*5,x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;if(!standable(x,z))continue;const v=makeVillager(jobs[i]);v.home={x,z};v.village={x:c.x,z:c.z};v.x=x;v.z=z;v.y=surfaceY(x,z)+.01;v.yaw=Math.random()*Math.PI*2;v.wait=1+Math.random()*5;v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;scene.add(v.g);VILLAGERS.push(v);}
+ const homes=structure.userData.homes||[];for(let i=0;i<jobs.length;i++){const h=homes[i%Math.max(1,homes.length)]||{x:c.x,z:c.z};const a=i/jobs.length*Math.PI*2,r=2+Math.random()*3,x=h.x+Math.cos(a)*r,z=h.z+Math.sin(a)*r;if(!standable(x,z))continue;const v=makeVillager(jobs[i]);v.home={x,z};v.village={x:c.x,z:c.z};v.x=x;v.z=z;v.y=surfaceY(x,z)+.01;v.yaw=Math.random()*Math.PI*2;v.wait=1+Math.random()*5;v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;scene.add(v.g);VILLAGERS.push(v);}
 }
 let villageSpawnTimer=10;
 function maybeSpawnVillage(dt){
  if(net.inWorld&&!isNpcAuthority())return;if(VILLAGE_STRUCTURES.length>=8||VILLAGERS.length>=42)return;villageSpawnTimer-=dt;if(villageSpawnTimer>0)return;villageSpawnTimer=18+Math.random()*12;
  let nearest=Infinity;for(const g of VILLAGE_STRUCTURES){const c=g.userData.center;if(c)nearest=Math.min(nearest,Math.hypot(P.x-c.x,P.z-c.z));}if(nearest<145)return;
- for(let t=0;t<36;t++){const a=Math.random()*Math.PI*2,r=38+Math.random()*65,x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;if(biomeAt(Math.floor(x),Math.floor(z))==='sea'||!standable(x,z))continue;const y=surfaceY(x,z);let ok=true;for(const [dx,dz] of [[7,0],[-7,0],[0,7],[0,-7]])if(!standable(x+dx,z+dz)||Math.abs(surfaceY(x+dx,z+dz)-y)>1)ok=false;if(ok){addVillagerVillage({x,z});return;}}
+ for(let t=0;t<72;t++){const a=Math.random()*Math.PI*2,r=42+Math.random()*78,x=Math.round(P.x+Math.cos(a)*r),z=Math.round(P.z+Math.sin(a)*r);if(biomeAt(x,z)==='sea'||!standable(x,z))continue;const y=surfaceY(x,z);let ok=true;for(let dx=-18;dx<=18;dx+=6)for(let dz=-18;dz<=18;dz+=6){if(biomeAt(x+dx,z+dz)==='sea'||!standable(x+dx,z+dz)||Math.abs(surfaceY(x+dx,z+dz)-y)>2)ok=false;}for(const g of VILLAGE_STRUCTURES){const c=g.userData.center;if(c&&Math.hypot(c.x-x,c.z-z)<65)ok=false;}if(ok){addVillagerVillage({x,z});return;}}
 }
 function spawnVillagers(){
  if(VILLAGERS.length)return;if(net.inWorld&&!isNpcAuthority())return;
@@ -5826,6 +5797,13 @@ function interact(dt){
  if(t){selBox.position.set(t.x,t.y+.5,t.z);selBox.visible=true;}else selBox.visible=false;
  mining.cd-=dt;placeCd.t-=dt;
  const mob=aimedVillager(3.2),cow=aimedCow(3.2),yak=aimedYak(3.6),remote=aimedRemote(3.8);
+ // Villager interaction: right-click opens trading directly (no chat/dialogue).
+ if(mob&&mouse.rp&&!P.sneak){
+  tradeTarget=mob;dialogueTarget=null;
+  mouse.l=mouse.r=mouse.lp=mouse.rp=false;
+  mining.key=null;mining.t=0;mineEl.style.display='none';
+  openInventory('trade');return;
+ }
  if(remote&&mouse.l&&(mouse.lp||pvpCd<=0)){attackRemote(remote);mouse.lp=false;mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  
  {const hi=heldItemId(),f=hi>=100&&ITEMS[hi]&&ITEMS[hi].food&&G.mode==='survival';
