@@ -2,16 +2,17 @@
 // The terrain is generated identically on every client; the server relays players, chat, block edits and the world clock.
 const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer,WebSocket}=require('ws');
-const VERSION='5.4',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),SAVE=path.join(__dirname,'world.json');
+const VERSION='5.5',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),ALT_INDEX=path.join(__dirname,'Greenfield.html'),SAVE=path.join(__dirname,'world.json');
 const MAX_ID=63,MIN_Y=-200,MAX_Y=128,LIMIT=8000,MAX_EDITS=200000,DAY_LEN=600,REACH=10;
+let worldSeed=(Math.random()*2147483646|0)+1;
 const TORCH_MIN=32,TORCH_MAX=36,WATER=10; // ids that never trap a player
 
 const server=http.createServer((req,res)=>{
  const p=(req.url||'/').split('?')[0];
- if(p==='/'||p==='/index.html'){fs.readFile(INDEX,(err,data)=>{if(err){res.writeHead(500);return res.end('index.html missing');}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});res.end(data);});return;}
+ if(p==='/'||p==='/index.html'||p==='/Greenfield.html'){const file=fs.existsSync(INDEX)?INDEX:ALT_INDEX;fs.readFile(file,(err,data)=>{if(err){res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Game file missing: add index.html or Greenfield.html beside server.js');}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, max-age=0'});res.end(data);});return;}
  res.writeHead(404);res.end('Not found');
 });
-const wss=new WebSocketServer({server,maxPayload:8*1024});
+const wss=new WebSocketServer({server,maxPayload:2*1024*1024});
 const players=new Map(),edits=new Map();let nextId=1,npcSnapshot=null,npcAt=0;
 
 // ---- world clock (0..1 of a day, shared by everybody) ----
@@ -19,9 +20,9 @@ let clockBase=.08,clockAt=Date.now();
 const worldTime=()=>(((clockBase+(Date.now()-clockAt)/1000/DAY_LEN)%1)+1)%1;
 
 // ---- persistence: edits survive a restart ----
-try{const d=JSON.parse(fs.readFileSync(SAVE,'utf8'));if(Array.isArray(d.edits))for(const e of d.edits)if(e.id!==WATER)edits.set(e.x+','+e.y+','+e.z,e);if(typeof d.time==='number'){clockBase=d.time;clockAt=Date.now();}console.log('Loaded',edits.size,'block edits');}catch{}
+try{const d=JSON.parse(fs.readFileSync(SAVE,'utf8'));if(Number.isInteger(d.seed))worldSeed=d.seed>>>0;if(Array.isArray(d.edits))for(const e of d.edits)if(e.id!==WATER)edits.set(e.x+','+e.y+','+e.z,e);if(typeof d.time==='number'){clockBase=d.time;clockAt=Date.now();}console.log('Loaded',edits.size,'block edits');}catch{}
 let dirty=false;
-function save(){if(!dirty)return;dirty=false;try{fs.writeFileSync(SAVE+'.tmp',JSON.stringify({time:worldTime(),edits:[...edits.values()]}));fs.renameSync(SAVE+'.tmp',SAVE);}catch(e){console.error('save failed',e.message);}}
+function save(){if(!dirty)return;dirty=false;try{fs.writeFileSync(SAVE+'.tmp',JSON.stringify({seed:worldSeed,time:worldTime(),edits:[...edits.values()]}));fs.renameSync(SAVE+'.tmp',SAVE);}catch(e){console.error('save failed',e.message);}}
 setInterval(save,10000);
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{dirty=true;save();process.exit(0);});
 
@@ -39,14 +40,18 @@ wss.on('connection',ws=>{
  const spawn={x:Math.cos(a)*r,z:Math.sin(a)*r,yaw:a+Math.PI};
  const p={id,name:'Player'+id,state:{x:spawn.x,y:8,z:spawn.z,yaw:spawn.yaw,pitch:0,sneak:false,fly:false,held:0,using:false,mode:'survival'},inWorld:false,hp:20,lastAttack:0,tokens:40,tokAt:Date.now()};
  players.set(ws,p);ws.isAlive=true;ws.on('pong',()=>{ws.isAlive=true;});
- send(ws,{type:'welcome',id,version:VERSION,spawn});
+ send(ws,{type:'welcome',id,version:VERSION,spawn,seed:worldSeed});
  ws.on('message',raw=>{
-  let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m.type!=='string')return;
+  if(raw.length>2*1024*1024)return;let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m.type!=='string')return;
   const now=Date.now();
   if(m.type==='join'){p.name=String(m.name||'').replace(/[<>\u0000-\u001f\u007f]/g,'').trim().slice(0,16)||p.name;}
-  else if(m.type==='enter_world'){
+  else if(m.type==='host_world'&&!p.inWorld){
+    const seed=Number(m.seed);if(!Number.isInteger(seed)||seed<1||seed>4294967295)return;worldSeed=seed>>>0;edits.clear();if(Array.isArray(m.edits))for(const e of m.edits.slice(0,40000)){if(!e||!Number.isSafeInteger(e.x)||!Number.isSafeInteger(e.y)||!Number.isSafeInteger(e.z)||!Number.isInteger(e.id)||Math.abs(e.x)>LIMIT||Math.abs(e.z)>LIMIT||e.y<MIN_Y||e.y>=MAX_Y||e.id<0||e.id>MAX_ID)continue;edits.set(e.x+','+e.y+','+e.z,{x:e.x,y:e.y,z:e.z,id:e.id});}npcSnapshot=null;clockBase=.08;clockAt=now;dirty=true;p.inWorld=true;
+    send(ws,{type:'world',spawn,time:worldTime(),seed:worldSeed,blockEdits:[...edits.values()],players:[],npcSnapshot:null});broadcast({type:'world_reset',seed:worldSeed},ws);broadcast({type:'player_join',player:pub(p)},ws);systemChat(p.name+' hosted a new world');presence();
+   }
+   else if(m.type==='enter_world'){
    if(p.inWorld)return;p.inWorld=true;
-   send(ws,{type:'world',spawn,time:worldTime(),blockEdits:[...edits.values()],players:inWorld().filter(([s])=>s!==ws).map(([,q])=>pub(q)),npcSnapshot});
+   send(ws,{type:'world',spawn,time:worldTime(),seed:worldSeed,blockEdits:[...edits.values()],players:inWorld().filter(([s])=>s!==ws).map(([,q])=>pub(q)),npcSnapshot});
    broadcast({type:'player_join',player:pub(p)},ws);systemChat(p.name+' joined the game');presence();
   }
   else if(m.type==='state'&&p.inWorld&&m.state&&typeof m.state==='object'){

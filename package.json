@@ -1,8 +1,16 @@
 {
-  "name": "greenfield-server",
-  "version": "5.1.0",
-  "description": "Greenfield multiplayer server",
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "ws": "^8.18.0" }
+  "name": "greenfield-world",
+  "version": "5.5.0",
+  "private": true,
+  "description": "Greenfield Minecraft-style multiplayer web game",
+  "main": "Greenfield-server.js",
+  "scripts": {
+    "start": "node Greenfield-server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

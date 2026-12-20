@@ -85,9 +85,11 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
  <div class="scr on" id="sTitle">
   <div class="logo">GREEN<b>FIELD</b></div><div class="sub">a shared block world</div>
   <label class="lbl">Player name</label><input class="field" id="nameIn" maxlength="16" placeholder="Steve" autocomplete="off" spellcheck="false">
-  <button class="btn go" id="bPlay" style="margin-top:16px">Play</button>
+  <label class="lbl">World seed (same seed = same map)</label><input class="field" id="seedIn" maxlength="18" placeholder="Random seed">
+  <button class="btn go" id="bPlay" style="margin-top:12px">Singleplayer · Create World</button>
+  <div class="row2"><button class="btn" id="bHost">Host Multiplayer</button><button class="btn" id="bJoin">Join Multiplayer</button></div>
   <button class="btn" id="bOptT">Options...</button>
-  <div class="status" id="netStatus">Connecting...</div>
+  <div class="status" id="netStatus">Connecting...</div><div class="status">Singleplayer runs locally · Host shares your generated seed with players</div>
   <div class="keys">WASD move · Space jump · Shift run · C crouch · Q drop · E inventory · T chat · F5 camera<br>Left click break · Right click place · 1-9 / wheel select · /gamemode</div>
  </div>
  <div class="scr" id="sPause">
@@ -3874,6 +3876,8 @@ if(typeof module!=='undefined')module.exports=YK;else G.YK=YK;
 // ===================== WORLD DATA (pure, no rendering) =====================
 const SEA=16,WATER=10,MIN_Y=-200,MAX_Y=128,CSIZE=16;
 // t = atlas tile for [top, side, bottom]; hard = seconds to mine by hand in survival; drop = block id given back (0 = nothing)
+let WORLD_SEED=1;
+const seedHash=(x,z)=>{let n=(Math.imul((x+WORLD_SEED)|0,374761393)+Math.imul((z-WORLD_SEED)|0,668265663))|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
 const BLOCKS=[null,
  {name:'Grass',t:[0,1,2],hard:.7,drop:2},{name:'Dirt',t:[2,2,2],hard:.6,drop:2},{name:'Stone',t:[3,3,3],hard:2.4,drop:7},
  {name:'Sand',t:[5,5,5],hard:.6,drop:4},{name:'Log',t:[6,7,6],hard:1.6,drop:5},{name:'Leaves',t:[8,8,8],hard:.25,drop:0},
@@ -3908,9 +3912,9 @@ const W={edits:new Map(),editTop:MIN_Y,flow:new Map(),active:new Map()};
 const isTarget=id=>id>0&&id!==WATER,isSolid=id=>id>0&&id!==WATER&&!NOSOL[id];
 const isOpaque=id=>id>0&&id!==WATER&&!BLOCKS[id].clear;
 const vkey=(x,y,z)=>((x+8192)*16384+(z+8192))*512+(y+256);
-function vhash(x,z){let n=(Math.imul(x,374761393)+Math.imul(z,668265263))|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
-function vnoise(x,z){return Math.sin(x*.075+Math.cos(z*.043)*1.7)*2.2+Math.cos(z*.11-x*.027)*1.35+Math.sin((x+z)*.19)*.55;}
-function continentalness(x,z){return Math.sin(x*.013+Math.cos(z*.011)*1.5)*.72+Math.cos(z*.018-x*.01)*.62+Math.sin((x-z)*.007)*.34;}
+function vhash(x,z){return seedHash(x,z);}
+function vnoise(x,z){const sx=x+WORLD_SEED*.013,sz=z-WORLD_SEED*.017;return Math.sin(sx*.075+Math.cos(sz*.043)*1.7)*2.2+Math.cos(sz*.11-sx*.027)*1.35+Math.sin((sx+sz)*.19)*.55;}
+function continentalness(x,z){const sx=x+WORLD_SEED*.071,sz=z-WORLD_SEED*.053;return Math.sin(sx*.013+Math.cos(sz*.011)*1.5)*.72+Math.cos(sz*.018-sx*.01)*.62+Math.sin((sx-sz)*.007)*.34;}
 
 // ---- city biome: a flat plateau with a street grid (7-wide roads: Subaru-sized), raised sidewalks, buildings, parks and street lamps ----
 const CITY_CELL=384,CITY_BLEND=14,GRID=32,ASPH=37,LINEX=38,LINEZ=39,CONC=40;
@@ -3919,7 +3923,7 @@ function cityOf(x,z){ // the (at most one) city of this 384x384 cell: {cx,cz,R,H
  const i=Math.floor(x/CITY_CELL),j=Math.floor(z/CITY_CELL),k=i*4096+j;let c=CITYC.get(k);
  if(c!==undefined)return c;
  c=null;let cx=0,cz=0,R=0;
- if(i===0&&j===0){cx=130;cz=85;R=142;} // the first city is guaranteed, close to spawn
+ if(i===0&&j===0){cx=130+(WORLD_SEED%211)-105;cz=85+((WORLD_SEED*7)%193)-96;R=142;} // the first city is guaranteed, close to spawn
  else if(vhash(i*7919+13,j*104729-5)>.38){R=102+Math.floor(vhash(i+99,j-77)*48);cx=i*CITY_CELL+R+20+Math.floor(vhash(i*3+1,j*5+2)*(CITY_CELL-2*R-40));cz=j*CITY_CELL+R+20+Math.floor(vhash(i*5+7,j*3+9)*(CITY_CELL-2*R-40));}
  if(R){const cc=continentalness(cx,cz);
   if(cc>.2&&Math.hypot(cx,cz)>110){
@@ -4514,7 +4518,7 @@ self.onmessage=e=>{const m=e.data;
   self.postMessage({cx:m.cx,cz:m.cz,lod:m.lod,gen:m.gen,A:r.A,B:r.B},tr);}
 };`;
   const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
-  const n=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||4)-1));
+  const n=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||4)-1));
   for(let i=0;i<n;i++){
    const w=new Worker(url),rec={w,busy:0};
    w.onmessage=e=>{rec.busy--;const r=e.data;CH.inflight.delete(ckey(r.cx,r.cz));CH.results.push(r);};
@@ -4523,7 +4527,7 @@ self.onmessage=e=>{const m=e.data;
     for(const c of CH.map.values())CH.pending.set(ckey(c.cx,c.cz),{cx:c.cx,cz:c.cz,rebuild:true});};
    POOL.push(rec);
   }
- }catch(e){POOL.length=0;}
+ }catch(e){for(const p of POOL){try{p.w.terminate();}catch(_){}}POOL.length=0;}
 }
 W.onEdit=(x,y,z,id)=>{if(POOL.length)SYNCQ.push(0,x,y,z,id);};
 W.onFlow=(x,y,z,l)=>{if(POOL.length)SYNCQ.push(1,x,y,z,l);};
@@ -4541,7 +4545,7 @@ function pumpChunks(){
  if(!CH.pending.size)return;
  if(POOL.length){
   flushSync();
-  for(const p of POOL)while(p.busy<2){
+  for(const p of POOL)while(p.busy<1){
    const j=pickJob();if(!j)break;const k=ckey(j.cx,j.cz),old=CH.map.get(k),lod=wantLod(j.cx,j.cz,old?old.lod:undefined);
    CH.inflight.add(k);p.busy++;p.w.postMessage({t:'build',cx:j.cx,cz:j.cz,yS:renderFloor(),yC:renderCeiling(),lod,gen:CH.gen});
   }
@@ -5046,7 +5050,7 @@ function tipHTML(id){
  document.addEventListener('click',()=>{cur='';},true);
 })();
 // ===================== YAKUZA + CARS =====================
-const YAK=[],CARS=[],BULLETS=[],LIGHTNING_FX=[],DRIVE={car:null};
+const YAK=[],CARS=[],BULLETS=[],DRIVE={car:null};
 let YKT=null,CARTPL=null,enemyBusy=false,enemyReady=false,groupTimer=0,nextGid=1,trailTex=null,driveHint=null;
 const fromB64=str=>{const bin=atob(str),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer;};
 function loadCar(){
@@ -5198,8 +5202,8 @@ function updateBullets(dt){
 // ---------- yakuza ----------
 function makeYak(x,z,gid,home){
  const inst=YKT.spawn(),y=groundY(x,z)+.02;scene.add(inst.group);
- const e={inst,gid,x,y,z,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:Math.random()*6.28,hp:20,hitCd:0,hurt:0,dead:false,deathT:0,ph:Math.random()*6,mv:0,aim:0,rl:0,rr:0,fl:0,fr:0,gunT:.8+Math.random(),gun:Math.random()<.5?1:0,lightningCd:3+Math.random()*3,lightningCharge:0,alert:0,los:false,losT:Math.random()*.3,wait:Math.random()*3,target:null,knockX:0,knockZ:0,strafe:Math.random()<.5?1:-1,strafeT:1+Math.random()*2,t:Math.random()*10,home};
- const chargeGlow=new THREE.PointLight(0x55cfff,0,4);chargeGlow.position.set(0,1.5,0);inst.group.add(chargeGlow);e.chargeGlow=chargeGlow;inst.group.position.set(x,y,z);YAK.push(e);return e;
+ const e={inst,gid,x,y,z,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:Math.random()*6.28,hp:20,hitCd:0,hurt:0,dead:false,deathT:0,ph:Math.random()*6,mv:0,aim:0,rl:0,rr:0,fl:0,fr:0,gunT:.8+Math.random(),gun:Math.random()<.5?1:0,alert:0,los:false,losT:Math.random()*.3,wait:Math.random()*3,target:null,knockX:0,knockZ:0,strafe:Math.random()<.5?1:-1,strafeT:1+Math.random()*2,t:Math.random()*10,home};
+ inst.group.position.set(x,y,z);YAK.push(e);return e;
 }
 function removeYak(e){scene.remove(e.inst.group);e.inst.group.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.userData&&o.geometry.userData.own)o.geometry.dispose();});const i=YAK.indexOf(e);if(i>=0)YAK.splice(i,1);}
 function groupSpot(minR,maxR){
@@ -5245,17 +5249,6 @@ function yakFire(e,k){
  if(k==='l'){e.rl=1;e.fl=.07;}else{e.rr=1;e.fr=.07;}
  if(L<36)sfx('shot');
 }
-function lightningStrike(e){
- const sx=e.x,sy=e.y+1.65,sz=e.z,tx=P.x,ty=P.y+1.05,tz=P.z,dx=tx-sx,dy=ty-sy,dz=tz-sz,L=Math.hypot(dx,dy,dz)||1;
- const pts=[new THREE.Vector3(sx,sy,sz)];let px=sx,py=sy,pz=sz;const steps=Math.max(5,Math.min(13,Math.ceil(L/2.8)));
- for(let i=1;i<steps;i++){const t=i/steps,spread=.55*(1-t*.45);px=sx+dx*t+(Math.random()-.5)*spread;py=sy+dy*t+(Math.random()-.5)*spread;pz=sz+dz*t+(Math.random()-.5)*spread;pts.push(new THREE.Vector3(px,py,pz));}
- pts.push(new THREE.Vector3(tx,ty,tz));const geo=new THREE.BufferGeometry().setFromPoints(pts),mat=new THREE.LineBasicMaterial({color:0x9ceaff,transparent:true,opacity:1,depthWrite:false});const line=new THREE.Line(geo,mat);line.frustumCulled=false;scene.add(line);
- const bi=Math.max(1,Math.floor(pts.length*.48)),bp=pts[bi],branchPts=[bp,new THREE.Vector3(bp.x+.8,bp.y+.55,bp.z-.6),new THREE.Vector3(bp.x+1.25,bp.y+.25,bp.z-1.0)],branchGeo=new THREE.BufferGeometry().setFromPoints(branchPts),branchMat=new THREE.LineBasicMaterial({color:0xd7f7ff,transparent:true,opacity:1,depthWrite:false}),branch=new THREE.Line(branchGeo,branchMat);branch.frustumCulled=false;scene.add(branch);
- const glow=new THREE.PointLight(0x55cfff,2.2,7);glow.position.set(tx,ty,tz);scene.add(glow);LIGHTNING_FX.push({line,branch,glow,t:.22,max:.22});
- // The strike is a short-range fantasy attack, only damaging players in survival mode.
- if(L<30&&G.mode==='survival'&&!G.dead)hurt(2,'Struck by Yakuza lightning');
-}
-function updateLightning(dt){for(let i=LIGHTNING_FX.length-1;i>=0;i--){const f=LIGHTNING_FX[i];f.t-=dt;f.line.material.opacity=Math.max(0,f.t/f.max);f.branch.material.opacity=Math.max(0,f.t/f.max);f.glow.intensity=2.2*Math.max(0,f.t/f.max);if(f.t<=0){scene.remove(f.line);scene.remove(f.branch);scene.remove(f.glow);f.line.geometry.dispose();f.line.material.dispose();f.branch.geometry.dispose();f.branch.material.dispose();f.glow.dispose();LIGHTNING_FX.splice(i,1);}}}
 function updateYak(e,dt){
  const g=e.inst.group;e.t+=dt;e.hitCd=Math.max(0,e.hitCd-dt);e.hurt=Math.max(0,e.hurt-dt*3.5);e.rl=Math.max(0,e.rl-dt*6);e.rr=Math.max(0,e.rr-dt*6);e.fl-=dt;e.fr-=dt;
  let targetX=P.x,targetZ=P.z,targetY=P.y+1.1;const dx0=P.x-e.x,dz0=P.z-e.z,playerDist=Math.hypot(dx0,dz0);if(e.villagerTarget&&Math.hypot(e.villagerTarget.x-e.x,e.villagerTarget.z-e.z)<playerDist){targetX=e.villagerTarget.x;targetZ=e.villagerTarget.z;targetY=e.villagerTarget.y+1.1;}const dx=targetX-e.x,dz=targetZ-e.z,dist=Math.hypot(dx,dz);
@@ -5274,9 +5267,9 @@ function updateYak(e,dt){
   e.strafeT-=dt;if(e.strafeT<=0){e.strafe=-e.strafe;e.strafeT=1.2+Math.random()*2.2;}
   const fx=dx/(dist||1),fz=dz/(dist||1);
   if(dist>17){sp=2.5;mx=fx;mz=fz;}else if(dist<8){sp=2;mx=-fx;mz=-fz;}else{sp=1.5;mx=-fz*e.strafe;mz=fx*e.strafe;}
-  e.gunT-=dt;e.lightningCd=Math.max(0,e.lightningCd-dt);if(e.chargeGlow)e.chargeGlow.intensity=e.lightningCharge>0?1.4+Math.sin(e.t*24)*.8:0;if(e.los&&e.aim>.8&&playerDist<27&&e.lightningCd<=0){e.lightningCharge+=dt;if(e.lightningCharge>=.62){lightningStrike(e);e.lightningCharge=0;e.lightningCd=5+Math.random()*3;}}else e.lightningCharge=Math.max(0,e.lightningCharge-dt*2.5);if(e.los&&!e.villagerTarget&&e.aim>.8&&e.gunT<=0&&dist<32&&e.lightningCharge===0){yakFire(e,e.gun?'l':'r');e.gun^=1;e.gunT=.9+Math.random()*1.2;}
+  e.gunT-=dt;if(e.los&&!e.villagerTarget&&e.aim>.8&&e.gunT<=0&&dist<32){yakFire(e,e.gun?'l':'r');e.gun^=1;e.gunT=.9+Math.random()*1.2;}
  }else{
-  e.lightningCharge=Math.max(0,e.lightningCharge-dt*3);if(e.chargeGlow)e.chargeGlow.intensity=e.lightningCharge>0?1.4+Math.sin(e.t*24)*.8:0;
+
   e.aim+=(0-e.aim)*Math.min(1,5*dt);e.wait-=dt;
   if(e.wait<=0){if(e.target){e.target=null;e.wait=2+Math.random()*4;}else{const a=Math.random()*6.28,r=1+Math.random()*4;e.target={x:e.home.x+Math.cos(a)*r*1.3,z:e.home.z+Math.sin(a)*r*1.3};e.wait=3+Math.random()*3;}}
   if(e.target){const tx=e.target.x-e.x,tz=e.target.z-e.z,td=Math.hypot(tx,tz);if(td>.4){mx=tx/td;mz=tz/td;sp=1.1;const want=Math.atan2(tx,tz);let da=want-e.yaw;da=Math.atan2(Math.sin(da),Math.cos(da));e.yaw+=da*Math.min(1,6*dt);}else{e.target=null;}}
@@ -5305,7 +5298,7 @@ function updateEnemies(dt){
   for(let i=CARS.length-1;i>=0;i--){const c=CARS[i];if(!c.driven&&Math.hypot(c.x-P.x,c.z-P.z)>150)removeCar(c);}}
  for(let i=YAK.length-1;i>=0;i--)updateYak(YAK[i],dt);
  for(const c of CARS){if(c.driven)continue;if(Math.abs(c.speed)>.05||Math.abs(c.vy)>.01||Math.hypot(c.x-P.x,c.z-P.z)<120){c.speed*=Math.exp(-3*dt);carMove(c,dt);}}
- updateBullets(dt);updateLightning(dt);
+ updateBullets(dt);
  // hint
  if(driveHint&&!DRIVE.car){const n=nearCar();if(n&&G.screen==='game'){driveHint.textContent='E: drive the Subaru';driveHint.style.display='block';}else driveHint.style.display='none';}
  if(!DRIVE.car)driveCamera.init=false;
@@ -5928,16 +5921,20 @@ function updateCamera(dt){
  const wet=eyeInWater({x:camera.position.x,y:camera.position.y-0,z:camera.position.z},0);
  if(wet!==wetNow){wetNow=wet;wetEl.style.opacity=wet?1:0;WATERMAT.side=wet?THREE.DoubleSide:THREE.FrontSide;WATERMAT.needsUpdate=true;applyFog(wet);}
 }
+// ===================== SEEDED WORLD SETUP =====================
+function parseSeed(){const raw=($('seedIn')?.value||'').trim();if(!raw)return (Math.random()*2147483646|0)+1;let h=2166136261;for(let i=0;i<raw.length;i++){h^=raw.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)||1;}
+function applySeed(seed){WORLD_SEED=(Number(seed)>>>0)||1;HCACHE.clear();CCACHE.clear();CITYC.clear();resetChunks();if(POOL.length){for(const p of POOL)p.w.terminate();POOL.length=0;initWorkers();}resetWorld();}
+let playKind='single';
 // ===================== NETWORK =====================
 const net={ws:null,ready:false,inWorld:false,id:null,remotes:new Map(),lastSend:0,lastNpcSend:0,onWorld:null,wasOpen:false};
 net.send=d=>{if(net.ws&&net.ws.readyState===1)net.ws.send(JSON.stringify(d));};
 function connect(){
- try{net.ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){setNet('Offline - singleplayer');return;}
+ try{if(net.ws&&net.ws.readyState<2)net.ws.close();net.ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){setNet('Offline - singleplayer');return;}
  const ws=net.ws;
  ws.onopen=()=>{net.ready=true;net.wasOpen=true;setNet('Connected');};
  ws.onclose=()=>{net.ready=false;net.inWorld=false;clearRemotes();$('online').textContent='';setNet(net.wasOpen?'Connection lost':'Offline - singleplayer');if(G.playing)addChat('','Connection lost. You are now playing offline.',true);};
  ws.onerror=()=>{};
- ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch{return;}handleNet(m);};
+ ws.onmessage=ev=>{if(typeof ev.data!=='string'||ev.data.length>2200000)return;let m;try{m=JSON.parse(ev.data);}catch{return;}handleNet(m);};
 }
 function setNet(t){const e=$('netStatus');if(e)e.textContent=t;}
 function clearRemotes(){for(const r of net.remotes.values())disposeAvatar(r.av);net.remotes.clear();}
@@ -5949,13 +5946,14 @@ function upsertRemote(p){
 }
 function handleNet(m){
  switch(m.type){
-  case 'welcome':net.id=m.id;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};break;
+  case 'welcome':net.id=m.id;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};if(m.seed)applySeed(m.seed);break;
   case 'world':{
    net.inWorld=true;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};
    resetWorld();for(const e of m.blockEdits||[])if(Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.id>=0&&e.id<=NB&&inBounds(e.x,e.y,e.z)){if(e.id!==WATER)setEdit(e.x,e.y,e.z,e.id,false);}
    if(typeof m.time==='number')G.time=m.time;clearRemotes();for(const p of m.players||[])upsertRemote(p);if(m.npcSnapshot)applyNpcSnapshot(m.npcSnapshot);
    if(net.onWorld){const f=net.onWorld;net.onWorld=null;f();}break;}
-  case 'player_join':upsertRemote(m.player);break;
+  case 'world_reset':if(m.seed)applySeed(m.seed);break;
+   case 'player_join':upsertRemote(m.player);break;
   case 'player_state':upsertRemote(m.player);break;
   case 'npc_state':applyNpcSnapshot(m);break;
   case 'player_leave':{const r=net.remotes.get(m.id);if(r){disposeAvatar(r.av);net.remotes.delete(m.id);}break;}
@@ -5988,21 +5986,27 @@ function startGame(){
  $('online').textContent=net.inWorld?$('online').textContent:'';
  resume();
 }
-function play(){
+function beginLocal(){
  const nm=($('nameIn').value||'').replace(/[<>]/g,'').trim().slice(0,16)||'Steve';G.name=nm;try{localStorage.setItem('gf5_name',nm);}catch(e){}
- $('bPlay').disabled=true;
- if(net.ready){
-  net.onWorld=()=>{$('bPlay').disabled=false;startGame();};
-  net.send({type:'join',name:nm});net.send({type:'enter_world'});
-  setTimeout(()=>{if(net.onWorld){net.onWorld=null;$('bPlay').disabled=false;setNet('Server did not answer - playing offline');startGame();}},4000);
- }else{
-  $('bPlay').disabled=false;G.spawn={x:3,z:0,yaw:Math.PI/2};resetWorld();startGame();
- }
+ playKind='single';net.inWorld=false;net.onWorld=null;clearRemotes();applySeed(parseSeed());G.spawn={x:3,z:0,yaw:Math.PI/2};startGame();
 }
-$('bPlay').onclick=play;$('bBack').onclick=resume;
+function beginOnline(host){
+ const nm=($('nameIn').value||'').replace(/[<>]/g,'').trim().slice(0,16)||'Steve';G.name=nm;try{localStorage.setItem('gf5_name',nm);}catch(e){}
+ if(!net.ready){setNet('Server unavailable — start the multiplayer server first.');return;}
+ playKind=host?'host':'join';$('bHost').disabled=$('bJoin').disabled=true;
+ net.onWorld=()=>{$('bHost').disabled=$('bJoin').disabled=false;startGame();};
+ net.send({type:'join',name:nm});
+ if(host){const seed=parseSeed();const edits=[];for(const [k,id] of W.edits){const [x,y,z]=vdec(k);edits.push({x,y,z,id});}applySeed(seed);net.send({type:'host_world',seed,edits:edits.slice(-40000)});}
+ else net.send({type:'enter_world'});
+ setTimeout(()=>{if(net.onWorld){net.onWorld=null;$('bHost').disabled=$('bJoin').disabled=false;setNet('Server did not respond.');}},5000);
+}
+$('bPlay').onclick=beginLocal;
+$('bHost').onclick=()=>beginOnline(true);
+$('bJoin').onclick=()=>beginOnline(false);
 $('bMode').onclick=()=>setMode(G.mode==='creative'?'survival':'creative');
 $('bQuit').onclick=()=>location.reload();
 try{$('nameIn').value=localStorage.getItem('gf5_name')||'';}catch(e){}
+try{const qs=new URLSearchParams(location.search);WORLD_SEED=(Number(qs.get('seed'))>>>0)||((Math.random()*2147483646|0)+1);$('seedIn').value=qs.get('seed')||'';}catch(e){WORLD_SEED=1;}
 $('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')play();});
 
 // dynamic resolution: keeps the frame rate up by scaling the render resolution instead of the view distance
