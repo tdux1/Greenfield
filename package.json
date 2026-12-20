@@ -1,10 +1,17 @@
 {
   "name": "greenfield-world",
-  "version": "5.6.0",
+  "version": "5.8.0",
   "private": true,
-  "description": "Greenfield seeded singleplayer and hosted multiplayer block world",
-  "main": "server(5).js",
-  "scripts": { "start": "node server(5).js" },
-  "dependencies": { "ws": "^8.18.0" },
-  "engines": { "node": ">=18" }
+  "description": "Greenfield seeded voxel world with cities, rebuilt villages and procedural furniture",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }
