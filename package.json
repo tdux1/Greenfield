@@ -1,8 +1,8 @@
 {
   "name": "greenfield-world",
-  "version": "5.8.0",
+  "version": "5.9.0",
   "private": true,
-  "description": "Greenfield seeded voxel world with cities, rebuilt villages and procedural furniture",
+  "description": "Greenfield voxel world with progressive map loading and fixed pause navigation",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
