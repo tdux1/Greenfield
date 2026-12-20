@@ -86,11 +86,17 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
   <div class="logo">GREEN<b>FIELD</b></div><div class="sub">a shared block world</div>
   <label class="lbl">Player name</label><input class="field" id="nameIn" maxlength="16" placeholder="Steve" autocomplete="off" spellcheck="false">
   <label class="lbl">World seed (same seed = same map)</label><input class="field" id="seedIn" maxlength="18" placeholder="Random seed">
-  <button class="btn go" id="bPlay" style="margin-top:12px">Singleplayer · Create World</button>
-  <div class="row2"><button class="btn" id="bHost">Host Multiplayer</button><button class="btn" id="bJoin">Join Multiplayer</button></div>
+  <button class="btn go" id="bPlay" style="margin-top:12px">Create Singleplayer World</button>
+  <button class="btn" id="bWorlds">My Worlds · Load / Host</button>
+  <div class="row2"><button class="btn" id="bHost">Host a Saved World</button><button class="btn" id="bJoin">Join Multiplayer</button></div>
   <button class="btn" id="bOptT">Options...</button>
   <div class="status" id="netStatus">Connecting...</div><div class="status">Singleplayer runs locally · Host shares your generated seed with players</div>
   <div class="keys">WASD move · Space jump · Shift run · C crouch · Q drop · E inventory · T chat · F5 camera<br>Left click break · Right click place · 1-9 / wheel select · /gamemode</div>
+ </div>
+ <div class="scr" id="sWorlds">
+  <h2>My Worlds</h2><div class="status" id="worldStatus">Saved worlds are stored in this browser.</div>
+  <div id="worldList" class="panel" style="max-height:48vh;overflow:auto"></div>
+  <button class="btn" id="bWorldBack">Back</button>
  </div>
  <div class="scr" id="sPause">
   <h2>Game Menu</h2>
@@ -4078,6 +4084,7 @@ function setEdit(x,y,z,id,act){
  const k=vkey(x,y,z),ov=W.flow.get(k);W.edits.set(k,id);if(id!==0)W.flow.delete(k);if(id&&y+1>W.editTop)W.editTop=y+1;
  if(act)activateAround(x,y,z);
  if(W.onEdit)W.onEdit(x,y,z,id);
+ if(typeof markWorldDirty==='function')markWorldDirty();
  if(act&&ov&&isTarget(id))displace(x,y,z,ov); // a block placed into water pushes the water out
 }
 function setFlow(x,y,z,l,out){const k=vkey(x,y,z),old=W.flow.get(k)||0;if(old===l)return;if(l>0)W.flow.set(k,l);else{W.flow.delete(k);if(!W.edits.has(k)&&baseVoxel(x,y,z)===WATER){W.edits.set(k,0);if(W.onEdit)W.onEdit(x,y,z,0);}}const lp=out[out.length-1];if(!lp||lp[0]!==x||lp[1]!==z)out.push([x,z]);activateWater(x,y,z);if(W.onFlow)W.onFlow(x,y,z,l);}
@@ -4506,7 +4513,7 @@ function applyMesh(r){
 const POOL=[],SYNCQ=[];
 function initWorkers(){
  try{
-  const src=document.getElementById('shared').textContent+`
+  const src=document.getElementById('shared').textContent.replace('let WORLD_SEED=1;','let WORLD_SEED='+WORLD_SEED+';')+`
 W.noActive=true; // the workers only mesh, they never simulate
 self.onmessage=e=>{const m=e.data;
  if(m.t==='sync'){const q=m.q;for(let i=0;i<q.length;i+=5){const k=q[i];
@@ -5372,10 +5379,10 @@ function sfx(kind){
 const ui=$('ui'),hud=$('hud');
 function showScreen(name){
  G.screen=name;
- for(const id of ['sTitle','sPause','sOpt','sInv','sDead'])$(id).classList.remove('on');
- const map={title:'sTitle',pause:'sPause',opt:'sOpt',inv:'sInv',dead:'sDead'};
+ for(const id of ['sTitle','sWorlds','sPause','sOpt','sInv','sDead'])$(id).classList.remove('on');
+ const map={title:'sTitle',worlds:'sWorlds',pause:'sPause',opt:'sOpt',inv:'sInv',dead:'sDead'};
  if(map[name])$(map[name]).classList.add('on');
- const showUi=!!map[name];ui.className=!showUi?'none':(name==='title'||(name==='opt'&&G.optFrom==='title'))?'dirt':name==='dead'?'dim dead':'dim';
+ const showUi=!!map[name];ui.className=!showUi?'none':(name==='title'||name==='worlds'||(name==='opt'&&G.optFrom==='title'))?'dirt':name==='dead'?'dim dead':'dim';
  hud.style.display=(G.playing&&name!=='title')?'block':'none';
 }
 let toastT=0;function toast(msg){const t=$('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,2200);}
@@ -5922,7 +5929,7 @@ function updateCamera(dt){
  if(wet!==wetNow){wetNow=wet;wetEl.style.opacity=wet?1:0;WATERMAT.side=wet?THREE.DoubleSide:THREE.FrontSide;WATERMAT.needsUpdate=true;applyFog(wet);}
 }
 // ===================== SEEDED WORLD SETUP =====================
-function parseSeed(){const raw=($('seedIn')?.value||'').trim();if(!raw)return (Math.random()*2147483646|0)+1;let h=2166136261;for(let i=0;i<raw.length;i++){h^=raw.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)||1;}
+function parseSeed(){const raw=($('seedIn')?.value||'').trim();if(!raw)return (Math.random()*2147483646|0)+1;if(/^\d+$/.test(raw)){const n=Number(raw);if(Number.isSafeInteger(n)&&n>0&&n<=4294967295)return n>>>0;}let h=2166136261;for(let i=0;i<raw.length;i++){h^=raw.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)||1;}
 function applySeed(seed){WORLD_SEED=(Number(seed)>>>0)||1;HCACHE.clear();CCACHE.clear();CITYC.clear();resetChunks();if(POOL.length){for(const p of POOL)p.w.terminate();POOL.length=0;initWorkers();}resetWorld();}
 let playKind='single';
 // ===================== NETWORK =====================
@@ -5934,7 +5941,7 @@ function connect(){
  ws.onopen=()=>{net.ready=true;net.wasOpen=true;setNet('Connected');};
  ws.onclose=()=>{net.ready=false;net.inWorld=false;clearRemotes();$('online').textContent='';setNet(net.wasOpen?'Connection lost':'Offline - singleplayer');if(G.playing)addChat('','Connection lost. You are now playing offline.',true);};
  ws.onerror=()=>{};
- ws.onmessage=ev=>{if(typeof ev.data!=='string'||ev.data.length>2200000)return;let m;try{m=JSON.parse(ev.data);}catch{return;}handleNet(m);};
+ ws.onmessage=ev=>{if(typeof ev.data!=='string'||ev.data.length>15000000)return;let m;try{m=JSON.parse(ev.data);}catch{return;}handleNet(m);};
 }
 function setNet(t){const e=$('netStatus');if(e)e.textContent=t;}
 function clearRemotes(){for(const r of net.remotes.values())disposeAvatar(r.av);net.remotes.clear();}
@@ -5949,10 +5956,11 @@ function handleNet(m){
   case 'welcome':net.id=m.id;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};if(m.seed)applySeed(m.seed);break;
   case 'world':{
    net.inWorld=true;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};
-   resetWorld();for(const e of m.blockEdits||[])if(Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.id>=0&&e.id<=NB&&inBounds(e.x,e.y,e.z)){if(e.id!==WATER)setEdit(e.x,e.y,e.z,e.id,false);}
+   if(Number.isInteger(m.seed)&&m.seed>0)applySeed(m.seed);else resetWorld();for(const e of m.blockEdits||[])if(Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.id>=0&&e.id<=NB&&inBounds(e.x,e.y,e.z)){if(e.id!==WATER)setEdit(e.x,e.y,e.z,e.id,false);}
    if(typeof m.time==='number')G.time=m.time;clearRemotes();for(const p of m.players||[])upsertRemote(p);if(m.npcSnapshot)applyNpcSnapshot(m.npcSnapshot);
    if(net.onWorld){const f=net.onWorld;net.onWorld=null;f();}break;}
-  case 'world_reset':if(m.seed)applySeed(m.seed);break;
+  case 'world_reset':if(m.seed){applySeed(m.seed);clearRemotes();}break;
+  case 'error':setNet(m.message||'Multiplayer error');$('bHost').disabled=$('bJoin').disabled=false;if(net.onWorld)net.onWorld=null;break;
    case 'player_join':upsertRemote(m.player);break;
   case 'player_state':upsertRemote(m.player);break;
   case 'npc_state':applyNpcSnapshot(m);break;
@@ -5986,28 +5994,43 @@ function startGame(){
  $('online').textContent=net.inWorld?$('online').textContent:'';
  resume();
 }
-function beginLocal(){
- const nm=($('nameIn').value||'').replace(/[<>]/g,'').trim().slice(0,16)||'Steve';G.name=nm;try{localStorage.setItem('gf5_name',nm);}catch(e){}
- playKind='single';net.inWorld=false;net.onWorld=null;clearRemotes();applySeed(parseSeed());G.spawn={x:3,z:0,yaw:Math.PI/2};startGame();
-}
-function beginOnline(host){
+// Browser-local world storage. IndexedDB avoids the tiny localStorage quota and keeps worlds separate.
+const GF_DB='greenfield_worlds_v1',GF_STORE='worlds';let gfDb=null,currentWorldId=null,worldDirty=false,worldSaveTimer=0,hostAfterLoad=false;
+function openWorldDB(){return new Promise((resolve,reject)=>{if(gfDb)return resolve(gfDb);if(!('indexedDB'in window))return reject(new Error('IndexedDB unavailable'));const req=indexedDB.open(GF_DB,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(GF_STORE))db.createObjectStore(GF_STORE,{keyPath:'id'});};req.onsuccess=()=>{gfDb=req.result;resolve(gfDb);};req.onerror=()=>reject(req.error||new Error('Could not open world storage'));});}
+async function putWorld(rec){const db=await openWorldDB();return new Promise((resolve,reject)=>{const tx=db.transaction(GF_STORE,'readwrite');tx.objectStore(GF_STORE).put(rec);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});}
+async function getWorlds(){const db=await openWorldDB();return new Promise((resolve,reject)=>{const tx=db.transaction(GF_STORE,'readonly'),r=tx.objectStore(GF_STORE).getAll();r.onsuccess=()=>resolve((r.result||[]).sort((a,b)=>(b.updated||0)-(a.updated||0)));r.onerror=()=>reject(r.error);});}
+async function getWorld(id){const db=await openWorldDB();return new Promise((resolve,reject)=>{const tx=db.transaction(GF_STORE,'readonly'),r=tx.objectStore(GF_STORE).get(id);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);});}
+async function deleteWorld(id){const db=await openWorldDB();return new Promise((resolve,reject)=>{const tx=db.transaction(GF_STORE,'readwrite');tx.objectStore(GF_STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
+function snapshotEdits(){const a=[];for(const [k,id] of W.edits){const [x,y,z]=vdec(k);a.push({x,y,z,id});}return a;}
+function markWorldDirty(){if((playKind!=='single'&&playKind!=='host')||!currentWorldId)return;worldDirty=true;if(worldSaveTimer)return;worldSaveTimer=setTimeout(()=>{worldSaveTimer=0;saveCurrentWorld().catch(e=>toast('World save failed: '+e.message));},3500);}
+async function saveCurrentWorld(){if(!currentWorldId||(playKind!=='single'&&playKind!=='host')||!worldDirty)return;worldDirty=false;const prev=await getWorld(currentWorldId);if(!prev)return;prev.seed=WORLD_SEED;prev.edits=snapshotEdits();prev.updated=Date.now();await putWorld(prev);}
+function newWorldId(){return 'w-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);}
+async function createSingleWorld(){const nm=($('nameIn').value||'').replace(/[<>]/g,'').trim().slice(0,16)||'Steve';G.name=nm;try{localStorage.setItem('gf5_name',nm);}catch(e){}const seed=parseSeed();$('seedIn').value=String(seed);const id=newWorldId();const rec={id,name:'World '+new Date().toLocaleString(),seed,edits:[],created:Date.now(),updated:Date.now()};try{await putWorld(rec);}catch(e){setNet('Could not save world: '+e.message);return;}currentWorldId=id;playKind='single';net.inWorld=false;net.onWorld=null;clearRemotes();applySeed(seed);G.spawn={x:3,z:0,yaw:Math.PI/2};startGame();toast('World created · Seed '+seed);}
+async function openSavedWorld(id,host){let rec;try{rec=await getWorld(id);}catch(e){toast('Could not load world');return;}if(!rec){toast('World not found');return;}currentWorldId=rec.id;playKind='single';net.inWorld=false;net.onWorld=null;clearRemotes();applySeed(rec.seed);for(const e of rec.edits||[])if(e&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&Number.isInteger(e.z)&&Number.isInteger(e.id)&&e.id>=0&&e.id<=NB&&inBounds(e.x,e.y,e.z))setEdit(e.x,e.y,e.z,e.id,false);G.spawn={x:3,z:0,yaw:Math.PI/2};if(host){await saveCurrentWorld().catch(()=>{});await beginOnline(true,rec);}else startGame();}
+async function renderWorldList(){const box=$('worldList');box.textContent='Loading worlds…';try{const list=await getWorlds();box.textContent='';if(!list.length){box.textContent='No saved worlds yet. Create one from the title screen.';return;}for(const w of list){const row=document.createElement('div');row.style.cssText='border-bottom:1px solid #777;padding:8px 2px;margin-bottom:6px';const title=document.createElement('div');title.style.cssText='font-weight:bold;margin-bottom:4px';title.textContent=w.name+' · seed '+w.seed+' · '+((w.edits||[]).length)+' edits';row.appendChild(title);const actions=document.createElement('div');actions.className='row2';for(const [label,fn] of [['Load',()=>openSavedWorld(w.id,false)],['Host',()=>openSavedWorld(w.id,true)],['Delete',async()=>{if(confirm('Delete '+w.name+'?')){await deleteWorld(w.id);renderWorldList();}}]]){const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=fn;actions.appendChild(b);}row.appendChild(actions);box.appendChild(row);}}catch(e){box.textContent='World storage unavailable: '+e.message;}}
+function showWorlds(){showScreen('worlds');renderWorldList();}
+function beginOnline(host,selectedWorld){
  const nm=($('nameIn').value||'').replace(/[<>]/g,'').trim().slice(0,16)||'Steve';G.name=nm;try{localStorage.setItem('gf5_name',nm);}catch(e){}
  if(!net.ready){setNet('Server unavailable — start the multiplayer server first.');return;}
  playKind=host?'host':'join';$('bHost').disabled=$('bJoin').disabled=true;
  net.onWorld=()=>{$('bHost').disabled=$('bJoin').disabled=false;startGame();};
  net.send({type:'join',name:nm});
- if(host){const seed=parseSeed();const edits=[];for(const [k,id] of W.edits){const [x,y,z]=vdec(k);edits.push({x,y,z,id});}applySeed(seed);net.send({type:'host_world',seed,edits:edits.slice(-40000)});}
+ if(host){const rec=selectedWorld||null;const seed=rec?rec.seed:parseSeed();const edits=rec?(rec.edits||[]):snapshotEdits();setNet('Uploading selected world…');net.send({type:'host_world',seed,edits});}
  else net.send({type:'enter_world'});
- setTimeout(()=>{if(net.onWorld){net.onWorld=null;$('bHost').disabled=$('bJoin').disabled=false;setNet('Server did not respond.');}},5000);
+ setTimeout(()=>{if(net.onWorld){net.onWorld=null;$('bHost').disabled=$('bJoin').disabled=false;setNet('Server did not respond.');}},12000);
 }
-$('bPlay').onclick=beginLocal;
-$('bHost').onclick=()=>beginOnline(true);
+$('bPlay').onclick=createSingleWorld;
+$('bWorlds').onclick=showWorlds;
+$('bWorldBack').onclick=()=>showScreen('title');
+$('bHost').onclick=()=>{ $('worldStatus').textContent='Choose Host beside the world you want to share.';showWorlds();};
 $('bJoin').onclick=()=>beginOnline(false);
 $('bMode').onclick=()=>setMode(G.mode==='creative'?'survival':'creative');
-$('bQuit').onclick=()=>location.reload();
+$('bQuit').onclick=async()=>{await saveCurrentWorld().catch(()=>{});location.reload();};
+setInterval(()=>{if(worldDirty)saveCurrentWorld().catch(()=>{});},10000);
+addEventListener('beforeunload',()=>{if(worldDirty&&currentWorldId&&(playKind==='single'||playKind==='host')){try{localStorage.setItem('gf5_pending_world',JSON.stringify({id:currentWorldId,seed:WORLD_SEED,edits:snapshotEdits()}));}catch(e){}}});
 try{$('nameIn').value=localStorage.getItem('gf5_name')||'';}catch(e){}
 try{const qs=new URLSearchParams(location.search);WORLD_SEED=(Number(qs.get('seed'))>>>0)||((Math.random()*2147483646|0)+1);$('seedIn').value=qs.get('seed')||'';}catch(e){WORLD_SEED=1;}
-$('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')play();});
+$('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')createSingleWorld();});
 
 // dynamic resolution: keeps the frame rate up by scaling the render resolution instead of the view distance
 let drsA=0,drsN=0,drsT=0,drsGrace=0;

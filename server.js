@@ -2,7 +2,7 @@
 // The terrain is generated identically on every client; the server relays players, chat, block edits and the world clock.
 const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer,WebSocket}=require('ws');
-const VERSION='5.5',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),ALT_INDEX=path.join(__dirname,'Greenfield.html'),SAVE=path.join(__dirname,'world.json');
+const VERSION='5.6',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),ALT_INDEX=path.join(__dirname,'index.html'),SAVE=path.join(__dirname,'world.json');
 const MAX_ID=63,MIN_Y=-200,MAX_Y=128,LIMIT=8000,MAX_EDITS=200000,DAY_LEN=600,REACH=10;
 let worldSeed=(Math.random()*2147483646|0)+1;
 const TORCH_MIN=32,TORCH_MAX=36,WATER=10; // ids that never trap a player
@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{
  if(p==='/'||p==='/index.html'||p==='/Greenfield.html'){const file=fs.existsSync(INDEX)?INDEX:ALT_INDEX;fs.readFile(file,(err,data)=>{if(err){res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Game file missing: add index.html or Greenfield.html beside server.js');}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, max-age=0'});res.end(data);});return;}
  res.writeHead(404);res.end('Not found');
 });
-const wss=new WebSocketServer({server,maxPayload:2*1024*1024});
+const wss=new WebSocketServer({server,maxPayload:16*1024*1024});
 const players=new Map(),edits=new Map();let nextId=1,npcSnapshot=null,npcAt=0;
 
 // ---- world clock (0..1 of a day, shared by everybody) ----
@@ -26,7 +26,7 @@ function save(){if(!dirty)return;dirty=false;try{fs.writeFileSync(SAVE+'.tmp',JS
 setInterval(save,10000);
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{dirty=true;save();process.exit(0);});
 
-const send=(ws,d)=>{if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<4*1024*1024)ws.send(JSON.stringify(d));};
+const send=(ws,d)=>{if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<24*1024*1024)ws.send(JSON.stringify(d));};
 const inWorld=()=>[...players.entries()].filter(([,p])=>p.inWorld);
 function broadcast(d,except){const s=JSON.stringify(d);for(const [ws,p] of players)if(p.inWorld&&ws!==except&&ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<512*1024)ws.send(s);}
 const pub=p=>({id:p.id,name:p.name,state:p.state});
@@ -46,7 +46,8 @@ wss.on('connection',ws=>{
   const now=Date.now();
   if(m.type==='join'){p.name=String(m.name||'').replace(/[<>\u0000-\u001f\u007f]/g,'').trim().slice(0,16)||p.name;}
   else if(m.type==='host_world'&&!p.inWorld){
-    const seed=Number(m.seed);if(!Number.isInteger(seed)||seed<1||seed>4294967295)return;worldSeed=seed>>>0;edits.clear();if(Array.isArray(m.edits))for(const e of m.edits.slice(0,40000)){if(!e||!Number.isSafeInteger(e.x)||!Number.isSafeInteger(e.y)||!Number.isSafeInteger(e.z)||!Number.isInteger(e.id)||Math.abs(e.x)>LIMIT||Math.abs(e.z)>LIMIT||e.y<MIN_Y||e.y>=MAX_Y||e.id<0||e.id>MAX_ID)continue;edits.set(e.x+','+e.y+','+e.z,{x:e.x,y:e.y,z:e.z,id:e.id});}npcSnapshot=null;clockBase=.08;clockAt=now;dirty=true;p.inWorld=true;
+    if(inWorld().length>0){send(ws,{type:'error',message:'A world is already being hosted. Join it or wait until everyone leaves before hosting another.'});return;}
+    const seed=Number(m.seed);if(!Number.isInteger(seed)||seed<1||seed>4294967295)return;worldSeed=seed>>>0;edits.clear();if(Array.isArray(m.edits))for(const e of m.edits.slice(0,150000)){if(!e||!Number.isSafeInteger(e.x)||!Number.isSafeInteger(e.y)||!Number.isSafeInteger(e.z)||!Number.isInteger(e.id)||Math.abs(e.x)>LIMIT||Math.abs(e.z)>LIMIT||e.y<MIN_Y||e.y>=MAX_Y||e.id<0||e.id>MAX_ID)continue;edits.set(e.x+','+e.y+','+e.z,{x:e.x,y:e.y,z:e.z,id:e.id});}npcSnapshot=null;clockBase=.08;clockAt=now;dirty=true;p.inWorld=true;
     send(ws,{type:'world',spawn,time:worldTime(),seed:worldSeed,blockEdits:[...edits.values()],players:[],npcSnapshot:null});broadcast({type:'world_reset',seed:worldSeed},ws);broadcast({type:'player_join',player:pub(p)},ws);systemChat(p.name+' hosted a new world');presence();
    }
    else if(m.type==='enter_world'){
