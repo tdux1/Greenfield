@@ -3,14 +3,8 @@
   "version": "5.6.0",
   "private": true,
   "description": "Greenfield seeded singleplayer and hosted multiplayer block world",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "ws": "^8.18.0"
-  },
-  "engines": {
-    "node": ">=18"
-  }
+  "main": "server(5).js",
+  "scripts": { "start": "node server(5).js" },
+  "dependencies": { "ws": "^8.18.0" },
+  "engines": { "node": ">=18" }
 }
