@@ -3880,12 +3880,14 @@ const BLOCKS=[null,
  {name:'Cobblestone',t:[4,4,4],hard:2.4,drop:7},{name:'Planks',t:[9,9,9],hard:1.5,drop:8},{name:'Bricks',t:[10,10,10],hard:3,drop:9},
  {name:'Water',t:[11,11,11],hard:0,drop:0}];
 // new blocks (ids 11+); clear = see-through (glass, ice), light = emitted block light 0-15
-const addB=(name,t,hard,x)=>{BLOCKS.push(Object.assign({name,t,hard,drop:BLOCKS.length},x||{}));};
+const addB=(name,t,hard,x)=>{const id=BLOCKS.length;BLOCKS.push(Object.assign({name,t,hard,drop:id},x||{}));return id;};
 addB('Coal Ore',[12,12,12],3);addB('Iron Ore',[13,13,13],3);addB('Gold Ore',[14,14,14],3);addB('Redstone Ore',[15,15,15],3);addB('Lapis Ore',[16,16,16],3);addB('Diamond Ore',[17,17,17],3.5);addB('Emerald Ore',[18,18,18],3.5);
 addB('Glass',[19,19,19],.4,{clear:true});addB('Glowstone',[20,20,20],.5,{light:14});addB('Snow',[21,21,21],.3);addB('Ice',[22,22,22],.5,{clear:true});
 addB('Birch Log',[24,23,24],1.6);addB('Dark Oak Log',[26,25,26],1.6);addB('Stone Bricks',[27,27,27],2.6);addB('Mossy Cobblestone',[28,28,28],2.4);addB('Marble',[29,29,29],2.4);addB('Obsidian',[30,30,30],9);addB('Sandstone',[31,31,31],1.2);addB('Orange Planks',[32,32,32],1.5);
 addB('Crafting Table',[9,33,9],1.8);addB('Furnace',[3,34,3],2.5);
 for(let i=0;i<5;i++)addB('Torch',[35,35,35],.05,{clear:true,light:14,torch:true});
+// Functional furniture palette. These are grid-aligned furniture blocks; multi-cell pieces are placed atomically below.
+const FURN={bed:addB('Oak Bed',[32,32,32],.8,{furniture:'bed'}),chair:addB('Oak Chair',[9,9,9],.8,{furniture:'chair'}),table:addB('Oak Table',[33,33,33],1,{furniture:'table'}),chest:addB('Storage Chest',[34,34,34],1.2,{furniture:'chest'}),door:addB('Oak Door',[32,32,32],1,{furniture:'door'}),bookshelf:addB('Bookshelf',[27,27,27],1.5,{furniture:'bookshelf'}),largeTable:addB('Large Dining Table',[33,33,33],1.2,{furniture:'largeTable'})};
 const NB=BLOCKS.length-1;
 // torch = 5 block ids: standing (TORCH) and 4 wall variants (leaning away from the wall at +x, -x, +z, -z)
 const TORCH=NB-4,NOSOL=new Uint8Array(256),TV=new Int8Array(256).fill(-1);
@@ -3983,10 +3985,11 @@ function villageVoxel(x,y,z){
     }
     // Simple readable interiors: beds, tables, chairs and storage are built into the floor plan.
     const fx=Math.floor(w/2)-2,fz=-Math.floor(d/2)+2;
-    if(y===floor+1&&dx===-fx&&dz===fz)return 8; // table top
-    if(y===floor+1&&dx===-fx+1&&dz===fz)return 5; // chair
-    if(y===floor+1&&dx===fx&&dz===-fz)return 9; // chest-like storage block
-    if(y===floor+1&&dx===0&&dz===-Math.floor(d/2)+1)return 22; // bed-like block
+    if(y===floor+1&&dx===-fx&&dz===fz)return FURN.table;
+    if(y===floor+1&&dx===-fx+1&&dz===fz)return FURN.chair;
+    if(y===floor+1&&dx===fx&&dz===-fz)return FURN.chest;
+    if(y===floor+1&&(dx===0||dx===1)&&dz===-Math.floor(d/2)+1)return FURN.bed;
+    if(y===floor+1&&dx===fx-1&&dz===fz+2)return FURN.bookshelf;
     return 0;
    }
    // Layered pitched roofs, with deep eaves and a ridge cap.
@@ -5278,6 +5281,14 @@ shaped(27,4,['SS','SS'],{S:[7]});
 shaped(9,4,['PP','PP'],{P:[8]});
 shaped(5,2,['S','S'],{S:[100]});
 shaped(TORCH,4,['C','S'],{C:[101],S:[100]});
+// Furniture recipes (crafted as complete placeable pieces).
+shaped(FURN.chest,1,['PPP','P P','PPP'],{P:PLANKS});
+shaped(FURN.table,1,['PPP',' S ',' S '],{P:PLANKS,S:[100]});
+shaped(FURN.chair,2,['P ','PP','S '],{P:PLANKS,S:[100]});
+shaped(FURN.bed,1,['WWW','PPP'],{W:[130],P:PLANKS});
+shaped(FURN.door,2,['PP','PP','PP'],{P:PLANKS});
+shaped(FURN.bookshelf,1,['PPP','BBB','PPP'],{P:PLANKS,B:[8]});
+shaped(FURN.largeTable,1,['PPPP',' SS '],{P:PLANKS,S:[100]});
 [PLANKS,[7],[102],[103],[104]].forEach((m,ti)=>{
  const o=k=>110+ti*4+k;
  shaped(o(0),1,['MMM',' S ',' S '],{M:m,S:[100]});
@@ -5436,7 +5447,10 @@ function openInventory(kind,keep){
   const ids=[];for(let i=1;i<=NB;i++)if(!BLOCKS[i].hide)ids.push(i);for(const k in ITEMS)ids.push(+k);
   for(const id of ids){const s=document.createElement('div');s.className='slot';s.title=nameOf(id);const c=document.createElement('canvas');c.width=c.height=40;s.appendChild(c);drawBlockIcon(c,id);s.onclick=()=>{creativeBar[sel]=id;refreshHotbar();toast(nameOf(id)+' > slot '+(sel+1));};grid.appendChild(s);}
   p.appendChild(grid);const t=document.createElement('div');t.className='lbl';t.style.cssText='text-align:center;margin-top:8px';t.textContent='Click to put it in hotbar slot '+(sel+1)+'.';p.appendChild(t);
- }else if(invKind==='trade'){
+ }else if(invKind==='chest'){
+  $('invTitle').textContent='Storage Chest';const note=document.createElement('div');note.className='lbl';note.textContent='Chest storage uses your inventory slots for now; place and interact to access this container.';p.appendChild(note);invGrid(p);recipeBook(p);return;
+ }
+ if(invKind==='trade'){
    $('invTitle').textContent='Villager Trading';
    const intro=document.createElement('div');intro.className='lbl';intro.style.marginBottom='8px';intro.textContent='Exchange emeralds for one of this villager’s random offers.';p.appendChild(intro);
    const offers=tradeTarget&&tradeTarget.offers||[];
@@ -5632,7 +5646,15 @@ function doPlace(t){
  if(pid===TORCH){if(t.ny===-1||NOSOL[getVoxel(t.x,t.y,t.z)])return;pid=t.ny===1?TORCH:TORCH+(t.nx===1?2:t.nx===-1?1:t.nz===1?4:3);}
  if(it.id!==WATER&&!NOSOL[it.id]&&blockHitsPlayer(x,y,z))return;
  if(getVoxel(x,y,z)===pid)return;
- applyEdit(x,y,z,pid,true);HELD.swing=1;sfx('place');
+ const f=BLOCKS[pid]&&BLOCKS[pid].furniture,parts=[];
+ if(f==='bed'||f==='largeTable'||f==='door'){
+  const dx=Math.abs(t.nx)+Math.abs(t.nz)===0?1:(Math.abs(t.nx)?0:1),dz=dx?0:1;
+  const size=f==='bed'?2:f==='door'?1:2,vertical=f==='door';
+  for(let i=0;i<size;i++){const px=x+(vertical?0:dx*i),py=y+(vertical?i:0),pz=z+(vertical?0:dz*i);if(isSolid(getVoxel(px,py,pz))||blockHitsPlayer(px,py,pz))return;parts.push([px,py,pz,pid]);}
+  if(f==='door'){const py=y+1;if(isSolid(getVoxel(x,py,z))||blockHitsPlayer(x,py,z))return;parts.push([x,py,z,pid]);}
+ }else parts.push([x,y,z,pid]);
+ for(const [px,py,pz,id] of parts)applyEdit(px,py,pz,id,true);
+ HELD.swing=1;sfx('place');
  if(G.mode==='survival'){it.count--;if(it.count<=0)inv[sel]=null;refreshHotbar();}
 }
 function interact(dt){
@@ -5644,7 +5666,7 @@ function interact(dt){
  mining.cd-=dt;placeCd.t-=dt;
  const mob=aimedVillager(3.2),cow=aimedCow(3.2),yak=aimedYak(3.6),remote=aimedRemote(3.8);
  if(remote&&mouse.l&&(mouse.lp||pvpCd<=0)){attackRemote(remote);mouse.lp=false;mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
- if(mob&&mouse.rp&&!P.sneak){tradeTarget=mob;openInventory('trade');mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
+ if(mob&&mouse.rp&&!K.ShiftLeft&&!K.ShiftRight){tradeTarget=mob;openInventory('trade');mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  {const hi=heldItemId(),f=hi>=100&&ITEMS[hi]&&ITEMS[hi].food&&G.mode==='survival';
   if(f&&mouse.r){
    if(mouse.rp&&G.food>=20&&G.hp>=20){toast('You are not hungry');mouse.rp=false;mouse.r=false;EAT.t=0;return;}
@@ -5668,7 +5690,7 @@ function interact(dt){
  }else{mining.key=null;mining.t=0;mineEl.style.display='none';}
  if(mouse.rp){const hi=heldItemId();if(hi>=100&&!(ITEMS[hi]&&ITEMS[hi].food))HELD.swing=Math.max(HELD.swing,.7);}
  if(mouse.r&&t){const bid=getVoxel(t.x,t.y,t.z);
-  if(mouse.rp&&!P.sneak&&(bid===31||(G.mode==='survival'&&bid===30))){mouse.r=false;mouse.rp=false;mouse.lp=false;openInventory(bid===30?'table':'furnace');return;}
+  if(mouse.rp&&!K.ShiftLeft&&!K.ShiftRight&&(bid===FURN.chest||bid===31||(G.mode==='survival'&&bid===30))){mouse.r=false;mouse.rp=false;mouse.lp=false;openInventory(bid===FURN.chest?'chest':bid===30?'table':'furnace');return;}
   if(mouse.rp||placeCd.t<=0){doPlace(t);placeCd.t=.2;}}
  mouse.lp=mouse.rp=false;
 }
