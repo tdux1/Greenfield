@@ -4068,31 +4068,29 @@ function villageSite(gx,gz){
 function villageData(gx,gz){
  const key=gx+','+gz;if(VILLAGE_CACHE.has(key))return VILLAGE_CACHE.get(key);
  const [cx,cz]=villageCenter(gx,gz),seed=vhash(gx*11+4,gz*17-8),base=terrainHeight(cx,cz);
- const kinds=['townhall','blacksmith','bakery','home','home','home','watchtower','barn','market'];
- const buildings=[];
- for(let i=0;i<kinds.length;i++){
-  const a=i*Math.PI*2/kinds.length+(vhash(gx+i*7,gz-i*9)-.5)*.18;
-  const ring=(i===0?22:27+vhash(gx+i*19,gz+i*23)*10);
-  const bx=Math.round(cx+Math.cos(a)*ring),bz=Math.round(cz+Math.sin(a)*ring);
-  const kind=kinds[i],rot=((vhash(gx+i*29,gz-i*31)*4)|0)*Math.PI/2;
-  let w=9,d=9,h=5;
-  if(kind==='townhall'){w=17;d=15;h=8;}
-  else if(kind==='blacksmith'){w=13;d=11;h=5;}
-  else if(kind==='bakery'){w=11;d=10;h=5;}
-  else if(kind==='watchtower'){w=9;d=9;h=11;}
-  else if(kind==='barn'){w=15;d=11;h=6;}
-  else if(kind==='market'){w=13;d=11;h=4;}
-  else {w=[9,11,13][(vhash(gx+i*13,gz+i*17)*3)|0];d=[9,11,13][(vhash(gx-i*17,gz+i*31)*3)|0];h=4+((vhash(gx+i*37,gz-i*23)*3)|0);}
+ // Compact, irregular settlement plan: a central civic building, mixed work plots,
+ // homes in small clusters, and a few outer utility buildings. The plan is seeded.
+ const plan=[
+  ['townhall',0,-29,19,17,8],['blacksmith',-29,-17,13,12,6],['bakery',29,-17,13,11,5],
+  ['home',-29,10,11,10,5],['home',-12,31,13,11,5],['home',14,31,11,13,6],
+  ['home',31,10,13,11,5],['watchtower',-43,-2,9,9,11],['barn',43,-1,17,13,6],
+  ['market',-5,-2,15,11,4],['market',13,-2,13,11,4],['home',-42,31,11,9,4],
+  ['home',43,31,9,11,5]
+ ];
+ const siteRot=(vhash(gx*101+77,gz*83-31)-.5)*.42,sc=Math.cos(siteRot),ss=Math.sin(siteRot),buildings=[];
+ for(let i=0;i<plan.length;i++){
+  const [kind,px,pz,pw,pd,ph]=plan[i],j=(vhash(gx*31+i*19,gz*47-i*23)-.5)*5;
+  const bx=Math.round(cx+px*sc-pz*ss+j),bz=Math.round(cz+px*ss+pz*sc-j*.7);
+  const rot=((vhash(gx+i*29,gz-i*31)*4)|0)*Math.PI/2;
+  const w=pw+((vhash(gx+i*13,gz+i*17)>.72)?2:0),d=pd+((vhash(gx-i*17,gz+i*31)>.76)?2:0),h=ph+((vhash(gx+i*37,gz-i*23)>.78)?1:0);
   const c=Math.cos(rot),s=Math.sin(rot),hw=Math.floor(w/2),hd=Math.floor(d/2);
   let groundSum=0,groundN=0;
   for(let lx=-hw-1;lx<=hw+1;lx++)for(let lz=-hd-1;lz<=hd+1;lz++){
    const wx=Math.round(bx+lx*c-lz*s),wz=Math.round(bz+lx*s+lz*c);groundSum+=terrainHeight(wx,wz);groundN++;
   }
   const floor=Math.max(SEA+5,Math.round(groundSum/groundN));
-  buildings.push({kind,bx,bz,w,d,h,rot,floor,hw,hd,
-   wall:kind==='blacksmith'?7:kind==='townhall'?24:kind==='bakery'?9:kind==='barn'?23:kind==='watchtower'?7:8,
-   roof:kind==='blacksmith'?24:kind==='townhall'?26:kind==='bakery'?29:kind==='barn'?23:kind==='watchtower'?7:(vhash(gx+i*41,gz-i*47)>.5?29:8),
-   trim:kind==='townhall'?22:kind==='blacksmith'?5:kind==='barn'?23:5});
+  const palette=kind==='townhall'?{wall:24,roof:26,trim:22}:kind==='blacksmith'?{wall:7,roof:24,trim:5}:kind==='bakery'?{wall:9,roof:29,trim:5}:kind==='barn'?{wall:23,roof:23,trim:22}:kind==='watchtower'?{wall:7,roof:24,trim:5}:kind==='market'?{wall:8,roof:29,trim:22}:{wall:(vhash(gx+i*41,gz-i*47)>.5?8:9),roof:(vhash(gx+i*43,gz-i*49)>.5?29:26),trim:5};
+  buildings.push({kind,bx,bz,w,d,h,rot,floor,hw,hd,...palette});
  }
  const data={cx,cz,base,buildings};VILLAGE_CACHE.set(key,data);
  if(VILLAGE_CACHE.size>1800)VILLAGE_CACHE.delete(VILLAGE_CACHE.keys().next().value);
