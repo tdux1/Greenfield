@@ -14,6 +14,7 @@ const server=http.createServer((req,res)=>{
 });
 const wss=new WebSocketServer({server,maxPayload:16*1024*1024});
 const players=new Map(),edits=new Map();let nextId=1,npcSnapshot=null,npcAt=0;
+function sendWorld(ws,p,spawn){send(ws,{type:'world',spawn,time:worldTime(),seed:worldSeed,players:inWorld().filter(([s])=>s!==ws).map(([,q])=>pub(q)),npcSnapshot});const all=[...edits.values()];for(let i=0;i<all.length;i+=600)send(ws,{type:'world_edits',items:all.slice(i,i+600)});send(ws,{type:'world_done'});}
 
 // ---- world clock (0..1 of a day, shared by everybody) ----
 let clockBase=.08,clockAt=Date.now();
@@ -45,16 +46,24 @@ wss.on('connection',ws=>{
   if(raw.length>2*1024*1024)return;let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m.type!=='string')return;
   const now=Date.now();
   if(m.type==='join'){p.name=String(m.name||'').replace(/[<>\u0000-\u001f\u007f]/g,'').trim().slice(0,16)||p.name;}
-  else if(m.type==='host_world'&&!p.inWorld){
-    if(inWorld().length>0){send(ws,{type:'error',message:'A world is already being hosted. Join it or wait until everyone leaves before hosting another.'});return;}
-    const seed=Number(m.seed);if(!Number.isInteger(seed)||seed<1||seed>4294967295)return;worldSeed=seed>>>0;edits.clear();if(Array.isArray(m.edits))for(const e of m.edits.slice(0,150000)){if(!e||!Number.isSafeInteger(e.x)||!Number.isSafeInteger(e.y)||!Number.isSafeInteger(e.z)||!Number.isInteger(e.id)||Math.abs(e.x)>LIMIT||Math.abs(e.z)>LIMIT||e.y<MIN_Y||e.y>=MAX_Y||e.id<0||e.id>MAX_ID)continue;edits.set(e.x+','+e.y+','+e.z,{x:e.x,y:e.y,z:e.z,id:e.id});}npcSnapshot=null;clockBase=.08;clockAt=now;dirty=true;p.inWorld=true;
-    send(ws,{type:'world',spawn,time:worldTime(),seed:worldSeed,blockEdits:[...edits.values()],players:[],npcSnapshot:null});broadcast({type:'world_reset',seed:worldSeed},ws);broadcast({type:'player_join',player:pub(p)},ws);systemChat(p.name+' hosted a new world');presence();
-   }
-   else if(m.type==='enter_world'){
-   if(p.inWorld)return;p.inWorld=true;
-   send(ws,{type:'world',spawn,time:worldTime(),seed:worldSeed,blockEdits:[...edits.values()],players:inWorld().filter(([s])=>s!==ws).map(([,q])=>pub(q)),npcSnapshot});
+  else if(m.type==='host_world_start'&&!p.inWorld){
+   if(inWorld().length>0){send(ws,{type:'error',message:'A world is already being hosted. Join it or wait until everyone leaves before hosting another.'});return;}
+   const seed=Number(m.seed);if(!Number.isInteger(seed)||seed<1||seed>4294967295)return;p.hostUpload={seed:seed>>>0,items:[],started:now};send(ws,{type:'host_ready'});
+  }
+  else if(m.type==='host_world_part'&&!p.inWorld&&p.hostUpload&&Array.isArray(m.items)){
+   if(now-p.hostUpload.started>120000||p.hostUpload.items.length+m.items.length>150000){p.hostUpload=null;send(ws,{type:'error',message:'World upload exceeded the limit. Try a smaller world.'});return;}
+   for(const e of m.items){if(!e||!Number.isSafeInteger(e.x)||!Number.isSafeInteger(e.y)||!Number.isSafeInteger(e.z)||!Number.isInteger(e.id)||Math.abs(e.x)>LIMIT||Math.abs(e.z)>LIMIT||e.y<MIN_Y||e.y>=MAX_Y||e.id<0||e.id>MAX_ID)continue;p.hostUpload.items.push(e);}
+  }
+  else if(m.type==='host_world_finish'&&!p.inWorld&&p.hostUpload){
+   if(inWorld().length>0){p.hostUpload=null;send(ws,{type:'error',message:'Another player is already hosting a world.'});return;}
+   worldSeed=p.hostUpload.seed;edits.clear();for(const e of p.hostUpload.items)edits.set(e.x+','+e.y+','+e.z,{x:e.x,y:e.y,z:e.z,id:e.id});p.hostUpload=null;npcSnapshot=null;clockBase=.08;clockAt=now;dirty=true;p.inWorld=true;
+   sendWorld(ws,p,{x:Math.cos(Number(p.id)*2.3999632297)*4,z:Math.sin(Number(p.id)*2.3999632297)*4,yaw:0});broadcast({type:'player_join',player:pub(p)},ws);systemChat(p.name+' hosted a new world');presence();
+  }
+  else if(m.type==='enter_world'){
+   if(p.inWorld)return;p.inWorld=true;sendWorld(ws,p,{x:Math.cos(Number(p.id)*2.3999632297)*4,z:Math.sin(Number(p.id)*2.3999632297)*4,yaw:0});
    broadcast({type:'player_join',player:pub(p)},ws);systemChat(p.name+' joined the game');presence();
   }
+  else if(m.type==='leave_world'&&p.inWorld){p.inWorld=false;broadcast({type:'player_leave',id:p.id});systemChat(p.name+' left the game');presence();}
   else if(m.type==='state'&&p.inWorld&&m.state&&typeof m.state==='object'){
    if(now-(p.lastState||0)<30)return;p.lastState=now;const s=m.state;
    p.state={x:num(s.x,LIMIT+64),y:num(s.y,500),z:num(s.z,LIMIT+64),yaw:num(s.yaw),pitch:num(s.pitch,4),sneak:!!s.sneak,fly:!!s.fly,
