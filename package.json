@@ -1,8 +1,8 @@
 {
   "name": "greenfield-world",
-  "version": "5.10.0",
+  "version": "5.11.0",
   "private": true,
-  "description": "Greenfield voxel world with expanded procedural village layouts",
+  "description": "Greenfield village architecture and detailed furniture pass",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -4128,8 +4128,9 @@ function villageBuildingVoxel(x,y,z,b){
    const front=lz===b.hd;
    if(front&&ax===0&&level===1)return villageDoorId(b);
    if(front&&ax===0&&level<=2)return 0;
-   const windowLevel=level===2||level===b.h-1;
-   const windowSpot=windowLevel&&((az===b.hd&&ax>1&&ax%4===1)||(ax===b.hw&&az>1&&az%4===1));
+   // Broad paired windows make interiors readable from the village lanes.
+   const windowLevel=level===2||level===3;
+   const windowSpot=windowLevel&&((az===b.hd&&ax>=2&&ax<=3)||(az===-b.hd&&ax>=2&&ax<=3)||(ax===b.hw&&az>=2&&az<=3)||(ax===-b.hw&&az>=2&&az<=3));
    if(windowSpot)return 18;
    if((ax===b.hw&&az===b.hd)||((ax===b.hw||az===b.hd)&&level===1))return b.trim;
    if(b.kind==='blacksmith'&&level<=2)return 7;
@@ -4188,7 +4189,14 @@ function villageVoxel(x,y,z){
   if(y===surface&&((dist<6)||(dist<49&&spokes<1.35)))return 7;
   if(Math.abs(rx)<=1&&Math.abs(rz)<=1){if(y===surface+1&&(Math.abs(rx)===1||Math.abs(rz)===1))return 7;if((y===surface+1||y===surface+2)&&rx===0&&rz===0)return WATER;}
   if(Math.abs(rx)===3&&Math.abs(rz)===3&&y>=surface+1&&y<=surface+3)return y===surface+3?19:5;
-  for(const b of v.buildings){const id=villageBuildingVoxel(x,y,z,b);if(id)return id;}
+  for(const b of v.buildings){
+   const id=villageBuildingVoxel(x,y,z,b);if(id)return id;
+   // Small front porch: a real timber platform with outdoor seating, not empty facades.
+   if(b.kind==='home'||b.kind==='bakery'||b.kind==='townhall'){
+    const dx=x-b.bx,dz=z-b.bz,bc=Math.cos(b.rot),bs=Math.sin(b.rot),lx=Math.round(dx*bc+dz*bs),lz=Math.round(-dx*bs+dz*bc);
+    if(Math.abs(lx)<=3&&lz===b.hd+1){if(y===b.floor)return 8;if(y===b.floor+1&&(lx===-2||lx===2))return FURN_BLOCKS.chair;if(y===b.floor+1&&lx===0&&b.kind!=='home')return FURN_BLOCKS.table;}
+   }
+  }
   if(dist>39&&dist<55){const fx=Math.round(rx),fz=Math.round(rz),farm=((Math.floor((fx+64)/17)+Math.floor((fz+64)/15))%2)===0;if(farm&&Math.abs(fx%17)<=6&&Math.abs(fz%15)<=5){if(y===surface){if(Math.abs(fx%17)===6||Math.abs(fz%15)===5)return 5;if(fx%17===0)return WATER;return 2;}if(y===surface+1&&Math.abs(fx%17)<6&&Math.abs(fz%15)<5&&fx%3!==0&&fz%2===0)return 6;}}
  }
  return 0;
@@ -4660,25 +4668,28 @@ function toGeo(a){
 const FURNMAT={wood:new THREE.MeshLambertMaterial({color:0x9a6235}),dark:new THREE.MeshLambertMaterial({color:0x4b2b19}),cloth:new THREE.MeshLambertMaterial({color:0xd6c6a0}),red:new THREE.MeshLambertMaterial({color:0x9c3430}),metal:new THREE.MeshLambertMaterial({color:0xb5a77e}),book:new THREE.MeshLambertMaterial({color:0x526b9b}),pillow:new THREE.MeshLambertMaterial({color:0xe8e0ca})};
 function furnitureGroup(x,y,z,id,rotation=0){
  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rotation;const f=BLOCKS[id].furniture;if(f==='bed'){g.position.x+=Math.sin(rotation)*.5;g.position.z+=Math.cos(rotation)*.5;}else if(f==='largeTable'){g.position.x+=Math.cos(rotation)*.5;g.position.z-=Math.sin(rotation)*.5;}
- const box=(w,h,d,yy,mat,xx=0,zz=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(xx,yy,zz);g.add(m);};
+ const box=(w,h,d,yy,mat,xx=0,zz=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(xx,yy,zz);g.add(m);return m;};
+ const cyl=(r,h,yy,mat,xx=0,zz=0)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,8),mat);m.position.set(xx,yy,zz);g.add(m);return m;};
  if(f==='bed'){
-  box(.94,.16,1.86,.12,FURNMAT.dark);box(.88,.2,1.62,.3,FURNMAT.cloth,0,-.06);box(.88,.2,.22,.31,FURNMAT.red,0,.72);box(.38,.12,.24,.47,FURNMAT.pillow,0,-.68);
-  for(const a of [-.36,.36])for(const b of [-.36,.36])box(.1,.18,.1,.03,FURNMAT.dark,a,b);
+  box(.98,.18,1.9,.12,FURNMAT.dark);box(.9,.22,1.58,.31,FURNMAT.cloth,0,-.08);box(.9,.24,.2,.34,FURNMAT.red,0,.78);box(.42,.14,.28,.5,FURNMAT.pillow,0,-.68);box(1,.78,.13,.52,FURNMAT.wood,0,-.88);
+  for(const a of [-.38,.38])for(const b of [-.78,.72])box(.12,.22,.12,.02,FURNMAT.dark,a,b);
  }else if(f==='chair'){
-  box(.78,.12,.78,.56,FURNMAT.wood);box(.78,.68,.13,.91,FURNMAT.wood,0,-.33);
-  for(const a of [-.3,.3])for(const b of [-.3,.3])box(.1,.54,.1,.27,FURNMAT.dark,a,b);
+  box(.82,.14,.82,.57,FURNMAT.wood);box(.72,.08,.7,.68,FURNMAT.cloth);box(.82,.76,.14,1.02,FURNMAT.wood,0,-.34);box(.68,.08,.06,.95,FURNMAT.dark,0,-.43);
+  for(const a of [-.32,.32])for(const b of [-.32,.32])box(.11,.57,.11,.28,FURNMAT.dark,a,b);
+  for(const a of [-.32,.32])box(.1,.1,.72,.36,FURNMAT.wood,a,0);
  }else if(f==='table'||f==='largeTable'){
-  const w=f==='largeTable'?1.85:.92;box(w,.14,.9,.78,FURNMAT.wood);
-  for(const a of [-w*.42,w*.42])for(const b of [-.34,.34])box(.12,.75,.12,.37,FURNMAT.dark,a,b);
-  if(f==='largeTable'){box(1.75,.05,.78,.88,FURNMAT.cloth);}
+  const w=f==='largeTable'?1.95:1.05,d=f==='largeTable'?1.12:.92;box(w,.16,d,.82,FURNMAT.wood);box(w-.12,.055,d-.12,.91,FURNMAT.cloth);
+  for(const a of [-w*.43,w*.43])for(const b of [-d*.38,d*.38])box(.14,.78,.14,.38,FURNMAT.dark,a,b);
+  for(const b of [-d*.38,d*.38])box(w*.78,.1,.1,.32,FURNMAT.wood,0,b);
+  if(f==='largeTable'){box(.42,.1,.3,1.01,FURNMAT.red,-.48,0);box(.42,.1,.3,1.01,FURNMAT.red,.48,0);}
  }else if(f==='chest'){
-  box(.82,.55,.72,.3,FURNMAT.wood);box(.86,.12,.76,.59,FURNMAT.dark);box(.09,.13,.07,.59,FURNMAT.metal,0,.39);
-  box(.06,.48,.08,.31,FURNMAT.dark,-.34,0);box(.06,.48,.08,.31,FURNMAT.dark,.34,0);
+  box(.9,.55,.78,.3,FURNMAT.wood);box(.94,.13,.82,.61,FURNMAT.dark);box(.88,.12,.76,.68,FURNMAT.wood);box(.1,.16,.08,.61,FURNMAT.metal,0,.42);box(.07,.5,.1,.31,FURNMAT.dark,-.37,0);box(.07,.5,.1,.31,FURNMAT.dark,.37,0);
+  for(const a of [-.28,.28])box(.035,.08,.04,.69,FURNMAT.metal,a,.43);
  }else if(f==='door'){
-  box(.88,1.92,.12,.96,FURNMAT.wood);box(.12,.12,.05,.98,FURNMAT.metal,.27,.08);box(.06,.06,.04,.98,FURNMAT.dark,-.27,.08);
+  box(.94,1.96,.14,.98,FURNMAT.dark);box(.82,1.82,.08,.98,FURNMAT.wood);for(const a of [-.25,.25])box(.07,1.68,.035,.98,FURNMAT.dark,a,.07);for(const yy of [.48,1.48])box(.78,.07,.04,yy,FURNMAT.dark,0,.07);box(.1,.13,.07,.98,FURNMAT.metal,.29,.14);box(.08,.08,.05,.98,FURNMAT.dark,-.28,.14);
  }else if(f==='bookshelf'){
-  box(.9,.94,.22,.5,FURNMAT.dark);
-  for(let yy=.18;yy<.9;yy+=.3){box(.84,.055,.26,yy,FURNMAT.wood);for(let j=0;j<4;j++)box(.13,.22,.17,yy+.13,[FURNMAT.book,FURNMAT.red,FURNMAT.dark,FURNMAT.cloth][(j+Math.floor(yy*10))%4],-.3+j*.2,.01);}
+  box(.98,1.02,.28,.53,FURNMAT.dark);box(.9,.94,.08,.53,FURNMAT.wood,0,.17);
+  for(let yy=.12;yy<1;yy+=.29){box(.9,.07,.34,yy,FURNMAT.wood);for(let j=0;j<5;j++){const bh=.19+(j%2)*.055;box(.12,bh,.22,yy+.08+bh/2,[FURNMAT.book,FURNMAT.red,FURNMAT.dark,FURNMAT.cloth,FURNMAT.metal][(j+Math.floor(yy*10))%5],-.34+j*.17,.02);}}
  }
  return g;
 }
