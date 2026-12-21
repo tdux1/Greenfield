@@ -4781,14 +4781,21 @@ async function loadPlayerAnimations(){
 }
 function addRigBone(parent,name,pos){const b=new THREE.Bone();b.name=name;b.position.set(pos[0],pos[1],pos[2]);parent.add(b);return b;}
 function makeAvatar(name,skinKey=SKIN.key){
- const g=new THREE.Group(),rig=new THREE.Group();g.add(rig);const skinDescriptors=[],bones=new Map(),slim=skinKey==='alex';
+ const g=new THREE.Group(),rig=new THREE.Group();g.add(rig);
+ // The voxel boxes are authored with their face (+Z) pointing forward, while Greenfield's
+ // controller forward is -Z. Rotate the visual rig once so back-view cameras see the
+ // back-of-head/back-shirt UV islands instead of the face. Keep controller yaw untouched.
+ rig.rotation.y=Math.PI;rig.scale.set(1.08,1.12,1.08);
+ const skinDescriptors=[],bones=new Map(),slim=skinKey==='alex';
  const addBox=(parent,kind,side,w,h,d,rects,px=0,py=0,pz=0)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),makeSkinMaterials(SKIN.texture,rects));mesh.position.set(px,py,pz);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;parent.add(mesh);skinDescriptors.push({mesh,rects});return mesh;};
  const root=addRigBone(rig,'root',[0,0,0]);bones.set('root',root);
  const pelvis=addRigBone(root,'pelvis',[0,.72,0]);bones.set('pelvis',pelvis);
  const spine1=addRigBone(pelvis,'spine_01',[0,.18,0]);bones.set('spine01',spine1);
  const spine2=addRigBone(spine1,'spine_02',[0,.18,0]);bones.set('spine02',spine2);
  const spine3=addRigBone(spine2,'spine_03',[0,.18,0]);bones.set('spine03',spine3);
- addBox(spine2,'body','',.4,.6,.2,skinFaceRects('body'),0,.02,0);
+ // Extend the torso to meet the upper legs. The small overlap removes the green
+ // terrain slit at the waist while keeping the 8x12 back/front skin UV island intact.
+ addBox(spine2,'body','',.4,.72,.2,skinFaceRects('body'),0,-.02,0);
  const neck=addRigBone(spine3,'neck',[0,.08,0]);bones.set('neck',neck);
  const head=addRigBone(neck,'head',[0,.02,0]);bones.set('head',head);addBox(head,'head','',.4,.4,.4,skinFaceRects('head'),0,.2,0);
  const arms=[],legs=[],hands=[];
@@ -6006,8 +6013,10 @@ function updateCamera(dt){
  const nf=S.fov+P.fovK;if(Math.abs(nf-camera.fov)>.01){camera.fov=nf;camera.updateProjectionMatrix();}
  if(G.cam===0){camera.position.set(e[0],e[1]+offY,e[2]);camera.rotation.set(P.pitch,P.yaw,roll);}
  else{
-  const sg=G.cam===1?-1:1,hit=castVoxel(e[0],e[1],e[2],f[0]*sg,f[1]*sg,f[2]*sg,4.2),d=hit?Math.max(.35,hit.t-.3):4;
-  camera.position.set(e[0]+f[0]*sg*d,e[1]+f[1]*sg*d,e[2]+f[2]*sg*d);
+  const sg=G.cam===1?-1:1,camRange=G.cam===1?4.5:4.2,hit=castVoxel(e[0],e[1],e[2],f[0]*sg,f[1]*sg,f[2]*sg,camRange),d=hit?Math.max(.35,hit.t-.3):camRange-.2;
+  const shoulder=G.cam===1?.18:0;
+  const sideX=Math.cos(P.yaw),sideZ=-Math.sin(P.yaw);
+  camera.position.set(e[0]+f[0]*sg*d+sideX*shoulder,e[1]+f[1]*sg*d,e[2]+f[2]*sg*d+sideZ*shoulder);
   camera.rotation.set(G.cam===1?P.pitch:-P.pitch,G.cam===1?P.yaw:P.yaw+Math.PI,0);
  }
  HELD.pivot.visible=G.cam===0&&G.playing&&G.screen!=='dead';

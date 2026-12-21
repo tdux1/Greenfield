@@ -24,3 +24,9 @@ The page loads Three.js r128, fflate, and the matching r128 FBXLoader from their
 
 ## Deploy
 Replace the project files while preserving the folder layout, commit, push to GitHub, and wait for Render to redeploy. The JavaScript syntax was checked locally; final visual alignment and animation retarget quality must still be confirmed in the deployed browser.
+
+
+## v5.6.2 back-view / skin seam corrections
+- Corrected the avatar visual rig's local forward axis without changing physics yaw. The back third-person camera now sees the back-of-head and back-shirt UV faces.
+- Extended the torso to overlap the upper-leg geometry slightly, eliminating the terrain-colored waist gap while retaining the standard 64x64 torso back/front UV rectangles.
+- Increased avatar proportions slightly and added a subtle shoulder offset / longer back-camera range for clearer third-person framing.
