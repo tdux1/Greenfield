@@ -4618,7 +4618,7 @@ const SKIN={key:'alex',data:null,texture:null,changed:false};try{const saved=JSO
 function cropSkinFace(texture,rect){
  const src=texture&&texture.image;if(!src)return null;const [sx,sy,sw,sh]=rect;const c=document.createElement('canvas');c.width=sw;c.height=sh;
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(src,sx,sy,sw,sh,0,0,sw,sh);
- const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.encoding=THREE.sRGBEncoding;return t;
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return t;
 }
 function armRects(side,overlay=false,slim=false){
  // Return rectangles in Minecraft skin atlas order: top,bottom,right,front,left,back.
@@ -4639,12 +4639,12 @@ function buildSkinArm(parent,side,texture){
   const map=cropSkinFace(texture,r);
   return map?new THREE.MeshBasicMaterial({map,transparent:!!overlay,alphaTest:overlay?.08:0,depthWrite:true,side:THREE.DoubleSide,fog:false}):fallback;
  });
- const w=slim?.125:.165,shade=[.8,.65,1,.55,.92,.72];
+ const w=slim?.18:.23,shade=[.8,.65,1,.55,.92,.72];
  for(const overlay of texture?[false,true]:[false]){
   const e=overlay?.012:0,mats=makeMats(overlay).map((m,i)=>{const c=m.clone();c.userData.shade=shade[i];return c;});
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w+e,1.15+e,.165+e),mats);mesh.position.y=.52;mesh.frustumCulled=false;group.add(mesh);
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w+e,.85+e,.23+e),mats);mesh.position.y=.37;mesh.frustumCulled=false;group.add(mesh);
  }
- group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(side==='right'?.42:-.42,-.55,.72).normalize());
+ group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(side==='right'?.4:-.4,-.68,.6).normalize());
  return group;
 }
 function clearSkinArm(group){
@@ -4666,16 +4666,16 @@ const handScene=new THREE.Scene(),handCam=new THREE.PerspectiveCamera(70,1,.01,1
 const HELD=(function(){
  const flat=new THREE.MeshBasicMaterial({vertexColors:true,depthTest:false,fog:false,transparent:true});
  const pivot=new THREE.Group(),armRig=buildSkinArm(pivot,'right',SKIN.texture),block=new THREE.Mesh(new THREE.BufferGeometry(),HELDMAT);
- block.position.set(-.02,.03,-.08);block.scale.setScalar(.65);block.rotation.set(.12,-.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
+ block.position.set(-.02,.09,-.03);block.scale.setScalar(.75);block.rotation.set(.12,-.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
  const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;item.position.set(-.02,-.42,-.42);item.rotation.set(0,-.5,0);pivot.add(item);
  pivot.position.set(.48,-.24,-.34);handScene.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0};
 })();
 function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}
  if(HELD.own){HELD.item.geometry.dispose();HELD.own=false;}
- if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
-  if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(0,.08,-.1);HELD.item.rotation.set(-.15,-.3,.08);}
+ if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);HELD.item.scale.setScalar(1);
+  if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(0,.16,-.02);HELD.item.rotation.set(-.15,-.3,.08);}
   else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
-   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,.02,-.06);HELD.item.rotation.set(-.6,-.4,.1);}}}
+   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(.02,.09,.02);HELD.item.rotation.set(0,-.65,.6);HELD.item.scale.setScalar(.92);}}}
 const EAT={t:0,last:0};
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
 function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
@@ -4720,7 +4720,7 @@ function makeSkinMaterials(texture,rects,overlay){
 }
 function disposeSkinMaterials(material){const arr=Array.isArray(material)?material:[material];for(const m of arr){if(m&&m.map)m.map.dispose();if(m&&m.dispose)m.dispose();}}
 function applyAvatarSkin(av,texture){if(!av||!av.skinDescriptors)return;for(const d of av.skinDescriptors){disposeSkinMaterials(d.mesh.material);const slim=d.arm&&av.slim;d.mesh.material=makeSkinMaterials(texture,slim?d.slimRects:d.rects,d.overlay);if(d.arm){d.mesh.scale.x=slim?(d.overlay?3.5/4.5:.75):1;d.mesh.position.x=slim?-Math.sign(d.mesh.parent.position.x)*.9/32:0;}}}
-function loadSkinTexture(src){return new Promise((resolve,reject)=>new THREE.TextureLoader().load(src,t=>{t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;resolve(t);},undefined,reject));}
+function loadSkinTexture(src){return new Promise((resolve,reject)=>new THREE.TextureLoader().load(src,t=>{t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;resolve(t);},undefined,reject));}
 function skinSource(){return SKIN.data||((SKIN.key==='steve')?'/assets/skins/steve.webp':'/assets/skins/alex.webp');}
 async function refreshSkinTexture(){try{if(SKIN.texture)SKIN.texture.dispose();SKIN.texture=await loadSkinTexture(skinSource());for(const av of activeAvatars)if(!av.remoteSkinTexture){av.slim=SKIN.key==='alex';applyAvatarSkin(av,SKIN.texture);}refreshFirstPersonArms();}catch(e){console.warn('Skin texture failed',e);}}
 refreshSkinTexture();
@@ -5325,17 +5325,17 @@ function swapOff(){
 const HELD2=(function(){
  const flat=new THREE.MeshBasicMaterial({vertexColors:true,depthTest:false,fog:false,transparent:true});
  const pivot=new THREE.Group(),armRig=buildSkinArm(pivot,'left',SKIN.texture),block=new THREE.Mesh(new THREE.BufferGeometry(),HELDMAT);
- block.position.set(.02,.03,-.08);block.scale.setScalar(.65);block.rotation.set(.12,.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
+ block.position.set(.02,.09,-.03);block.scale.setScalar(.75);block.rotation.set(.12,.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
  const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;pivot.add(item);
  pivot.position.set(-.48,-.24,-.34);pivot.visible=false;handScene.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0,own:false};
 })();
 function setHeld2(id){
- const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;R.item.scale.x=it&&!(ITEMS[id]&&ITEMS[id].food)?-1:1;R.block.visible=!!id&&!it;R.item.visible=it;
+ const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;{const tool=it&&!(ITEMS[id]&&ITEMS[id].food);R.item.scale.set(tool?-.92:1,tool?.92:1,tool?.92:1);}R.block.visible=!!id&&!it;R.item.visible=it;
  if(R.own){R.item.geometry.dispose();R.own=false;}
  if(id&&!it){R.block.geometry.dispose();R.block.geometry=blockGeometry(id,.3);}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
-  if(food){const p=itemParts(id,.42,true);R.item.geometry=p.geo;R.item.material=p.mat;R.item.position.set(0,.08,-.1);R.item.rotation.set(-.15,.3,-.08);}
-  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(0,.02,-.06);R.item.rotation.set(-.6,.4,-.1);}}
+  if(food){const p=itemParts(id,.42,true);R.item.geometry=p.geo;R.item.material=p.mat;R.item.position.set(0,.16,-.02);R.item.rotation.set(-.15,.3,-.08);}
+  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(-.02,.09,.02);R.item.rotation.set(0,.65,-.6);}}
 }
 function setAvatarOff(av,id){ // what other players (and you in third person) see in the left hand
  if(!av||av.offId===id)return;const mesh=av.offItem;av.offId=id;mesh.visible=false;if(mesh.geometry)mesh.geometry.dispose();
@@ -5974,10 +5974,10 @@ function updateCamera(dt){
  // held item swing / bob
  HELD.swing=Math.max(0,HELD.swing-dt*4.6);const sw=Math.sin(Math.min(1,HELD.swing)*Math.PI),mv=Math.min(1,sp/6),bob=Math.sin(performance.now()/110)*.012*mv*(P.onGround?1:0);
  const ea=EAT.t>0?Math.min(1,EAT.t/.25):0,eb=EAT.t>0?Math.sin(EAT.t*30)*.02*ea:0; // eating: raise the food towards the mouth and chew
- const hx=Math.min(.46,.32*camera.aspect);
- HELD.pivot.rotation.set(sw*.16+ea*.3,sw*.16,0);HELD.pivot.position.set(hx-ea*.2-sw*.09,-.33+bob-sw*.05+ea*.14+eb,-.7-sw*.14);
+ const hx=Math.min(.55,.28*camera.aspect);
+ HELD.pivot.rotation.set(sw*.16+ea*.3,sw*.16,0);HELD.pivot.position.set(hx-ea*.2-sw*.09,-.26+bob-sw*.05+ea*.14+eb,-.7-sw*.14);
  {const oi=offId();setHeld2(oi);const R=HELD2;R.pivot.visible=G.cam===0&&G.playing&&G.screen!=='dead'&&!DRIVE.car;R.swing=Math.max(0,R.swing-dt*4.6);const swL=Math.sin(Math.min(1,R.swing)*Math.PI);
-  R.pivot.rotation.set(swL*.16,-swL*.16,0);R.pivot.position.set(-hx+swL*.09,-.33+bob-swL*.05,-.7-swL*.14);}
+  R.pivot.rotation.set(swL*.16,-swL*.16,0);R.pivot.position.set(-hx+swL*.09,-.26+bob-swL*.05,-.7-swL*.14);}
  // water look
  const wet=eyeInWater({x:camera.position.x,y:camera.position.y-0,z:camera.position.z},0);
  if(wet!==wetNow){wetNow=wet;wetEl.style.opacity=wet?1:0;WATERMAT.side=wet?THREE.DoubleSide:THREE.FrontSide;WATERMAT.needsUpdate=true;applyFog(wet);}
@@ -6109,7 +6109,7 @@ function drawPlayerLight(dt){
   for(const d of av.skinDescriptors)for(const m of [].concat(d.mesh.material))m.color.setScalar(k);
  }
  HANDLIGHT.x=P.x;HANDLIGHT.y=P.y;HANDLIGHT.z=P.z;
- const k=Math.max(smoothLight(HANDLIGHT,dt),SKYU.uNV.value,heldI*.95),warm=heldI;
+ const k=Math.max(smoothLight(HANDLIGHT,dt),SKYU.uNV.value,heldI*.95,.45),warm=heldI;
  handScene.traverse(o=>{if(!o.isMesh)return;
   if(!Array.isArray(o.material)&&!o.material.userData.hand&&o.material!==HELDMAT&&o.material!==ITEMHELD&&o.material!==ITEM3DH&&o.material.map){o.material=o.material.clone();o.material.userData.hand=1;}
   for(const m of [].concat(o.material)){const v=k*(m.userData.shade||1);m.color.setRGB(v,v*(1-.06*warm),v*(1-.16*warm));}});
