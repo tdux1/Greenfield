@@ -4384,8 +4384,6 @@ function meshChunk(cx,cz,yS,yCeil,lod){
 <script>
 'use strict';
 // ===================== RENDERING =====================
-// DOM lookup helper: initialize before any update-loop or UI code calls it.
-const $=id=>document.getElementById(id);
 const canvas=document.getElementById('gl');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,stencil:false,powerPreference:'high-performance'});
 const DPR=window.devicePixelRatio||1,PRMAX=Math.min(DPR,2),PR0=Math.min(DPR,1.5);let PR=PR0;renderer.setPixelRatio(PR);
@@ -4621,7 +4619,7 @@ const HELD=(function(){
  arm.position.set(0,0,-.3);sleeve.position.set(0,0,-.05);block.position.set(-.1,.13,-.62);block.rotation.set(.12,-.7,0);
  for(const m of [arm,sleeve,block]){m.frustumCulled=false;m.renderOrder=100;pivot.add(m);}block.renderOrder=101;
  const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;item.position.set(-.08,.24,-.58);item.rotation.set(0,-.5,0);pivot.add(item);
- pivot.position.set(.5,-.62,-.18);camera.add(pivot);return {pivot,block,item,id:-1,swing:0};
+ pivot.position.set(.5,-.62,-.18);camera.add(pivot);return {pivot,arm,sleeve,block,item,id:-1,swing:0};
 })();
 function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}
  if(HELD.own){HELD.item.geometry.dispose();HELD.own=false;}
@@ -4677,8 +4675,38 @@ function retargetClip(source,label){
 const activeAvatars=new Set();
 function applyTextureToRig(root,texture){if(!texture)return;root.traverse(o=>{if(!o.isMesh||!o.material)return;const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){if(/body|skin|human/i.test((o.name||'')+' '+(m.name||''))){m.map=texture;m.color.set(0xffffff);m.needsUpdate=true;}}});}
 function applySkinToRig(root){applyTextureToRig(root,SKIN.texture);}
-async function refreshSkinTexture(){try{if(SKIN.texture)SKIN.texture.dispose();SKIN.texture=await loadSkinTexture(skinSource());for(const av of activeAvatars)if(av.fbx)applySkinToRig(av.g);}catch(e){console.warn('Skin texture failed',e);}}
-function upgradeAvatar(av){if(!av||!FBX_READY||av.fbx)return;const old=av.g,root=THREE.SkeletonUtils.clone(FBX_TEMPLATE);root.position.copy(old.position);root.rotation.copy(old.rotation);root.scale.copy(old.scale);root.traverse(o=>{if(o.isMesh&&o.material){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});applySkinToRig(root);if(av.remoteSkinTexture)applyTextureToRig(root,av.remoteSkinTexture);if(av.tag){old.remove(av.tag);root.add(av.tag);av.tag.position.y=2.05;}if(av.handItem){const bone=root.getObjectByName('RArm')||root.getObjectByName('RightArm');if(bone){old.traverse(o=>{if(o===av.handItem){} });av.handItem.parent.remove(av.handItem);bone.add(av.handItem);av.handItem.position.set(0,-.22,.12);}}if(av.offItem){const bone=root.getObjectByName('LArm')||root.getObjectByName('LeftArm');if(bone){av.offItem.parent.remove(av.offItem);bone.add(av.offItem);av.offItem.position.set(0,-.22,.12);}}scene.remove(old);scene.add(root);av.g=root;av.fbx=true;av.mixer=new THREE.AnimationMixer(root);av.actions={};for(const k of ['walk','run'])if(FBX_CLIPS[k])av.actions[k]=av.mixer.clipAction(FBX_CLIPS[k]);av.fallbackUpdate=av.update;av.update=(dt,speed,pitch,sneak,using)=>{const key=speed>5?'run':speed>.15?'walk':null;for(const [k,a] of Object.entries(av.actions)){if(k===key){if(!a.isRunning())a.reset().fadeIn(.15).play();}else if(a.isRunning())a.fadeOut(.15);}av.mixer.update(dt);};}
+// Build correctly wrapped first-person arm materials from the classic 64x64 skin atlas.
+// Each box face gets its own atlas crop, so the hand/forearm follows the selected or uploaded skin.
+function skinArmFaceMaterials(texture, outerLayer=false){
+ const src=texture&&texture.image;if(!src||src.width<64||src.height<64)return null;
+ const y=outerLayer?32:16;
+ const crops=[
+  [40,y+4,4,12], // +X side
+  [48,y+4,4,12], // -X side
+  [44,y,4,4],    // top
+  [48,y,4,4],    // bottom
+  [44,y+4,4,12], // front
+  [52,y+4,4,12]  // back
+ ];
+ return crops.map(([x,cy,w,h])=>{
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(src,x,cy,w,h,0,0,w,h);
+  const map=new THREE.CanvasTexture(c);map.magFilter=THREE.NearestFilter;map.minFilter=THREE.NearestFilter;map.generateMipmaps=false;map.encoding=THREE.sRGBEncoding;
+  return new THREE.MeshBasicMaterial({map,depthTest:false,depthWrite:false,fog:false,transparent:false,side:THREE.DoubleSide});
+ });
+}
+function applyFirstPersonSkinArms(texture){
+ const base=skinArmFaceMaterials(texture,false),outer=skinArmFaceMaterials(texture,true);
+ if(!base)return;
+ for(const rig of [HELD,HELD2]){if(!rig)continue;
+  if(rig.arm){if(Array.isArray(rig.arm.material))rig.arm.material.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});rig.arm.material=base.map(m=>m.clone());}
+  if(rig.sleeve){if(Array.isArray(rig.sleeve.material))rig.sleeve.material.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});rig.sleeve.material=outer?outer.map(m=>m.clone()):base.map(m=>m.clone());}
+ }
+ // Dispose the temporary source materials after cloning them onto both viewmodels.
+ for(const m of [...base,...(outer||[])]){if(m.map)m.map.dispose();m.dispose();}
+}
+async function refreshSkinTexture(){try{if(SKIN.texture)SKIN.texture.dispose();SKIN.texture=await loadSkinTexture(skinSource());applyFirstPersonSkinArms(SKIN.texture);for(const av of activeAvatars)if(av.fbx)applySkinToRig(av.g);}catch(e){console.warn('Skin texture failed',e);}}
+function upgradeAvatar(av){if(!av||!FBX_READY||av.fbx)return;const old=av.g,root=THREE.SkeletonUtils.clone(FBX_TEMPLATE);root.position.copy(old.position);root.rotation.copy(old.rotation);/* Keep FBX_TEMPLATE's normalized model scale. Copying the fallback avatar's scale here resets the FBX scale to 1 and can make the rig enormous, filling the camera/sky. */root.traverse(o=>{if(o.isMesh&&o.material){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});applySkinToRig(root);if(av.remoteSkinTexture)applyTextureToRig(root,av.remoteSkinTexture);if(av.tag){old.remove(av.tag);root.add(av.tag);av.tag.position.y=2.05;}if(av.handItem){const bone=root.getObjectByName('RArm')||root.getObjectByName('RightArm');if(bone){old.traverse(o=>{if(o===av.handItem){} });av.handItem.parent.remove(av.handItem);bone.add(av.handItem);av.handItem.position.set(0,-.22,.12);}}if(av.offItem){const bone=root.getObjectByName('LArm')||root.getObjectByName('LeftArm');if(bone){av.offItem.parent.remove(av.offItem);bone.add(av.offItem);av.offItem.position.set(0,-.22,.12);}}scene.remove(old);scene.add(root);av.g=root;av.fbx=true;av.mixer=new THREE.AnimationMixer(root);av.actions={};for(const k of ['walk','run'])if(FBX_CLIPS[k])av.actions[k]=av.mixer.clipAction(FBX_CLIPS[k]);av.fallbackUpdate=av.update;av.update=(dt,speed,pitch,sneak,using)=>{const key=speed>5?'run':speed>.15?'walk':null;for(const [k,a] of Object.entries(av.actions)){if(k===key){if(!a.isRunning())a.reset().fadeIn(.15).play();}else if(a.isRunning())a.fadeOut(.15);}av.mixer.update(dt);};}
 loadPlayerRig();refreshSkinTexture();
 function makeAvatar(name){
  const g=new THREE.Group(),L=c=>new THREE.MeshLambertMaterial({color:c});
@@ -5264,7 +5292,7 @@ const HELD2=(function(){
  arm.position.set(0,0,-.3);sleeve.position.set(0,0,-.05);block.position.set(.1,.13,-.62);block.rotation.set(.12,.7,0);
  for(const m of [arm,sleeve,block]){m.frustumCulled=false;m.renderOrder=100;pivot.add(m);}block.renderOrder=101;
  const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;pivot.add(item);
- pivot.position.set(-.5,-.62,-.18);pivot.visible=false;camera.add(pivot);return {pivot,block,item,id:-1,swing:0,own:false};
+ pivot.position.set(-.5,-.62,-.18);pivot.visible=false;camera.add(pivot);return {pivot,arm,sleeve,block,item,id:-1,swing:0,own:false};
 })();
 function setHeld2(id){
  const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;R.block.visible=!!id&&!it;R.item.visible=it;
@@ -5280,6 +5308,8 @@ function setAvatarOff(av,id){ // what other players (and you in third person) se
  else if(ITEMS[id]){const p=itemParts(id,.5,false);mesh.geometry=p.geo.clone();mesh.material=p.mat;mesh.visible=true;}
  if(ITEMS[id]&&!ITEMS[id].food){mesh.position.set(0,-.6,.16);mesh.rotation.set(0,Math.PI/2,0);}else{mesh.position.set(0,-.65,.14);mesh.rotation.set(.04,0,-.08);}
 }
+// Shared DOM lookup helper must exist before skin-screen handlers execute.
+const $=id=>document.getElementById(id);
 // ---- skin selection screen ----
 let skinReturn='title';
 function openSkin(){skinReturn=G.playing?'pause':'title';showScreen('skin');syncSkinUI();}
