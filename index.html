@@ -4081,7 +4081,9 @@ function wLevel(x,y,z){
 const FULL=32,MAXW=FULL,hOf=l=>l>=FULL?.9:.05+.85*l/FULL; // water volume per cell: 0..32 (32 = one full block)
 const NBR=[[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],WD=[[1,0],[-1,0],[0,1],[0,-1]];
 function activateAround(x,y,z){if(W.noActive)return;for(const d of NBR){const Y=y+d[1];if(Y<MIN_Y||Y>=MAX_Y)continue;W.active.set(vkey(x+d[0],Y,z+d[2]),[x+d[0],Y,z+d[2]]);}}
+const LITDIRTY=new Set(); // columns where a light source was just added or removed
 function setEdit(x,y,z,id,act){
+ if(act&&!W.noActive){const was=getVoxel(x,y,z);if((BLOCKS[was]&&BLOCKS[was].light)||(BLOCKS[id]&&BLOCKS[id].light))LITDIRTY.add(x+','+z);}
  const k=vkey(x,y,z),ov=W.flow.get(k);W.edits.set(k,id);if(id!==0)W.flow.delete(k);if(id&&y+1>W.editTop)W.editTop=y+1;
  if(act)activateAround(x,y,z);
  if(W.onEdit)W.onEdit(x,y,z,id);
@@ -4227,7 +4229,7 @@ const FAXIS=[0,0,1,1,2,2],AOB=[.56,.73,.87,1],SHADE=[.9,.9,1,.72,.82,.82];
 const VAO=VFACE.map((vs,f)=>{const a=FAXIS[f],t1=(a+1)%3,t2=(a+2)%3;return vs.map(q=>{const o1=[0,0,0],o2=[0,0,0];o1[t1]=Math.sign(q[t1]);o2[t2]=Math.sign(q[t2]);return [o1,o2];});});
 // ===================== SHARED MESHER (runs in Web Workers; main thread uses it only as a fallback) =====================
 const TCOL=3,TROW=4; // torch art lives in atlas tile 35
-const LM=7,LMF=3,LTf=l=>.035+.965*Math.pow(l/15,1.4);
+const LM=14,LMF=3,LTf=l=>.035+.965*Math.pow(l/15,1.4);
 const OPQ=new Uint8Array(256),LIGHTV=new Uint8Array(256);
 for(let i=1;i<=NB;i++){OPQ[i]=(i!==WATER&&!BLOCKS[i].clear)?1:0;LIGHTV[i]=BLOCKS[i].light||0;}
 const LTT=new Float32Array(61);for(let i=0;i<=60;i++)LTT[i]=LTf(i/4);
@@ -4240,8 +4242,15 @@ function packMesh(a){
  return {pos:new Float32Array(p),nor:new Int8Array(a.nor),uv:new Uint16Array(a.uv),col:new Uint8Array(a.col),idx:a.n>65535?new Uint32Array(a.idx):new Uint16Array(a.idx),bb:[x0,y0,z0,x1,y1,z1]};
 }
 // Builds one chunk. lod 0 = full depth, lod 1 = far (surface band only, smaller light margin, no bottom faces).
+// player-placed lights within reach, or city ground (street lamps)
+function lightNear(cx,cz){
+ const x0=cx*CSIZE-14,z0=cz*CSIZE-14,x1=x0+CSIZE+28,z1=z0+CSIZE+28;
+ for(const [k,id] of W.edits){if(!BLOCKS[id]||!BLOCKS[id].light)continue;const e=vdec(k);if(e[0]>=x0&&e[0]<x1&&e[2]>=z0&&e[2]<z1)return true;}
+ for(let x=x0;x<=x1;x+=11)for(let z=z0;z<=z1;z+=11){const h=colRaw(x,z);if(h!==Math.floor(h))return true;}
+ return false;
+}
 function meshChunk(cx,cz,yS,yCeil,lod){
- const far=lod>0,PM=far?LMF:LM,S=CSIZE+2*PM,ox=cx*CSIZE,oz=cz*CSIZE,bx0=ox-PM,bz0=oz-PM;
+ const far=lod>0,PM=far?LMF:lightNear(cx,cz)?14:7,S=CSIZE+2*PM,ox=cx*CSIZE,oz=cz*CSIZE,bx0=ox-PM,bz0=oz-PM;
  const hs=new Int16Array(S*S),urb=new Array(S*S).fill(null);let top=MIN_Y+1,minH=MAX_Y,cityTop=0;
  for(let x=0;x<S;x++)for(let z=0;z<S;z++){const raw=colRaw(bx0+x,bz0+z),h=Math.floor(raw);hs[x*S+z]=h;if(raw!==h){const cc=cityCol(bx0+x,bz0+z);urb[x*S+z]=cc;if(x>=PM&&x<PM+CSIZE&&z>=PM&&z<PM+CSIZE&&cc.top>cityTop)cityTop=cc.top;}if(h<minH)minH=h;if(x>=PM&&x<PM+CSIZE&&z>=PM&&z<PM+CSIZE&&h>top)top=h;}
  let yStart=yS;if(far)yStart=Math.max(yS,minH-2,MIN_Y);
@@ -4392,7 +4401,7 @@ const scene=new THREE.Scene(),SKY=0x8ec5ff;
 scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,30,60);
 const camera=new THREE.PerspectiveCamera(75,1,.05,400);camera.rotation.order='YXZ';scene.add(camera);
 const hemi=new THREE.HemisphereLight(0xf3ffe9,0x647b50,.8),sunL=new THREE.DirectionalLight(0xffffff,.62);sunL.position.set(-42,68,34);scene.add(hemi,sunL,sunL.target);
-if(!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)){renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;sunL.castShadow=true;
+{renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFShadowMap;sunL.castShadow=true;
  const sh=sunL.shadow;sh.mapSize.set(2048,2048);Object.assign(sh.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:220});sh.bias=-.0004;sh.normalBias=.04;}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
@@ -4568,9 +4577,10 @@ function pumpChunks(){
  }
 }
 function rebuildAt(x,z){
- const cx=Math.floor(x/CSIZE),cz=Math.floor(z/CSIZE),lx=((x%CSIZE)+CSIZE)%CSIZE,lz=((z%CSIZE)+CSIZE)%CSIZE;
- const xs=[0],zs=[0];if(lx===0)xs.push(-1);if(lx===CSIZE-1)xs.push(1);if(lz===0)zs.push(-1);if(lz===CSIZE-1)zs.push(1);
- for(const a of xs)for(const b of zs){const x2=cx+a,z2=cz+b,k=ckey(x2,z2);if(CH.map.has(k))CH.pending.set(k,{cx:x2,cz:z2,rebuild:true,edit:true});}
+ // near any light, an edit can change the lighting of every chunk within 13 blocks
+ let r=LITDIRTY.delete(x+','+z)?13:1;
+ if(r===1)for(const [k,id] of W.edits){if(!BLOCKS[id]||!BLOCKS[id].light)continue;const e=vdec(k);if(Math.abs(e[0]-x)<14&&Math.abs(e[2]-z)<14){r=13;break;}}
+ for(let cx=Math.floor((x-r)/CSIZE);cx<=Math.floor((x+r)/CSIZE);cx++)for(let cz=Math.floor((z-r)/CSIZE);cz<=Math.floor((z+r)/CSIZE);cz++){const k=ckey(cx,cz);if(CH.map.has(k)||CH.inflight.has(k))CH.pending.set(k,{cx,cz,rebuild:true,edit:true});}
 }
 function streamChunks(px,pz,force){
  const cx=Math.floor(px/CSIZE),cz=Math.floor(pz/CSIZE);
@@ -4829,6 +4839,7 @@ function makeVillagerOffers(){
  return Array.from({length:3},()=>{const o=pick(),count=o.min+Math.floor(Math.random()*(o.max-o.min+1));return {cost:1+Math.floor(Math.random()*4),id:o.id,count,dur:o.id>=114&&o.id<=117?Math.ceil(ITEMS[o.id].dur*.5):undefined};});
 }
 let tradeTarget=null;
+function castShadows(g){g.traverse(o=>{if(o.isMesh)o.castShadow=true;});}
 function makeVillager(){
  const g=new THREE.Group(),box=(parent,w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;};
  const plain=c=>new THREE.MeshLambertMaterial({color:c});
@@ -4855,7 +4866,7 @@ function spawnVillagers(){
   let x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;
   for(let tries=0;tries<8&&getVoxel(Math.floor(x+.5),Math.floor(surfaceY(x,z)+.1),Math.floor(z+.5))===WATER;tries++){x=P.x+(Math.random()-.5)*70;z=P.z+(Math.random()-.5)*70;}
   const v=makeVillager();v.home={x,z};v.x=x;v.z=z;v.y=surfaceY(x,z)+.01;v.yaw=Math.random()*Math.PI*2;v.wait=1+Math.random()*5;
-  v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;scene.add(v.g);VILLAGERS.push(v);
+  v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;castShadows(v.g);scene.add(v.g);VILLAGERS.push(v);
  }
 }
 function updateVillagers(dt){
@@ -4867,6 +4878,7 @@ function updateVillagers(dt){
   const playerDist=Math.hypot(P.x-v.x,P.z-v.z);
   // Keep a living population around the current exploration area.
   if(playerDist>105){const a=Math.random()*Math.PI*2,r=28+Math.random()*72;v.home={x:P.x+Math.cos(a)*r,z:P.z+Math.sin(a)*r};v.x=v.home.x;v.z=v.home.z;v.y=surfaceY(v.x,v.z)+.01;v.target=null;}
+  if(playerDist>64&&v.panic<=0){v.g.position.set(v.x,v.y,v.z);continue;}
   if(v.panic>0){v.target={x:v.x+v.panicDir.x*8,z:v.z+v.panicDir.z*8};}
   else if(playerDist<4){v.target=null;v.yaw=Math.atan2(P.x-v.x,P.z-v.z);}
   else if(v.wait<=0){if(!v.target){const a=v.idle*.55+VILLAGERS.indexOf(v)*2.1;v.target={x:v.home.x+Math.cos(a)*5,z:v.home.z+Math.sin(a)*5};v.wait=4.2;}else{v.target=null;v.wait=2.4;}}
@@ -4882,7 +4894,7 @@ function updateVillagers(dt){
   v.arms[0].rotation.x=-sw*.75;v.arms[1].rotation.x=sw*.75;
   v.headPivot.rotation.y=Math.sin(v.idle*.8)*.035;v.headPivot.rotation.x=Math.sin(v.idle*1.2)*.018;
   v.g.position.set(v.x,v.y,v.z);v.g.rotation.y=v.yaw;
-  if(v.baseMaterials){const flash=v.hurt>0&&(v.hurt%0.12<.06);for(const m of v.baseMaterials)if(m.color)m.color.setHex(flash?0xff7777:0xffffff);}
+  {const flash=v.hurt>0&&(v.hurt%.12<.06),lk=v.lk===undefined?1:v.lk;v.g.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material)){if(m.userData.base===undefined)m.userData.base=m.color.getHex();m.color.setHex(flash?0xff7777:m.userData.base).multiplyScalar(lk);}});}
  }
 }
 function clearVillagers(){for(const v of VILLAGERS){scene.remove(v.g);v.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});}VILLAGERS.length=0;}
@@ -4967,7 +4979,7 @@ function cowSpot(minR,maxR){
  return null;
 }
 function spawnCow(minR=22,maxR=90){
- const sp=cowSpot(minR,maxR);if(!sp)return null;const c=makeCow();c.x=sp.x;c.z=sp.z;c.y=sp.y;c.g.position.set(c.x,c.y,c.z);c.g.rotation.y=c.yaw;scene.add(c.g);COWS.push(c);return c;
+ const sp=cowSpot(minR,maxR);if(!sp)return null;const c=makeCow();c.x=sp.x;c.z=sp.z;c.y=sp.y;c.g.position.set(c.x,c.y,c.z);c.g.rotation.y=c.yaw;castShadows(c.g);scene.add(c.g);COWS.push(c);return c;
 }
 function spawnCows(){if(COWS.length)return;for(let i=0;i<14;i++)spawnCow(14,80);}
 function removeCow(c){scene.remove(c.g);c.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});for(const m of c.mats)m.dispose();const i=COWS.indexOf(c);if(i>=0)COWS.splice(i,1);}
@@ -4980,6 +4992,7 @@ function updateCows(dt){
   if(c.dead){c.deathT+=dt;c.g.rotation.z=Math.min(1.5,c.deathT*3.2);c.g.position.y=c.y;if(c.deathT>.9){removeCow(c);}continue;}
   const pd=Math.hypot(P.x-c.x,P.z-c.z);
   if(pd>115){removeCow(c);continue;}
+  if(pd>64&&c.panic<=0)continue;
   c.idle+=dt;c.wait-=dt;c.panic=Math.max(0,c.panic-dt);c.moo-=dt;
   if(c.moo<=0){c.moo=8+Math.random()*14;if(pd<14)sfx('place');}
   if(c.panic>0){c.target={x:c.x+c.panicDir.x*8,z:c.z+c.panicDir.z*8};}
@@ -5214,7 +5227,7 @@ function updateBullets(dt){
 }
 // ---------- yakuza ----------
 function makeYak(x,z,gid,home){
- const inst=YKT.spawn(),y=groundY(x,z)+.02;scene.add(inst.group);
+ const inst=YKT.spawn(),y=groundY(x,z)+.02;castShadows(inst.group);scene.add(inst.group);
  const e={inst,gid,x,y,z,vx:0,vy:0,vz:0,h:1.8,onGround:false,hitX:false,hitZ:false,yaw:Math.random()*6.28,hp:20,hitCd:0,hurt:0,dead:false,deathT:0,ph:Math.random()*6,mv:0,aim:0,rl:0,rr:0,fl:0,fr:0,gunT:.8+Math.random(),gun:Math.random()<.5?1:0,alert:0,los:false,losT:Math.random()*.3,wait:Math.random()*3,target:null,knockX:0,knockZ:0,strafe:Math.random()<.5?1:-1,strafeT:1+Math.random()*2,t:Math.random()*10,home};
  inst.group.position.set(x,y,z);YAK.push(e);return e;
 }
@@ -5267,6 +5280,7 @@ function updateYak(e,dt){
  const dx=P.x-e.x,dz=P.z-e.z,dist=Math.hypot(dx,dz);
  if(e.dead){e.deathT+=dt;g.position.set(e.x,e.y,e.z);g.rotation.y=e.yaw;e.inst.pose({death:Math.min(1,e.deathT/.55),t:e.t,aim:0,y0:e.y});e.inst.flashes.l.visible=e.inst.flashes.r.visible=false;if(e.deathT>6)removeYak(e);return;}
  if(dist>130){removeYak(e);return;}
+ if(dist>64&&e.alert<=0)return;
  const hostile=!G.dead&&G.screen!=='dead';
  e.losT-=dt;if(e.losT<=0){e.losT=.2+Math.random()*.1;const ey=e.y+1.5,ty=P.y+1.1,L=Math.hypot(P.x-e.x,ty-ey,P.z-e.z)||1;e.los=hostile&&L<34&&!castVoxel(e.x,ey,e.z,(P.x-e.x)/L,(ty-ey)/L,(P.z-e.z)/L,L-.6,false);}
  if(e.los){if(e.alert<=0)e.gunT=Math.max(e.gunT,.5+Math.random()*.6);e.alert=Math.max(e.alert,8);}else e.alert=Math.max(0,e.alert-dt);
@@ -5300,7 +5314,7 @@ let wasCity=false,cityT=0;
 function updateEnemies(dt){
  for(const v of VILLAGERS){if(!v.g||!v.g.visible)continue;
   if(!v.chk){v.chk=1;if(underAt(v.x,v.y,v.z)||underAt(v.x,v.y+1,v.z)){const sp=cowSpot(10,60);if(sp){v.x=sp.x;v.z=sp.z;v.y=sp.y;}}}
-  const lk=smoothLight(v,dt);if(v.lkA===undefined||Math.abs(lk-v.lkA)>.03){v.lkA=lk;tintGroup(v.g,lk);}}
+  smoothLight(v,dt);}
  for(const c of CARS){if(Math.hypot(c.x-P.x,c.z-P.z)>90)continue;const lk=smoothLight(c,dt);if(c.lkA===undefined||Math.abs(lk-c.lkA)>.03){c.lkA=lk;tintGroup(c.g,Math.max(.35,lk));}}
  cityT-=dt;if(cityT<=0){cityT=1;const ic=biomeAt(Math.floor(P.x+.5),Math.floor(P.z+.5))==='city';if(ic&&!wasCity)toast('You entered the city - the streets are made for the Subaru!');wasCity=ic;}
  if(!enemyReady)return;
@@ -5356,7 +5370,7 @@ $('bSkinT').onclick=openSkin;$('bSkinP').onclick=openSkin;$('bSkinDone').onclick
 document.querySelectorAll('.skin-choice').forEach(b=>b.addEventListener('click',()=>{SKIN.key=b.dataset.skin;SKIN.data=null;SKIN.changed=true;try{localStorage.setItem('gf_player_skin',JSON.stringify({key:SKIN.key,data:SKIN.data}));}catch(e){}syncSkinUI();refreshSkinTexture();if(net.inWorld)net.send({type:'player_skin',skin:SKIN.key});$('skinStatus').textContent='Skin selected: '+(SKIN.key==='steve'?'Steve':'Alex');}));
 $('skinFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>150000){$('skinStatus').textContent='File too large. Use a skin under 150 KB.';return;}const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{URL.revokeObjectURL(url);if(img.width!==64||img.height!==64){$('skinStatus').textContent='Skin must be exactly 64 × 64 pixels.';return;}const c=document.createElement('canvas');c.width=c.height=64;c.getContext('2d').drawImage(img,0,0);SKIN.data=c.toDataURL('image/png');SKIN.key='custom';SKIN.changed=true;try{localStorage.setItem('gf_player_skin',JSON.stringify({key:SKIN.key,data:SKIN.data}));}catch(e){}syncSkinUI();refreshSkinTexture();$('skinStatus').textContent='Custom skin loaded.';if(net.inWorld)net.send({type:'player_skin',skin:'custom',skinData:SKIN.data});};img.onerror=()=>{$('skinStatus').textContent='Could not read that image.';URL.revokeObjectURL(url);};img.src=url;e.target.value='';});
 // ===================== SETTINGS =====================
-const DEFAULTS={fov:75,render:MOB?4:6,sens:100,vol:60,bright:60,bob:true,names:true,parts:true,drs:true};
+const DEFAULTS={fov:75,render:MOB?4:6,sens:100,vol:60,bright:60,bob:true,names:true,parts:true,drs:true,shadows:MOB?0:2};
 let S={...DEFAULTS};try{const sv=JSON.parse(localStorage.getItem('gf5_settings')||'{}');if(sv.drs===undefined)delete sv.render;Object.assign(S,sv);}catch(e){}
 function saveS(){try{localStorage.setItem('gf5_settings',JSON.stringify(S));}catch(e){}}
 function applySettings(){
@@ -5451,6 +5465,7 @@ const OPTS=[
  {k:'sens',l:'Mouse Sensitivity',min:25,max:250,step:5,fmt:v=>v+'%'},
  {k:'vol',l:'Sound',min:0,max:100,step:5,fmt:v=>v?v+'%':'OFF'},
  {k:'bright',l:'Brightness',min:0,max:100,step:5,fmt:v=>v===0?'Moody':v===100?'Bright':v+'%'},
+ {k:'shadows',l:'Shadows',min:0,max:2,step:1,fmt:v=>['Off','Low','High'][v]},
  {k:'bob',l:'View Bobbing',toggle:true},{k:'names',l:'Player Names',toggle:true},{k:'parts',l:'Block Particles',toggle:true},{k:'drs',l:'Auto Resolution',toggle:true}];
 (function buildOptions(){
  const body=$('optBody'),grid=document.createElement('div');grid.className='row2';body.appendChild(grid);
@@ -5937,7 +5952,15 @@ const effEl=document.createElement('div');effEl.style.cssText='position:absolute
 const sunDir=new THREE.Vector3();let heldI=0,effT=0;
 const smooth=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);};
 const C_GROUND=new THREE.Color(0x647b50);
+let shadowSet=-1,shadowT=0;
+function updateShadows(dt){
+ if(shadowSet!==S.shadows){shadowSet=S.shadows;const sh=sunL.shadow,low=shadowSet===1,r=low?24:40;
+  sunL.castShadow=shadowSet>0;sh.mapSize.set(low?1024:2048,low?1024:2048);if(sh.map){sh.map.dispose();sh.map=null;}
+  Object.assign(sh.camera,{left:-r,right:r,top:r,bottom:-r});sh.camera.updateProjectionMatrix();shadowT=0;}
+ shadowT-=dt;if(shadowSet&&shadowT<=0){shadowT=1/15;renderer.shadowMap.needsUpdate=true;}
+}
 function updateSky(dt){
+ updateShadows(dt);
  if(G.screen!=='pause')G.time=(G.time+dt/DAY_LEN)%1;
  const a=G.time*Math.PI*2,se=Math.sin(a);sunDir.set(Math.cos(a),se,.25).normalize();
  const d=smooth(-.14,.2,se),dusk=Math.max(0,1-Math.abs(se)/.28)*.55;
