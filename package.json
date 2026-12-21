@@ -1,6 +1,6 @@
 {
   "name": "greenfield-world",
-  "version": "5.6.1",
+  "version": "5.6.3",
   "private": true,
   "description": "Greenfield multiplayer Minecraft-style world",
   "main": "server.js",

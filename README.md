@@ -26,7 +26,14 @@ The page loads Three.js r128, fflate, and the matching r128 FBXLoader from their
 Replace the project files while preserving the folder layout, commit, push to GitHub, and wait for Render to redeploy. The JavaScript syntax was checked locally; final visual alignment and animation retarget quality must still be confirmed in the deployed browser.
 
 
-## v5.6.2 back-view / skin seam corrections
+## v5.6.3 back-view / skin seam corrections
 - Corrected the avatar visual rig's local forward axis without changing physics yaw. The back third-person camera now sees the back-of-head and back-shirt UV faces.
 - Extended the torso to overlap the upper-leg geometry slightly, eliminating the terrain-colored waist gap while retaining the standard 64x64 torso back/front UV rectangles.
 - Increased avatar proportions slightly and added a subtle shoulder offset / longer back-camera range for clearer third-person framing.
+
+
+## v5.6.3 animation and lighting update
+- Player skin uses physically lit rough materials and follows the world day/night light cycle.
+- FBX animation retargeting transfers local joint deltas only to shoulders, arms, wrists, thighs, knees, ankles and toes. Root/pelvis/spine tracks are filtered to stop whole-body wobble.
+- Walk/run actions crossfade continuously based on movement speed; procedural fallback articulates elbows, knees and feet independently.
+- Shoulder spacing and hip spacing are widened slightly; separate foot/toe geometry is attached to ankle joints.
