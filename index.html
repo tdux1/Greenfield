@@ -24,6 +24,7 @@ button,input{font-family:var(--f)}
 .bub{width:14px;height:14px;margin:2px 1px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#8fd3ff 60%,#3b7fb8);border:1px solid #1d4f7a}
 #hotbar{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;padding:3px;background:rgba(0,0,0,.5);border:3px solid #1b1b1b;pointer-events:auto}
 .slot{position:relative;width:48px;height:48px;border:3px solid #555;background:rgba(139,139,139,.5);display:flex;align-items:center;justify-content:center;cursor:pointer}
+#offSlot{position:absolute;right:calc(100% + 10px);bottom:3px}@media(max-width:600px){#offSlot{right:auto;left:0;bottom:calc(100% + 56px)}}
 .slot.on{border-color:#fff;background:rgba(210,210,210,.6);box-shadow:0 0 0 2px #000;z-index:1}
 .slot canvas{width:38px;height:38px;image-rendering:pixelated}
 .slot .k{position:absolute;left:2px;top:0;font:bold 10px var(--f);color:#fff;text-shadow:1px 1px #000}
@@ -4641,7 +4642,7 @@ function buildSkinArm(parent,side,texture){
  const w=slim?.125:.165,shade=[.8,.65,1,.55,.92,.72];
  for(const overlay of texture?[false,true]:[false]){
   const e=overlay?.012:0,mats=makeMats(overlay).map((m,i)=>{const c=m.clone();c.userData.shade=shade[i];return c;});
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w+e,.7+e,.165+e),mats);mesh.position.y=.29;mesh.frustumCulled=false;group.add(mesh);
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w+e,1.15+e,.165+e),mats);mesh.position.y=.52;mesh.frustumCulled=false;group.add(mesh);
  }
  group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(side==='right'?.42:-.42,-.55,.72).normalize());
  return group;
@@ -5329,12 +5330,12 @@ const HELD2=(function(){
  pivot.position.set(-.48,-.24,-.34);pivot.visible=false;handScene.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0,own:false};
 })();
 function setHeld2(id){
- const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;R.block.visible=!!id&&!it;R.item.visible=it;
+ const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;R.item.scale.x=it&&!(ITEMS[id]&&ITEMS[id].food)?-1:1;R.block.visible=!!id&&!it;R.item.visible=it;
  if(R.own){R.item.geometry.dispose();R.own=false;}
  if(id&&!it){R.block.geometry.dispose();R.block.geometry=blockGeometry(id,.3);}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
   if(food){const p=itemParts(id,.42,true);R.item.geometry=p.geo;R.item.material=p.mat;R.item.position.set(0,.08,-.1);R.item.rotation.set(-.15,.3,-.08);}
-  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(0,.02,-.06);R.item.rotation.set(-.6,.4,.1);}}
+  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(0,.02,-.06);R.item.rotation.set(-.6,.4,-.1);}}
 }
 function setAvatarOff(av,id){ // what other players (and you in third person) see in the left hand
  if(!av||av.offId===id)return;const mesh=av.offItem;av.offId=id;mesh.visible=false;if(mesh.geometry)mesh.geometry.dispose();
@@ -5470,7 +5471,15 @@ for(let i=0;i<9;i++){const s=document.createElement('div');s.className='slot';co
 let hbNameT=0;
 function refreshHotbar(){
  slotEls.forEach((s,i)=>{const it=slotItem(i),c=s.firstChild;drawBlockIcon(c,it?it.id:0);s.querySelector('.n').textContent=(it&&G.mode==='survival'&&it.count>1)?it.count:'';const bar=s.querySelector('.bar');if(it&&it.dur!=null){const m=ITEMS[it.id].dur,f=it.dur/m;bar.style.display=f<1?'block':'none';bar.style.width=Math.round(32*f)+'px';bar.style.background=f>.5?'#6f6':f>.2?'#fc4':'#f44';}else bar.style.display='none';s.classList.toggle('on',i===sel);});
+ drawOffSlot();
  const it=slotItem(sel);setHeld(it?it.id:0);persist();
+}
+function drawOffSlot(){
+ let s=$('offSlot');
+ if(!s){s=document.createElement('div');s.id='offSlot';s.className='slot';s.title='Left hand (F to swap)';
+  s.appendChild(slotEls[0].firstChild.cloneNode());s.insertAdjacentHTML('beforeend','<span class="k">F</span><span class="n"></span>');
+  s.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();swapOff();});$('hotbar').appendChild(s);}
+ drawBlockIcon(s.firstChild,offId());s.querySelector('.n').textContent=(OFF&&G.mode==='survival'&&OFF.count>1)?OFF.count:'';
 }
 ATLAS.onload.push(refreshHotbar);
 function select(i,quiet){sel=((i%9)+9)%9;refreshHotbar();const it=slotItem(sel);if(!quiet){$('hotbarName').textContent=it?nameOf(it.id):'';hbNameT=1.6;}}
@@ -5866,10 +5875,12 @@ function interact(dt){
  mining.cd-=dt;placeCd.t-=dt;
  const mob=aimedVillager(3.2),cow=aimedCow(3.2),yak=aimedYak(3.6),remote=aimedRemote(3.8);
  {const hi=heldItemId(),oi=offId(),tb=G.target?getVoxel(G.target.x,G.target.y,G.target.z):0,ntab=tb===30||tb===31;
-  // off-hand: a block / food in the left hand is used with right-click when the main hand has nothing to do with it
-  if(mouse.rp&&oi&&!mob&&!ntab&&G.mode==='survival'&&!(hi>0&&hi<=NB)&&!(ITEMS[hi]&&ITEMS[hi].food)){const tmp=inv[sel];inv[sel]=OFF;const had=OFF;refreshHotbar();
-   const food=ITEMS[oi]&&ITEMS[oi].food;if(food){if(eatHeldFood()){}}else if(oi<=NB&&G.target){doPlace(G.target);}
-   OFF=inv[sel];inv[sel]=tmp;refreshHotbar();persist();if(food||oi<=NB){HELD2.swing=.5;mouse.rp=false;}}}
+  // off-hand: right-click uses the left-hand block / food when the right hand holds nothing placeable or edible
+  const food=!!(ITEMS[oi]&&ITEMS[oi].food),cre=G.mode==='creative',busy=(hi>0&&hi<=NB)||(ITEMS[hi]&&ITEMS[hi].food);
+  if(mouse.rp&&oi&&!mob&&!ntab&&!busy&&(food?!cre:oi<=NB&&G.target)){
+   const bar=cre?creativeBar:inv,main=bar[sel],swing=HELD.swing;bar[sel]=cre?OFF.id:OFF;
+   if(food)eatHeldFood();else doPlace(G.target);
+   if(!cre)OFF=bar[sel];bar[sel]=main;HELD.swing=swing;HELD2.swing=1;mouse.rp=false;refreshHotbar();}}
  if(remote&&mouse.l&&(mouse.lp||pvpCd<=0)){attackRemote(remote);mouse.lp=false;mouse.rp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  if(mob&&mouse.rp){tradeTarget=mob;openInventory('trade');mouse.rp=false;mouse.l=false;mouse.lp=false;mining.key=null;mining.t=0;mineEl.style.display='none';return;}
  {const hi=heldItemId(),f=hi>=100&&ITEMS[hi]&&ITEMS[hi].food&&G.mode==='survival';
@@ -5939,7 +5950,7 @@ function updateSky(dt){
  SKYU.uNV.value=.78*(G.nv>3?1:G.nv/3);
  effT-=dt;if(effT<=0){effT=.25;effEl.textContent=G.nv>0?'Night Vision '+(G.nv>=99999?'':Math.floor(G.nv/60)+':'+String(Math.floor(G.nv%60)).padStart(2,'0')):'';}
  // a torch in hand lights up the surroundings
- const target=(G.playing&&!G.dead&&heldItemId()===TORCH)?1:0;heldI+=(target-heldI)*Math.min(1,dt*8);
+ const target=(G.playing&&!G.dead&&(heldItemId()===TORCH||offId()===TORCH))?1:0;heldI+=(target-heldI)*Math.min(1,dt*8);
  SKYU.uHP.value.set(cp.x,cp.y-.2,cp.z,heldI);
 }
 function updateCamera(dt){
