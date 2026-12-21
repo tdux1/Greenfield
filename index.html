@@ -4434,7 +4434,7 @@ const ATLAS={img:null,avg:{},onload:[]};
  const cv0=document.createElement('canvas');cv0.width=img.width;cv0.height=img.height;const cx0=cv0.getContext('2d');cx0.drawImage(img,0,0);drawTorchTile(cx0);
  const tex=new THREE.Texture(cv0);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
  ATLAS.img=cv0;for(const m of [VOXMAT,CHUNKMAT,WATERMAT,HELDMAT]){m.map=tex;m.needsUpdate=true;}
- try{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(cv0,0,0);
+ try{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(cv0,0,0);
   for(let t=0;t<40;t++){const d=x.getImageData((t%8)*32,((t/8)|0)*32,32,32).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}const n=d.length/4;ATLAS.avg[t]=[r/n|0,g/n|0,b/n|0];}}catch(e){}
  ATLAS.avg[35]=[150,112,58];ATLAS.onload.forEach(f=>f());};img.src=ATLAS_URI;})();
 const ITEMATLAS={img:null},ITEMMAT=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.5,side:THREE.DoubleSide}),ITEMHELD=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.5,side:THREE.DoubleSide,depthTest:true,fog:false});
@@ -4613,6 +4613,7 @@ function blockGeometry(id,s){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);return g;
 }
 const vcBox=(w,h,d,hex)=>{const g=new THREE.BoxGeometry(w,h,d),c=new THREE.Color(hex),k=[.85,.85,1,.6,.8,.8],a=new Float32Array(72);for(let f=0;f<6;f++)for(let v=0;v<4;v++){const i=(f*4+v)*3;a[i]=c.r*k[f];a[i+1]=c.g*k[f];a[i+2]=c.b*k[f];}g.setAttribute('color',new THREE.BufferAttribute(a,3));return g;};
+const SKIN={key:'alex',data:null,texture:null,changed:false};try{const saved=JSON.parse(localStorage.getItem('gf_player_skin')||'null');if(saved&&saved.key){SKIN.key=saved.key;SKIN.data=saved.data||null;}}catch(e){}
 // First-person arms use the actual 64x64 Minecraft skin UV islands, not a solid tint.
 function cropSkinFace(texture,rect){
  const src=texture&&texture.image;if(!src)return null;const [sx,sy,sw,sh]=rect;const c=document.createElement('canvas');c.width=sw;c.height=sh;
@@ -4670,7 +4671,6 @@ function nameHash(s){let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return 
 // ---- FBX player rig + animation clips + classic skin textures ----
 const PLAYER_ASSETS={model:'/assets/player/Player.fbx',walk:'/assets/player/Walking.fbx',run:'/assets/player/Fast%20Run.fbx'};
 let FBX_TEMPLATE=null,FBX_CLIPS={idle:null,walk:null,run:null},FBX_READY=false;
-const SKIN={key:'alex',data:null,texture:null,changed:false};try{const saved=JSON.parse(localStorage.getItem('gf_player_skin')||'null');if(saved&&saved.key){SKIN.key=saved.key;SKIN.data=saved.data||null;}}catch(e){}
 function skinSource(){return SKIN.data||((SKIN.key==='steve')?'/assets/skins/steve.webp':'/assets/skins/alex.webp');}
 function loadSkinTexture(src){return new Promise((resolve,reject)=>new THREE.TextureLoader().load(src,t=>{t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;resolve(t);},undefined,reject));}
 function canonicalBone(n){
