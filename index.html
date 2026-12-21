@@ -4384,6 +4384,8 @@ function meshChunk(cx,cz,yS,yCeil,lod){
 <script>
 'use strict';
 // ===================== RENDERING =====================
+// DOM lookup helper: initialize before any update-loop or UI code calls it.
+const $=id=>document.getElementById(id);
 const canvas=document.getElementById('gl');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,stencil:false,powerPreference:'high-performance'});
 const DPR=window.devicePixelRatio||1,PRMAX=Math.min(DPR,2),PR0=Math.min(DPR,1.5);let PR=PR0;renderer.setPixelRatio(PR);
@@ -5286,7 +5288,6 @@ $('bSkinT').onclick=openSkin;$('bSkinP').onclick=openSkin;$('bSkinDone').onclick
 document.querySelectorAll('.skin-choice').forEach(b=>b.addEventListener('click',()=>{SKIN.key=b.dataset.skin;SKIN.data=null;SKIN.changed=true;try{localStorage.setItem('gf_player_skin',JSON.stringify({key:SKIN.key,data:SKIN.data}));}catch(e){}syncSkinUI();refreshSkinTexture();if(net.inWorld)net.send({type:'player_skin',skin:SKIN.key});$('skinStatus').textContent='Skin selected: '+(SKIN.key==='steve'?'Steve':'Alex');}));
 $('skinFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>150000){$('skinStatus').textContent='File too large. Use a skin under 150 KB.';return;}const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{URL.revokeObjectURL(url);if(img.width!==64||img.height!==64){$('skinStatus').textContent='Skin must be exactly 64 × 64 pixels.';return;}const c=document.createElement('canvas');c.width=c.height=64;c.getContext('2d').drawImage(img,0,0);SKIN.data=c.toDataURL('image/png');SKIN.key='custom';SKIN.changed=true;try{localStorage.setItem('gf_player_skin',JSON.stringify({key:SKIN.key,data:SKIN.data}));}catch(e){}syncSkinUI();refreshSkinTexture();$('skinStatus').textContent='Custom skin loaded.';if(net.inWorld)net.send({type:'player_skin',skin:'custom',skinData:SKIN.data});};img.onerror=()=>{$('skinStatus').textContent='Could not read that image.';URL.revokeObjectURL(url);};img.src=url;e.target.value='';});
 // ===================== SETTINGS =====================
-const $=id=>document.getElementById(id);
 const DEFAULTS={fov:75,render:MOB?4:6,sens:100,vol:60,bright:60,bob:true,names:true,parts:true,drs:true};
 let S={...DEFAULTS};try{const sv=JSON.parse(localStorage.getItem('gf5_settings')||'{}');if(sv.drs===undefined)delete sv.render;Object.assign(S,sv);}catch(e){}
 function saveS(){try{localStorage.setItem('gf5_settings',JSON.stringify(S));}catch(e){}}

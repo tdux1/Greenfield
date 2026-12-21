@@ -8,7 +8,10 @@ const TORCH_MIN=32,TORCH_MAX=36,WATER=10; // ids that never trap a player
 
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.fbx':'application/octet-stream','.txt':'text/plain; charset=utf-8'};
 const server=http.createServer((req,res)=>{
- const pathname=decodeURIComponent((req.url||'/').split('?')[0]);
+ let pathname=decodeURIComponent((req.url||'/').split('?')[0]);
+ // Backward-compatible aliases for older cached skin paths.
+ if(pathname==='/assets/player/steve.png')pathname='/assets/skins/steve.webp';
+ if(pathname==='/assets/player/alex.png')pathname='/assets/skins/alex.webp';
  const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');
  const file=path.resolve(__dirname,relative);
  if(file!==__dirname&&!file.startsWith(__dirname+path.sep)){res.writeHead(403);return res.end('Forbidden');}
