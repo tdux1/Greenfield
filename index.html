@@ -4621,15 +4621,18 @@ function cropSkinFace(texture,rect){
  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.encoding=THREE.sRGBEncoding;return t;
 }
 function armRects(side,overlay=false){
- if(side==='left')return overlay?[[52,48,4,4],[56,48,4,4],[48,52,4,12],[56,52,4,12],[52,52,4,12],[60,52,4,12]]:[[36,48,4,4],[40,48,4,4],[32,52,4,12],[40,52,4,12],[36,52,4,12],[44,52,4,12]];
- return overlay?[[44,32,4,4],[48,32,4,4],[40,36,4,12],[48,36,4,12],[44,36,4,12],[52,36,4,12]]:[[44,16,4,4],[48,16,4,4],[40,20,4,12],[48,20,4,12],[44,20,4,12],[52,20,4,12]];
+ // Rectangles are returned in THREE.BoxGeometry material order: +X,-X,+Y,-Y,+Z,-Z.
+ // Minecraft atlas order is top,bottom,right,front,left,back, so remap explicitly.
+ let r;if(side==='left')r=overlay?[[52,48,4,4],[56,48,4,4],[48,52,4,12],[56,52,4,12],[52,52,4,12],[60,52,4,12]]:[[36,48,4,4],[40,48,4,4],[32,52,4,12],[40,52,4,12],[36,52,4,12],[44,52,4,12]];
+ else r=overlay?[[44,32,4,4],[48,32,4,4],[40,36,4,12],[48,36,4,12],[44,36,4,12],[52,36,4,12]]:[[44,16,4,4],[48,16,4,4],[40,20,4,12],[48,20,4,12],[44,20,4,12],[52,20,4,12]];
+ return [r[2],r[4],r[0],r[1],r[3],r[5]];
 }
 function buildSkinArm(parent,side,texture){
  const group=new THREE.Group();parent.add(group);
  const fallback=new THREE.MeshLambertMaterial({color:0xc88e70});
  const makeMats=(overlay)=>armRects(side,overlay).map(r=>{const map=cropSkinFace(texture,r);return map?new THREE.MeshBasicMaterial({map,transparent:overlay,alphaTest:overlay?.015:0,depthWrite:!overlay,side:THREE.DoubleSide,fog:false}):fallback;});
- const base=new THREE.Mesh(new THREE.BoxGeometry(.18,.62,.18),makeMats(false));base.rotation.x=Math.PI/2;base.position.z=-.31;base.renderOrder=100;group.add(base);
- if(texture){const outer=new THREE.Mesh(new THREE.BoxGeometry(.192,.632,.192),makeMats(true));outer.rotation.x=Math.PI/2;outer.position.z=-.31;outer.renderOrder=101;group.add(outer);}
+ const base=new THREE.Mesh(new THREE.BoxGeometry(.18,.62,.18),makeMats(false));base.position.y=-.31;base.renderOrder=100;group.add(base);
+ if(texture){const outer=new THREE.Mesh(new THREE.BoxGeometry(.192,.632,.192),makeMats(true));outer.position.y=-.31;outer.renderOrder=101;group.add(outer);}
  return group;
 }
 function clearSkinArm(group){if(!group)return;while(group.children.length){const o=group.children.pop();if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(m.map)m.map.dispose();m.dispose();}}}}
@@ -4639,16 +4642,16 @@ function refreshFirstPersonArms(){
 const HELD=(function(){
  const flat=new THREE.MeshBasicMaterial({vertexColors:true,depthTest:false,fog:false,transparent:true});
  const pivot=new THREE.Group(),armRig=buildSkinArm(pivot,'right',SKIN.texture),block=new THREE.Mesh(new THREE.BufferGeometry(),HELDMAT);
- block.position.set(-.1,.13,-.62);block.rotation.set(.12,-.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
- const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;item.position.set(-.08,.24,-.58);item.rotation.set(0,-.5,0);pivot.add(item);
- pivot.position.set(.5,-.62,-.18);camera.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0};
+ block.position.set(-.06,-.43,-.32);block.rotation.set(.12,-.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
+ const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;item.position.set(-.02,-.42,-.42);item.rotation.set(0,-.5,0);pivot.add(item);
+ pivot.position.set(.48,-.48,-.22);camera.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0};
 })();
 function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}
  if(HELD.own){HELD.item.geometry.dispose();HELD.own=false;}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
-  if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(.02,.1,-.56);HELD.item.rotation.set(-.15,-.3,.08);}
+  if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(.02,-.42,-.48);HELD.item.rotation.set(-.15,-.3,.08);}
   else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
-   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,0,-.55);HELD.item.rotation.set(-.6,-.4,.1);}}}
+   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,-.38,-.48);HELD.item.rotation.set(-.6,-.4,.1);}}}
 const EAT={t:0,last:0};
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
 function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
@@ -4675,30 +4678,29 @@ function skinSource(){return SKIN.data||((SKIN.key==='steve')?'/assets/skins/ste
 function loadSkinTexture(src){return new Promise((resolve,reject)=>new THREE.TextureLoader().load(src,t=>{t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;resolve(t);},undefined,reject));}
 function canonicalBone(n){
  n=String(n||'').split('|').pop().replace(/^mixamorig[:_]?/i,'').replace(/^armature[:_]?/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
- // The supplied Player.fbx uses a compact seven-bone rig: Root, Spine, Head,
- // LArm, RArm, LLeg and RLeg. Collapse the Mixamo source bones onto those names.
  const aliases={hips:'root',root:'root',spine:'spine',spine1:'spine',spine2:'spine',head:'head',
-  leftarm:'larm',larm:'larm',rightarm:'rarm',rarm:'rarm',
-  leftupleg:'lleg',lleg:'lleg',rightupleg:'rleg',rleg:'rleg'};
+  leftarm:'larm',larm:'larm',rightarm:'rarm',rarm:'rarm',leftupleg:'lleg',lleg:'lleg',rightupleg:'rleg',rleg:'rleg'};
  return aliases[n]||n;
 }
-function retargetClip(source,label,targetRoot){
- const c=source.clone();c.name=label;const targets=new Map();
- targetRoot.traverse(o=>{if(o.isBone){const key=canonicalBone(o.name);if(!targets.has(key))targets.set(key,o.name);}});
- let mapped=0;
- c.tracks=c.tracks.filter(t=>{
-  const i=t.name.lastIndexOf('.');if(i<0)return false;const raw=t.name.slice(0,i),prop=t.name.slice(i),sourceName=raw.split('|').pop();
-  const n=sourceName.replace(/^mixamorig[:_]?/i,'').toLowerCase();
-  // One target bone represents each limb. Keep the upper-arm / upper-leg tracks;
-  // don't stack forearm, hand, foot and shoulder tracks onto the same target bone.
-  if(/(left|right)(shoulder|forearm|hand|leg|foot|toebase|toe_end)/i.test(n))return false;
-  if(/^spine$|^spine1$/i.test(n))return false; // Spine2 is the torso driver for this compact rig.
-  const target=targets.get(canonicalBone(sourceName));if(!target)return false;
-  if(canonicalBone(sourceName)==='root'&&prop==='.position')return false; // keep feet at world height
-  t.name=target+prop;mapped++;return true;
- });
- if(!mapped){console.warn('Animation has no matching rig bones:',label,'target bones:',[...targets.values()]);return null;}
- console.info('Retargeted',label,'tracks:',mapped);return c;
+function retargetClip(source,label,sourceRoot,targetRoot){
+ const clip=source.clone();clip.name=label;const sourceBones=new Map(),targetBones=new Map();
+ sourceRoot.traverse(o=>{if(o.isBone){const k=String(o.name).split('|').pop().replace(/^mixamorig[:_]?/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();if(!sourceBones.has(k))sourceBones.set(k,o);}});
+ targetRoot.traverse(o=>{if(o.isBone){const k=canonicalBone(o.name);if(!targetBones.has(k))targetBones.set(k,o);}});
+ const map={spine2:'spine',head:'head',leftarm:'larm',rightarm:'rarm',leftupleg:'lleg',rightupleg:'rleg'};
+ let mapped=0;const kept=[];
+ for(const track of clip.tracks){
+  const dot=track.name.lastIndexOf('.');if(dot<0)continue;const raw=track.name.slice(0,dot),prop=track.name.slice(dot);
+  const srcName=raw.split('|').pop().replace(/^mixamorig[:_]?/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+  const targetKey=map[srcName];if(!targetKey||prop!=='.quaternion')continue;
+  const srcBone=sourceBones.get(srcName),dstBone=targetBones.get(targetKey);if(!srcBone||!dstBone)continue;
+  // Convert animation deltas from the Mixamo rest pose into this rig's rest pose.
+  const correction=dstBone.quaternion.clone().multiply(srcBone.quaternion.clone().invert());
+  const values=track.values;for(let i=0;i+3<values.length;i+=4){const q=new THREE.Quaternion(values[i],values[i+1],values[i+2],values[i+3]);q.premultiply(correction).normalize();values[i]=q.x;values[i+1]=q.y;values[i+2]=q.z;values[i+3]=q.w;}
+  track.name=dstBone.name+'.quaternion';kept.push(track);mapped++;
+ }
+ clip.tracks=kept;clip.resetDuration();
+ if(!mapped){console.warn('No compatible animation tracks for '+label);return null;}
+ console.info('Retargeted '+label+' animation tracks:',mapped);return clip;
 }
 async function loadPlayerRig(){
  if(!THREE.FBXLoader||!THREE.SkeletonUtils){console.warn('FBXLoader/SkeletonUtils unavailable');return;}
@@ -4711,7 +4713,7 @@ async function loadPlayerRig(){
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){m.side=THREE.DoubleSide;m.needsUpdate=true;}}}});
   FBX_TEMPLATE=model;
   for(const [key,url] of [['walk',PLAYER_ASSETS.walk],['run',PLAYER_ASSETS.run]]){
-   try{const f=await new Promise((res,rej)=>loader.load(url,res,undefined,rej));if(f.animations&&f.animations[0]){const clip=retargetClip(f.animations[0],key,FBX_TEMPLATE);if(clip)FBX_CLIPS[key]=clip;}else console.warn('No animation clip in',url);}catch(e){console.warn('Animation load failed:',key,e);}
+   try{const f=await new Promise((res,rej)=>loader.load(url,res,undefined,rej));if(f.animations&&f.animations[0]){const clip=retargetClip(f.animations[0],key,f,FBX_TEMPLATE);if(clip)FBX_CLIPS[key]=clip;}else console.warn('No animation clip in',url);}catch(e){console.warn('Animation load failed:',key,e);}
   }
   FBX_READY=true;console.info('Player FBX ready; clips:',Object.keys(FBX_CLIPS).filter(k=>FBX_CLIPS[k]));
   for(const av of activeAvatars)upgradeAvatar(av);
@@ -4719,48 +4721,35 @@ async function loadPlayerRig(){
 }
 const activeAvatars=new Set();
 function applyTextureToRig(root,texture){
- if(!texture)return;root.traverse(o=>{
-  if(!o.isMesh||!o.material)return;
-  const mats=Array.isArray(o.material)?o.material:[o.material];
-  const label=((o.name||'')+' '+mats.map(m=>m.name||'').join(' ')).toLowerCase();
-  // The supplied FBX is a single skinned player mesh. Apply the skin to skinned body
-  // meshes even when the exporter gave them generic names such as Mesh/BodyMesh.
-  if(o.isSkinnedMesh||/body|skin|human|player/i.test(label))for(const m of mats){
-   m.map=texture;m.color.set(0xffffff);m.side=THREE.DoubleSide;
-   // Minecraft skin atlases contain transparent unused/outer-layer pixels. The base
-   // rig is an opaque body; alpha blending here made the whole Steve mesh look ghosted.
-   if(!/overlay|outer|layer.?2/i.test(label)){m.transparent=false;m.alphaTest=0;m.opacity=1;m.alphaMap=null;m.depthWrite=true;}
-   m.needsUpdate=true;
-  }
- });
+ // Player.fbx uses its own authored mesh UV layout (not the Minecraft 64x64 skin atlas).
+ // Applying the atlas directly makes the entire model black/mis-textured. Preserve the
+ // FBX materials here; the Minecraft atlas is mapped face-by-face on first-person arms.
 }
 function applySkinToRig(root){applyTextureToRig(root,SKIN.texture);}
 async function refreshSkinTexture(){try{if(SKIN.texture)SKIN.texture.dispose();SKIN.texture=await loadSkinTexture(skinSource());for(const av of activeAvatars)if(av.fbx)applySkinToRig(av.g);refreshFirstPersonArms();}catch(e){console.warn('Skin texture failed',e);}}
 function upgradeAvatar(av){
  if(!av||!FBX_READY||av.fbx)return;
- const old=av.g,root=THREE.SkeletonUtils.clone(FBX_TEMPLATE);
- // Keep the normalized FBX scale from the template. Copying the fallback avatar's
- // scale (=1) here was undoing normalization and caused the model to be misplaced.
- root.position.copy(old.position);root.rotation.copy(old.rotation);
+ const old=av.g,root=THREE.SkeletonUtils.clone(FBX_TEMPLATE),wrapper=new THREE.Group();
+ // Keep the FBX's authored local rotation/scale/feet offset. The wrapper alone follows
+ // the world-space player transform, so the rig cannot be laid over or drift underground.
+ wrapper.position.copy(old.position);wrapper.rotation.copy(old.rotation);wrapper.add(root);
  root.traverse(o=>{if(o.isMesh&&o.material)o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();});
  applySkinToRig(root);if(av.remoteSkinTexture)applyTextureToRig(root,av.remoteSkinTexture);
- if(av.tag){old.remove(av.tag);root.add(av.tag);av.tag.position.y=2.05;}
- const findBone=(names)=>{let found=null;root.traverse(o=>{if(!found&&o.isBone&&names.some(n=>canonicalBone(o.name)===canonicalBone(n)))found=o;});return found;};
- if(av.handItem){const bone=findBone(['upperarm_r','RightArm','RArm','hand_r']);if(bone){av.handItem.parent.remove(av.handItem);bone.add(av.handItem);av.handItem.position.set(0,-.22,.12);}}
- if(av.offItem){const bone=findBone(['upperarm_l','LeftArm','LArm','hand_l']);if(bone){av.offItem.parent.remove(av.offItem);bone.add(av.offItem);av.offItem.position.set(0,-.22,.12);}}
- scene.remove(old);scene.add(root);av.g=root;av.fbx=true;av.mixer=new THREE.AnimationMixer(root);av.actions={};
- for(const k of ['walk','run'])if(FBX_CLIPS[k])av.actions[k]=av.mixer.clipAction(FBX_CLIPS[k]);
+ if(av.tag){old.remove(av.tag);wrapper.add(av.tag);av.tag.position.y=2.05;}
+ const findBone=names=>{let found=null;root.traverse(o=>{if(!found&&o.isBone&&names.some(n=>canonicalBone(o.name)===canonicalBone(n)))found=o;});return found;};
+ if(av.handItem){const bone=findBone(['RArm','hand_r']);if(bone){av.handItem.parent.remove(av.handItem);bone.add(av.handItem);av.handItem.position.set(0,-.22,.12);}}
+ if(av.offItem){const bone=findBone(['LArm','hand_l']);if(bone){av.offItem.parent.remove(av.offItem);bone.add(av.offItem);av.offItem.position.set(0,-.22,.12);}}
+ scene.remove(old);scene.add(wrapper);av.g=wrapper;av.fbx=true;av.rigRoot=root;av.mixer=new THREE.AnimationMixer(root);av.actions={};av.currentAction=null;
+ for(const k of ['walk','run'])if(FBX_CLIPS[k]){const action=av.mixer.clipAction(FBX_CLIPS[k]);action.setLoop(THREE.LoopRepeat,Infinity);action.clampWhenFinished=false;av.actions[k]=action;}
  av.update=(dt,speed)=>{
-  const wanted=speed>4.8?(av.actions.run?'run':'walk'):speed>.12?'walk':null;
-  for(const [k,a] of Object.entries(av.actions)){
-   if(k===wanted){if(!a.isRunning()){a.enabled=true;a.reset();a.setEffectiveWeight(1);a.fadeIn(.12).play();}}
-   else if(a.isRunning())a.fadeOut(.12);
+  const wanted=speed>4.8?(av.actions.run?'run':(av.actions.walk?'walk':null)):speed>.12?'walk':null;
+  if(wanted!==av.currentAction){
+   const next=wanted?av.actions[wanted]:null;
+   if(av.currentAction)av.currentAction.fadeOut(.16);
+   if(next){next.reset();next.enabled=true;next.setEffectiveTimeScale(1);next.setEffectiveWeight(1);next.fadeIn(.16).play();}
+   av.currentAction=next;
   }
-  av.mixer.update(dt);
-  // Keep the lowest animated point on the feet plane, preventing walk-cycle root
-  // motion from pushing the character below terrain.
-  root.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(root);
-  if(Number.isFinite(bb.min.y)){root.position.y+=av.g.position.y-bb.min.y;}
+  av.mixer.update(Math.min(dt,.05));
  };
 }
 loadPlayerRig();refreshSkinTexture();
