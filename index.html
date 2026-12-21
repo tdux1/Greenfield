@@ -5175,7 +5175,7 @@ function driveCamera(dt){
  if(!driveCamera.init){camera.position.set(px,py,pz);driveCamera.init=true;}
  camera.position.x+=(px-camera.position.x)*k;camera.position.y+=(py-camera.position.y)*k;camera.position.z+=(pz-camera.position.z)*k;
  camera.lookAt(c.x+f[0]*3,c.y+1.2,c.z+f[1]*3);
- const nf=S.fov+Math.min(14,sp*.5);if(Math.abs(nf-camera.fov)>.05){camera.fov=nf;camera.updateProjectionMatrix();}
+ const nf=XFOV?lensFov(XFOV):S.fov+Math.min(14,sp*.5);if(Math.abs(nf-camera.fov)>.05){camera.fov=nf;camera.updateProjectionMatrix();}
  HELD.pivot.visible=false;HELD2.pivot.visible=false;if(me.av)me.av.g.visible=false;
  if(driveHint){driveHint.textContent=Math.round(sp*3.6)+' km/h   |   E: get out';driveHint.style.display='block';}
 }
@@ -5960,7 +5960,7 @@ function updateCamera(dt){
  const sp=Math.hypot(P.vx,P.vz);let offY=0,roll=0;
  if(S.bob&&P.onGround&&G.cam===0){P.bobPh+=sp*dt*1.9;const a=Math.min(1,sp/4.3);offY=Math.abs(Math.sin(P.bobPh))*.045*a;roll=Math.sin(P.bobPh)*.008*a;}
  P.fovK+=((P.sprint||(P.flying&&sp>12)?8:0)-P.fovK)*Math.min(1,dt*8);
- const nf=S.fov+P.fovK;if(Math.abs(nf-camera.fov)>.01){camera.fov=nf;camera.updateProjectionMatrix();}
+ const nf=XFOV?lensFov(XFOV):S.fov+P.fovK;if(Math.abs(nf-camera.fov)>.01){camera.fov=nf;camera.updateProjectionMatrix();}
  if(G.cam===0){camera.position.set(e[0],e[1]+offY,e[2]);camera.rotation.set(P.pitch,P.yaw,roll);}
  else{
   const sg=G.cam===1?-1:1,camRange=G.cam===1?4.5:4.2,hit=castVoxel(e[0],e[1],e[2],f[0]*sg,f[1]*sg,f[2]*sg,camRange),d=hit?Math.max(.35,hit.t-.3):camRange-.2;
@@ -5975,9 +5975,9 @@ function updateCamera(dt){
  HELD.swing=Math.max(0,HELD.swing-dt*4.6);const sw=Math.sin(Math.min(1,HELD.swing)*Math.PI),mv=Math.min(1,sp/6),bob=Math.sin(performance.now()/110)*.012*mv*(P.onGround?1:0);
  const ea=EAT.t>0?Math.min(1,EAT.t/.25):0,eb=EAT.t>0?Math.sin(EAT.t*30)*.02*ea:0; // eating: raise the food towards the mouth and chew
  const hx=Math.min(.46,.32*camera.aspect);
- HELD.pivot.rotation.set(-sw*.7+ea*.3,sw*.25,sw*.1);HELD.pivot.position.set(hx-ea*.2,-.33+bob+sw*.04+ea*.14+eb,-.7-sw*.12);
+ HELD.pivot.rotation.set(sw*.16+ea*.3,sw*.16,0);HELD.pivot.position.set(hx-ea*.2-sw*.09,-.33+bob-sw*.05+ea*.14+eb,-.7-sw*.14);
  {const oi=offId();setHeld2(oi);const R=HELD2;R.pivot.visible=G.cam===0&&G.playing&&G.screen!=='dead'&&!DRIVE.car;R.swing=Math.max(0,R.swing-dt*4.6);const swL=Math.sin(Math.min(1,R.swing)*Math.PI);
-  R.pivot.rotation.set(-swL*.7,-swL*.25,-swL*.1);R.pivot.position.set(-hx,-.33+bob+swL*.04,-.7-swL*.12);}
+  R.pivot.rotation.set(swL*.16,-swL*.16,0);R.pivot.position.set(-hx+swL*.09,-.33+bob-swL*.05,-.7-swL*.14);}
  // water look
  const wet=eyeInWater({x:camera.position.x,y:camera.position.y-0,z:camera.position.z},0);
  if(wet!==wetNow){wetNow=wet;wetEl.style.opacity=wet?1:0;WATERMAT.side=wet?THREE.DoubleSide:THREE.FrontSide;WATERMAT.needsUpdate=true;applyFog(wet);}
@@ -6091,7 +6091,7 @@ function frame(now){
   if(hbNameT>0){hbNameT=Math.max(0,hbNameT-dt);hbNameEl.style.opacity=Math.min(1,hbNameT*2);}
   if(G.hurtT>0){G.hurtT=Math.max(0,G.hurtT-dt*2.2);hurtEl.style.opacity=G.hurtT;}
   drawStats();
-  if($('debug').style.display==='block'&&now-dbgT>250){dbgT=now;const t=G.target;$('debug').textContent=`Greenfield 5.4  ${Math.round(1/Math.max(dt,.001))} fps\nXYZ ${P.x.toFixed(2)} ${P.y.toFixed(2)} ${P.z.toFixed(2)}\nChunk ${Math.floor(P.x/16)} ${Math.floor(P.z/16)}  loaded ${CH.map.size}\nMode ${G.mode}${P.flying?' (flying)':''}  HP ${G.hp}\nLooking at ${t?BLOCKS[getVoxel(t.x,t.y,t.z)].name+' '+t.x+' '+t.y+' '+t.z:'-'}`;}
+  if($('debug').style.display==='block'&&now-dbgT>250){dbgT=now;const t=G.target;$('debug').textContent=`Greenfield 5.4  ${Math.round(1/Math.max(dt,.001))} fps\nXYZ ${P.x.toFixed(2)} ${P.y.toFixed(2)} ${P.z.toFixed(2)}${XFOV?'\nSecret FOV '+XFOV:''}\nChunk ${Math.floor(P.x/16)} ${Math.floor(P.z/16)}  loaded ${CH.map.size}\nMode ${G.mode}${P.flying?' (flying)':''}  HP ${G.hp}\nLooking at ${t?BLOCKS[getVoxel(t.x,t.y,t.z)].name+' '+t.x+' '+t.y+' '+t.z:'-'}`;}
  }
  if(!G.playing){pumpChunks();camera.rotation.y+=.0015*Math.min(dt*60,3);}
  WATER_CLOCK.value+=dt;
@@ -6113,9 +6113,18 @@ function drawPlayerLight(dt){
  handScene.traverse(o=>{if(!o.isMesh)return;
   if(!Array.isArray(o.material)&&!o.material.userData.hand&&o.material!==HELDMAT&&o.material!==ITEMHELD&&o.material!==ITEM3DH&&o.material.map){o.material=o.material.clone();o.material.userData.hand=1;}
   for(const m of [].concat(o.material)){const v=k*(m.userData.shade||1);m.color.setRGB(v,v*(1-.06*warm),v*(1-.16*warm));}});
- if(handCam.aspect!==camera.aspect){handCam.aspect=camera.aspect;handCam.updateProjectionMatrix();}
+ const hf=Math.min(110,camera.fov-5);if(handCam.aspect!==camera.aspect||handCam.fov!==hf){handCam.fov=hf;handCam.aspect=camera.aspect;handCam.updateProjectionMatrix();}
  renderer.autoClear=false;renderer.clearDepth();renderer.render(handScene,handCam);renderer.autoClear=true;
 }
+// Secret FOV. A flat camera cannot pass 180 degrees, so 150..1000 is squeezed into 150..179.
+let XFOV=0;
+function lensFov(v){return v<=150?v:150+29*(v-150)/850;}
+addEventListener('keydown',e=>{
+ if(G.screen!=='game'||$('debug').style.display!=='block'||!['BracketLeft','BracketRight','Backslash'].includes(e.code))return;
+ e.preventDefault();
+ if(e.code==='Backslash')XFOV=0;else{const v=(XFOV||S.fov)+(e.code==='BracketRight'?25:-25);XFOV=Math.max(30,Math.min(1000,v));}
+ toast(XFOV?'Secret FOV '+XFOV:'FOV back to normal');
+});
 // idle title-screen camera
 applySettings();camera.position.set(0,14,0);camera.rotation.set(-.25,0,0);initWorkers();streamChunks(0,0,true);
 requestAnimationFrame(frame);
