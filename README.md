@@ -1,22 +1,26 @@
-# Greenfield v5.5.7 — Player Rig & First-Person Arm Fix
+# Greenfield v5.6.1 — Advanced Player Animation Rig
 
-## Included
-- `index.html`, `server.js`, `package.json`
+This update keeps the Minecraft-compatible 64×64 skin mesh and restores the supplied detailed FBX animation system as its animation source. The FBX model is loaded for its rest-pose skeleton; the visible player remains block-built so Alex, Steve, and uploaded Minecraft skins keep their correct UV layout.
+
+## Player rig
+- Added articulated pelvis, three spine joints, neck/head, clavicles, upper arms, forearms, wrists, thighs, calves, feet, toes, and finger joints.
+- Retargets matching animation tracks from `Walking.fbx` and `Fast Run.fbx` onto all compatible target joints, rather than mapping only a few Steve-style bones.
+- Converts rotations relative to source/target rest poses; filters horizontal root motion so animations do not drag the player away from the physics controller.
+- Smoothly blends walking and running based on actual movement speed and adjusts playback cadence dynamically.
+- Keeps a procedural fallback if FBX loading fails.
+- Held items are attached to wrist/hand joints, not the old full-arm pivot.
+
+## Files
+- `index.html`
+- `server.js`
+- `package.json`
 - `assets/player/Player.fbx`
 - `assets/player/Walking.fbx`
 - `assets/player/Fast Run.fbx`
-- `assets/skins/alex.webp`, `assets/skins/steve.webp`
+- `assets/skins/alex.webp`
+- `assets/skins/steve.webp`
 
-## Fixes
-- Corrected first-person arm face-to-UV ordering and arm orientation.
-- Preserved the FBX model's own local transform and feet offset inside a world-space wrapper.
-- Removed per-frame bounding-box repositioning that could move the model vertically every frame.
-- Retargeted Mixamo walk/run clips to the supplied compact `Root/Spine/Head/LArm/RArm/LLeg/RLeg` rig using rest-pose quaternion correction.
-- Switched walk/run actions only when movement state changes and set them to loop, avoiding repeated restarts.
-- Stopped applying the Minecraft 64x64 skin atlas to the FBX's unrelated UV layout; that operation caused black/garbled materials. The FBX's authored materials are preserved. The Minecraft skin atlas is mapped to the first-person arms.
-
-## Important texture compatibility note
-The supplied `Player.fbx` is a human/suit model with its own mesh UV layout (hair/body/suit/shoes/eyes), not a Minecraft 64x64 skin-UV humanoid. A Minecraft skin image cannot correctly texture the full FBX body without re-unwrapping/re-authoring the model UVs. This update prevents the incorrect black/garbled result rather than pretending the atlas fits. First-person arms use the Minecraft skin UV regions.
+The page loads Three.js r128, fflate, and the matching r128 FBXLoader from their CDN URLs. Keep the `assets` directory structure intact when pushing to GitHub.
 
 ## Deploy
-Replace the existing repository files while preserving the `assets/player` and `assets/skins` folders, then commit and push. The server serves `.fbx`, `.webp`, and `.png` assets from `/assets/`.
+Replace the project files while preserving the folder layout, commit, push to GitHub, and wait for Render to redeploy. The JavaScript syntax was checked locally; final visual alignment and animation retarget quality must still be confirmed in the deployed browser.
