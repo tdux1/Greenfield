@@ -4714,128 +4714,68 @@ function skinHalfRects(kind,side,slim,half){
  for(const i of [0,1,4,5]){r[i][1]+=half*6;r[i][3]=6;}
  return r;
 }
-function makeSkinMaterials(texture,rects){
- if(!texture)return new THREE.MeshLambertMaterial({color:0xc88e70});
- return rects.map(rect=>{const map=cropSkinFace(texture,rect);return new THREE.MeshLambertMaterial({map,transparent:false,alphaTest:0,depthWrite:true,side:THREE.DoubleSide});});
+function makeSkinMaterials(texture,rects,overlay){
+ if(!texture)return new THREE.MeshLambertMaterial({color:0xc88e70,visible:!overlay});
+ return rects.map(rect=>new THREE.MeshLambertMaterial({map:cropSkinFace(texture,rect),alphaTest:overlay?.5:0}));
 }
 function disposeSkinMaterials(material){const arr=Array.isArray(material)?material:[material];for(const m of arr){if(m&&m.map)m.map.dispose();if(m&&m.dispose)m.dispose();}}
-function applyAvatarSkin(av,texture){if(!av||!av.skinDescriptors)return;av.skinTexture=texture||null;for(const d of av.skinDescriptors){disposeSkinMaterials(d.mesh.material);d.mesh.material=makeSkinMaterials(texture,d.rects);d.mesh.material.needsUpdate=true;}}
+function applyAvatarSkin(av,texture){if(!av||!av.skinDescriptors)return;for(const d of av.skinDescriptors){disposeSkinMaterials(d.mesh.material);const slim=d.arm&&av.slim;d.mesh.material=makeSkinMaterials(texture,slim?d.slimRects:d.rects,d.overlay);if(d.arm){d.mesh.scale.x=slim?(d.overlay?3.5/4.5:.75):1;d.mesh.position.x=slim?-Math.sign(d.mesh.parent.position.x)*.9/32:0;}}}
 function loadSkinTexture(src){return new Promise((resolve,reject)=>new THREE.TextureLoader().load(src,t=>{t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;resolve(t);},undefined,reject));}
 function skinSource(){return SKIN.data||((SKIN.key==='steve')?'/assets/skins/steve.webp':'/assets/skins/alex.webp');}
-async function refreshSkinTexture(){try{if(SKIN.texture)SKIN.texture.dispose();SKIN.texture=await loadSkinTexture(skinSource());for(const av of activeAvatars)applyAvatarSkin(av,SKIN.texture);refreshFirstPersonArms();}catch(e){console.warn('Skin texture failed',e);}}
+async function refreshSkinTexture(){try{if(SKIN.texture)SKIN.texture.dispose();SKIN.texture=await loadSkinTexture(skinSource());for(const av of activeAvatars)if(!av.remoteSkinTexture){av.slim=SKIN.key==='alex';applyAvatarSkin(av,SKIN.texture);}refreshFirstPersonArms();}catch(e){console.warn('Skin texture failed',e);}}
 refreshSkinTexture();
 
-function canonicalBone(name){
- let n=String(name||'').split('|').pop().split(':').pop().replace(/^mixamorig/i,'').replace(/^armature/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
- const aliases={hips:'pelvis',hip:'pelvis',root:'root',pelvis:'pelvis',spine:'spine01',spine1:'spine02',spine2:'spine03',spine3:'spine03',neck:'neck',head:'head',
-  leftshoulder:'claviclel',shoulderleft:'claviclel',clavicleleft:'claviclel',claviclel:'claviclel',leftarm:'upperarml',leftupperarm:'upperarml',upperarml:'upperarml',leftforearm:'lowerarml',lowerarml:'lowerarml',lefthand:'handl',handl:'handl',
-  rightshoulder:'clavicler',shoulderright:'clavicler',clavicleright:'clavicler',clavicler:'clavicler',rightarm:'upperarmr',rightupperarm:'upperarmr',upperarmr:'upperarmr',rightforearm:'lowerarmr',lowerarmr:'lowerarmr',righthand:'handr',handr:'handr',
-  leftupleg:'thighl',leftthigh:'thighl',thighl:'thighl',leftleg:'calfl',leftcalf:'calfl',calfl:'calfl',leftfoot:'footl',footl:'footl',lefttoe:'toel',lefttoebase:'toel',toebasel:'toel',
-  rightupleg:'thighr',rightthigh:'thighr',thighr:'thighr',rightleg:'calfr',rightcalf:'calfr',calfr:'calfr',rightfoot:'footr',footr:'footr',righttoe:'toer',righttoebase:'toer',toebaser:'toer'};
- // Preserve numbered finger joints; these are real target joints even though the
- // Minecraft hand silhouette stays blocky.
- if(aliases[n])return aliases[n];
- const finger=n.match(/^(?:left|right)(?:hand)?(thumb|index|middle|ring|pinky)([123])$/);
- if(finger)return finger[1]+String(finger[2]).padStart(2,'0')+(n.startsWith('left')?'l':'r');
- if(n==='balll'||n==='leftball')return 'toel';if(n==='ballr'||n==='rightball')return 'toer';
- return n;
-}
-const PLAYER_ASSETS={model:'/assets/player/Player.fbx',walk:'/assets/player/Walking.fbx',run:'/assets/player/Fast%20Run.fbx'};
-let FBX_REST=null,FBX_CLIPS={walk:null,run:null},FBX_READY=false;
-function boneMap(root){const m=new Map();root.traverse(o=>{if(o.isBone){const k=canonicalBone(o.name);if(!m.has(k))m.set(k,o);}});return m;}
-function retargetClip(sourceClip,sourceRoot,targetRig,label){
- const srcBones=boneMap(sourceRoot),dstBones=targetRig.bones,clip=new THREE.AnimationClip(label,sourceClip.duration,[]);let mapped=0;
- for(const original of sourceClip.tracks){
-  const dot=original.name.lastIndexOf('.');if(dot<0)continue;
-  const raw=original.name.slice(0,dot),prop=original.name.slice(dot),key=canonicalBone(raw),src=srcBones.get(key),dst=dstBones.get(key);
-  if(!src||!dst)continue;
-  if(prop!=='.quaternion'&&!(prop==='.position'&&(key==='root'||key==='pelvis')))continue;
-  const tr=original.clone();tr.name=dst.name+prop;
-  if(prop==='.quaternion'){
-   const correction=dst.quaternion.clone().multiply(src.quaternion.clone().invert());
-   for(let i=0;i+3<tr.values.length;i+=4){const q=new THREE.Quaternion(tr.values[i],tr.values[i+1],tr.values[i+2],tr.values[i+3]);q.premultiply(correction).normalize();tr.values[i]=q.x;tr.values[i+1]=q.y;tr.values[i+2]=q.z;tr.values[i+3]=q.w;}
-  }else{
-   // Keep animation root motion in-place; only preserve small vertical pelvis bounce.
-   const base=src.position.y, target=dst.position.y;
-   for(let i=0;i+2<tr.values.length;i+=3){tr.values[i]=dst.position.x;tr.values[i+1]=target+(tr.values[i+1]-base)*.35;tr.values[i+2]=dst.position.z;}
-  }
-  clip.tracks.push(tr);mapped++;
- }
- clip.resetDuration();if(!mapped){console.warn('No matching rig bones for '+label);return null;}
- console.info('Retargeted '+label+': '+mapped+' bone tracks');return clip;
-}
-async function loadPlayerAnimations(){
- if(!THREE.FBXLoader){console.warn('FBXLoader unavailable; procedural animation fallback active');return;}
- try{
-  const loader=new THREE.FBXLoader();
-  const base=await new Promise((resolve,reject)=>loader.load(PLAYER_ASSETS.model,resolve,undefined,reject));
-  base.updateMatrixWorld(true);FBX_REST=base;
-  for(const [key,url] of [['walk',PLAYER_ASSETS.walk],['run',PLAYER_ASSETS.run]]){
-   try{const src=await new Promise((resolve,reject)=>loader.load(url,resolve,undefined,reject));const clip=src.animations&&src.animations[0];if(clip)FBX_CLIPS[key]=clip;else console.warn('No clip found in '+url);}
-   catch(e){console.warn('Could not load '+key+' animation',e);}
-  }
-  FBX_READY=!!(FBX_CLIPS.walk||FBX_CLIPS.run);
-  for(const av of activeAvatars)attachAvatarAnimations(av);
-  console.info('Advanced player animation rig ready',Object.keys(FBX_CLIPS).filter(k=>FBX_CLIPS[k]));
- }catch(e){console.warn('Player animation rig unavailable; using procedural fallback',e);}
-}
-function addRigBone(parent,name,pos){const b=new THREE.Bone();b.name=name;b.position.set(pos[0],pos[1],pos[2]);parent.add(b);return b;}
+// Clean Minecraft-style player: 32px tall = 1.8 blocks, faces +Z inside the rig.
 function makeAvatar(name,skinKey=SKIN.key){
- const g=new THREE.Group(),rig=new THREE.Group();g.add(rig);
- // The voxel boxes are authored with their face (+Z) pointing forward, while Greenfield's
- // controller forward is -Z. Rotate the visual rig once so back-view cameras see the
- // back-of-head/back-shirt UV islands instead of the face. Keep controller yaw untouched.
- rig.rotation.y=Math.PI;rig.scale.set(1.08,1.12,1.08);
- const skinDescriptors=[],bones=new Map(),slim=skinKey==='alex';
- const addBox=(parent,kind,side,w,h,d,rects,px=0,py=0,pz=0)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),makeSkinMaterials(SKIN.texture,rects));mesh.position.set(px,py,pz);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;parent.add(mesh);skinDescriptors.push({mesh,rects});return mesh;};
- const root=addRigBone(rig,'root',[0,0,0]);bones.set('root',root);
- const pelvis=addRigBone(root,'pelvis',[0,.72,0]);bones.set('pelvis',pelvis);
- const spine1=addRigBone(pelvis,'spine_01',[0,.18,0]);bones.set('spine01',spine1);
- const spine2=addRigBone(spine1,'spine_02',[0,.18,0]);bones.set('spine02',spine2);
- const spine3=addRigBone(spine2,'spine_03',[0,.18,0]);bones.set('spine03',spine3);
- // Extend the torso to meet the upper legs. The small overlap removes the green
- // terrain slit at the waist while keeping the 8x12 back/front skin UV island intact.
- addBox(spine2,'body','',.4,.72,.2,skinFaceRects('body'),0,-.02,0);
- const neck=addRigBone(spine3,'neck',[0,.08,0]);bones.set('neck',neck);
- const head=addRigBone(neck,'head',[0,.02,0]);bones.set('head',head);addBox(head,'head','',.4,.4,.4,skinFaceRects('head'),0,.2,0);
- const arms=[],legs=[],hands=[];
- for(const side of ['left','right']){
-  const l=side==='left',sign=l?-1:1,suffix=l?'l':'r';
-  const clav=addRigBone(spine3,'clavicle_'+suffix,[sign*.2,.02,0]);bones.set('clavicle'+suffix,clav);
-  const upper=addRigBone(clav,'upperarm_'+suffix,[sign*.08,-.02,0]);bones.set('upperarm'+suffix,upper);
-  const armW=slim?.18:.24,half=armW/2;
-  addBox(upper,'arm',side,armW,.36,.24,skinHalfRects('arm',side,slim,0),0,-.18,0);
-  const lower=addRigBone(upper,'lowerarm_'+suffix,[0,-.36,0]);bones.set('lowerarm'+suffix,lower);
-  addBox(lower,'arm',side,armW,.36,.24,skinHalfRects('arm',side,slim,1),0,-.18,0);
-  const hand=addRigBone(lower,'hand_'+suffix,[0,-.36,0]);bones.set('hand'+suffix,hand);hands.push(hand);arms.push({upper,lower,clav,hand});
-  // Extra finger joints retain compatibility with the detailed source rig.
-  for(const finger of ['thumb','index','middle','ring','pinky']){let parent=hand;for(let n=1;n<=3;n++){const b=addRigBone(parent,`${finger}_${String(n).padStart(2,'0')}_${suffix}`,[finger==='thumb'?sign*.018:0,-.006,n===1?.012:.008]);bones.set(canonicalBone(b.name),b);parent=b;}}
-  const thigh=addRigBone(pelvis,'thigh_'+suffix,[sign*.105,-.02,0]);bones.set('thigh'+suffix,thigh);
-  addBox(thigh,'leg',side,.21,.36,.24,skinHalfRects('leg',side,false,0),0,-.18,0);
-  const calf=addRigBone(thigh,'calf_'+suffix,[0,-.36,0]);bones.set('calf'+suffix,calf);
-  addBox(calf,'leg',side,.21,.36,.24,skinHalfRects('leg',side,false,1),0,-.18,0);
-  const foot=addRigBone(calf,'foot_'+suffix,[0,-.36,0]);bones.set('foot'+suffix,foot);legs.push({thigh,calf,foot});
-  addRigBone(foot,'toe_'+suffix,[0,0,.08]);bones.set('toe'+suffix,foot.children[foot.children.length-1]);
- }
- const handItem=new THREE.Mesh(new THREE.BufferGeometry(),ITEM3D);handItem.visible=false;handItem.position.set(0,-.04,.12);handItem.rotation.set(.04,0,.08);hands[1].add(handItem);
- const offItem=new THREE.Mesh(new THREE.BufferGeometry(),ITEM3D);offItem.visible=false;offItem.position.set(0,-.04,.12);offItem.rotation.set(.04,0,-.08);hands[0].add(offItem);
- const tagCanvas=document.createElement('canvas');tagCanvas.width=256;tagCanvas.height=64;const tx=tagCanvas.getContext('2d');tx.font='bold 30px "Courier New",monospace';tx.textAlign='center';tx.textBaseline='middle';const tw=Math.min(244,tx.measureText(name).width+22);tx.fillStyle='rgba(0,0,0,.55)';tx.fillRect(128-tw/2,10,tw,44);tx.fillStyle='#fff';tx.fillText(name,128,32,230);const tagTex=new THREE.CanvasTexture(tagCanvas);const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tagTex,transparent:true,depthTest:false}));tag.scale.set(1.5,.375,1);tag.position.y=2.2;tag.renderOrder=9;g.add(tag);
- const av={g,tag,handItem,offItem,heldId:0,offId:0,skinDescriptors,skinTexture:SKIN.texture,skinKey,rig,bones,arms,legs,head,spine3,mixer:null,actions:{},currentAction:null,animWeights:{walk:0,run:0},
-  update(dt,speed,pitch,sneak,using){dt=Math.min(dt,.05);if(this.mixer){const s=Math.max(0,speed||0),runT=Math.max(0,Math.min(1,(s-3.4)/2.0));const targetRun=s>.08?runT:0,targetWalk=s>.08?1-runT:0;for(const k of ['walk','run']){const a=this.actions[k];if(!a)continue;const target=k==='walk'?targetWalk:targetRun,previous=this.animWeights[k];if(target>.02&&previous<.015){a.reset();a.play();}this.animWeights[k]+=(target-this.animWeights[k])*(1-Math.exp(-dt*8.5));a.enabled=true;a.setEffectiveWeight(this.animWeights[k]);a.setEffectiveTimeScale(Math.max(.65,Math.min(1.85,.68+s/4.2)));if(target<.002&&this.animWeights[k]<.012)a.paused=true;else a.paused=false;}this.mixer.update(dt);}else{this.phase=(this.phase||0)+dt*(6+Math.min(1,speed/6)*5);this.idle=(this.idle||0)+dt;const m=Math.min(1,Math.max(0,speed)/3.6),sw=Math.sin(this.phase)*m*.8;this.legs[0].thigh.rotation.x=sw;this.legs[1].thigh.rotation.x=-sw;this.arms[0].upper.rotation.x=-sw*.8;this.arms[1].upper.rotation.x=sw*.8;this.head.rotation.x=-Math.max(-1,Math.min(1,pitch))*.65;this.spine3.rotation.x=sneak?.18:0;}}
+ const px=1.8/32,g=new THREE.Group(),rig=new THREE.Group();g.add(rig);rig.rotation.y=Math.PI;
+ const skinDescriptors=[];
+ const group=(parent,x,y,z=0)=>{const o=new THREE.Group();o.position.set(x*px,y*px,z*px);parent.add(o);return o;};
+ // Face order is +x,-x,top,bottom,front,back. Facing +Z, the player's own left side is +x.
+ const fix=r=>[r[1],r[0],r[2],r[3],r[4],r[5]];
+ // Outer skin layer (hat, jacket, sleeves, trousers) sits at a fixed UV offset from the base.
+ const box=(parent,kind,side,w,h,d,y,ox,oy)=>{
+  for(const overlay of [false,true]){
+   const e=overlay?(kind==='head'?1:.5):0,shift=a=>a.map(r=>[r[0]+(overlay?ox:0),r[1]+(overlay?oy:0),r[2],r[3]]);
+   const mesh=new THREE.Mesh(new THREE.BoxGeometry((w+e)*px,(h+e)*px,(d+e)*px),new THREE.MeshLambertMaterial());
+   mesh.position.y=y*px;mesh.castShadow=!overlay;mesh.frustumCulled=false;parent.add(mesh);
+   skinDescriptors.push({mesh,overlay,arm:kind==='arm',rects:shift(fix(skinFaceRects(kind,side,false))),slimRects:shift(fix(skinFaceRects(kind,side,true)))});
+  }
  };
- activeAvatars.add(av);if(FBX_READY)attachAvatarAnimations(av);return av;
+ const upper=group(rig,0,12);
+ box(upper,'body','',8,12,4,6,0,16);
+ const head=group(upper,0,12);box(head,'head','',8,8,8,4,32,0);
+ const arms={},legs={},hands={};
+ for(const [side,sign] of [['right',-1],['left',1]]){
+  const l=side==='left';
+  arms[side]=group(upper,sign*6,10);
+  box(arms[side],'arm',side,4,12,4,-4,l?16:0,l?0:16);
+  hands[side]=group(arms[side],0,-9);
+  legs[side]=group(rig,sign*2,12);
+  box(legs[side],'leg',side,4,12,4,-6,l?-16:0,l?0:16);
+ }
+ const item=hand=>{const m=new THREE.Mesh(new THREE.BufferGeometry(),ITEM3D);m.visible=false;hand.add(m);return m;};
+ const handItem=item(hands.right),offItem=item(hands.left);
+ const c=document.createElement('canvas');c.width=256;c.height=64;const tx=c.getContext('2d');tx.font='bold 30px "Courier New",monospace';tx.textAlign='center';tx.textBaseline='middle';
+ const tw=Math.min(244,tx.measureText(name).width+22);tx.fillStyle='rgba(0,0,0,.55)';tx.fillRect(128-tw/2,10,tw,44);tx.fillStyle='#fff';tx.fillText(name,128,32,230);
+ const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));tag.scale.set(1.5,.375,1);tag.position.y=2.15;tag.renderOrder=9;g.add(tag);
+ const av={g,tag,handItem,offItem,heldId:0,offId:0,skinDescriptors,slim:skinKey==='alex',rig,phase:0,move:0,time:0,swing:0,
+  update(dt,speed,pitch,sneak,using){
+   dt=Math.min(dt,.05);speed=Math.max(0,speed||0);this.time+=dt;
+   this.move+=(Math.min(1,speed/4.3)-this.move)*Math.min(1,dt*10);
+   this.phase+=dt*speed*2.2;
+   this.swing=using?this.swing+dt*14:0;
+   const s=Math.sin(this.phase)*this.move*(speed>5?1.15:.85),idle=Math.sin(this.time*1.8)*.035;
+   legs.right.rotation.x=s;legs.left.rotation.x=-s;
+   arms.right.rotation.set(-s*.85-(using?.9+Math.sin(this.swing)*.5:0),0,-.02-idle);
+   arms.left.rotation.set(s*.85,0,.02+idle);
+   head.rotation.x=-Math.max(-1.4,Math.min(1.4,pitch||0))-(sneak?.45:0);
+   upper.rotation.x=sneak?.45:0;
+   legs.right.position.z=legs.left.position.z=sneak?-4*px:0;
+  }
+ };
+ applyAvatarSkin(av,SKIN.texture);
+ activeAvatars.add(av);return av;
 }
-function attachAvatarAnimations(av){
- if(!FBX_READY||!FBX_REST||!av||av.mixer)return;
- const clips={};for(const k of ['walk','run'])if(FBX_CLIPS[k]){const c=retargetClip(FBX_CLIPS[k],FBX_REST,av,k);if(c)clips[k]=c;}
- if(!Object.keys(clips).length)return;
- av.mixer=new THREE.AnimationMixer(av.rig);av.actions={};
- for(const [k,c] of Object.entries(clips)){const a=av.mixer.clipAction(c);a.setLoop(THREE.LoopRepeat,Infinity);a.enabled=true;a.setEffectiveWeight(0);a.play();av.actions[k]=a;}
- av.animWeights={walk:0,run:0};console.info('Attached detailed FBX animation rig to Minecraft skin avatar',Object.keys(clips));
-}
-function disposeAvatar(av){activeAvatars.delete(av);scene.remove(av.g);av.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});for(const d of av.skinDescriptors||[])disposeSkinMaterials(d.mesh.material);if(av.mixer)av.mixer.stopAllAction();}
-loadPlayerAnimations();
-
 function setAvatarHeld(av,id){
  if(!av||av.heldId===id)return;
  const mesh=av.handItem;av.heldId=id;mesh.visible=false;
@@ -6051,7 +5991,7 @@ function upsertRemote(p){
  const held=Number.isInteger(s.held)?s.held:0;if(held!==r.held){r.held=held;setAvatarHeld(r.av,held);}
   {const off=Number.isInteger(s.off)?s.off:0;if(off!==r.off){r.off=off;setAvatarOff(r.av,off);}}
 }
-function applyRemoteSkin(r){if(!r)return;const src=r.skinData||((r.skin==='steve')?'/assets/skins/steve.webp':'/assets/skins/alex.webp');loadSkinTexture(src).then(t=>{if(!r.av)return;if(r.remoteTexture)r.remoteTexture.dispose();r.remoteTexture=t;r.av.remoteSkinTexture=t;applyAvatarSkin(r.av,t);});}
+function applyRemoteSkin(r){if(!r)return;const src=r.skinData||((r.skin==='steve')?'/assets/skins/steve.webp':'/assets/skins/alex.webp');loadSkinTexture(src).then(t=>{if(!r.av)return;if(r.remoteTexture)r.remoteTexture.dispose();r.remoteTexture=t;r.av.remoteSkinTexture=t;r.av.slim=r.skin==='alex';applyAvatarSkin(r.av,t);});}
 function handleNet(m){
  switch(m.type){
   case 'welcome':net.id=m.id;G.spawn={x:m.spawn.x,z:m.spawn.z,yaw:m.spawn.yaw};break;
