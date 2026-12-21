@@ -4391,7 +4391,9 @@ const MOB=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 const scene=new THREE.Scene(),SKY=0x8ec5ff;
 scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,30,60);
 const camera=new THREE.PerspectiveCamera(75,1,.05,400);camera.rotation.order='YXZ';scene.add(camera);
-const hemi=new THREE.HemisphereLight(0xf3ffe9,0x647b50,.8),sunL=new THREE.DirectionalLight(0xffffff,.62);sunL.position.set(-42,68,34);scene.add(hemi,sunL);
+const hemi=new THREE.HemisphereLight(0xf3ffe9,0x647b50,.8),sunL=new THREE.DirectionalLight(0xffffff,.62);sunL.position.set(-42,68,34);scene.add(hemi,sunL,sunL.target);
+if(!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)){renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;sunL.castShadow=true;
+ const sh=sunL.shadow;sh.mapSize.set(2048,2048);Object.assign(sh.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:220});sh.bias=-.0004;sh.normalBias=.04;}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 function setPR(v){PR=v;renderer.setPixelRatio(PR);resize();}
@@ -4403,12 +4405,13 @@ const VOXMAT=new THREE.MeshLambertMaterial({vertexColors:true});
 const CHUNKMAT=new THREE.MeshLambertMaterial({vertexColors:true,color:new THREE.Color(2,2,2)});
 const SKYU={uSky:{value:1},uNV:{value:0},uHP:{value:new THREE.Vector4(0,-999,0,0)}};
 // vertex colour = (sky light, block light, shade). The brightness curve runs per pixel so light fades smoothly and the day/night factor is free.
+const FLICK={value:1};
 function lightShader(mat,key,prev){
  mat.onBeforeCompile=sh=>{if(prev)prev(sh);
-  sh.uniforms.uSky=SKYU.uSky;sh.uniforms.uNV=SKYU.uNV;sh.uniforms.uHP=SKYU.uHP;
+  sh.uniforms.uSky=SKYU.uSky;sh.uniforms.uNV=SKYU.uNV;sh.uniforms.uHP=SKYU.uHP;sh.uniforms.uFlick=FLICK;
   sh.vertexShader=sh.vertexShader.replace('void main() {','varying vec3 vL;varying vec3 vWP;\nvoid main() {').replace('#include <color_vertex>','#include <color_vertex>\n vL=color;vWP=position;');
-  sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform float uSky;uniform float uNV;uniform vec4 uHP;varying vec3 vL;varying vec3 vWP;\nvoid main() {').replace('#include <color_fragment>',
-   'float lv=max(vL.x*uSky,vL.y);float hl=uHP.w*clamp(1.0-length(vWP-uHP.xyz)/13.0,0.0,1.0)*.93;lv=max(lv,hl);lv=.035+.965*pow(max(lv,.001),1.4);lv=max(lv,uNV);diffuseColor.rgb*=vL.z*lv;');
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform float uSky;uniform float uNV;uniform vec4 uHP;uniform float uFlick;varying vec3 vL;varying vec3 vWP;\nvoid main() {').replace('#include <color_fragment>',
+   'float sl=vL.x*uSky;float bl=max(vL.y,uHP.w*clamp(1.0-length(vWP-uHP.xyz)/13.0,0.0,1.0)*.93);vec3 torch=diffuseColor.rgb*vL.z*vec3(1.2,.82,.46)*pow(max(bl,.001),1.5)*uFlick*(1.0-.75*sl);float lv=max(.035+.965*pow(max(sl,.001),1.4),uNV);diffuseColor.rgb*=vL.z*lv;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=torch;');
  };
  mat.customProgramCacheKey=()=>key;
 }
@@ -4505,7 +4508,7 @@ function applyMesh(r){
  const key=ckey(r.cx,r.cz);if(!CH.want.has(key))return;
  disposeChunk(CH.map.get(key));
  const c={cx:r.cx,cz:r.cz,lod:r.lod,mesh:null,water:null,t:performance.now()};
- if(r.A){const m=new THREE.Mesh(toGeo(r.A),CHUNKMAT);m.matrixAutoUpdate=false;scene.add(m);c.mesh=m;}
+ if(r.A){const m=new THREE.Mesh(toGeo(r.A),CHUNKMAT);m.matrixAutoUpdate=false;m.castShadow=m.receiveShadow=true;scene.add(m);c.mesh=m;}
  if(r.B){const m=new THREE.Mesh(toGeo(r.B),WATERMAT);m.matrixAutoUpdate=false;m.renderOrder=2;scene.add(m);c.water=m;}
  CH.map.set(key,c);
 }
@@ -5933,15 +5936,23 @@ const stars=new THREE.Points(starG,new THREE.PointsMaterial({color:0xffffff,size
 const effEl=document.createElement('div');effEl.style.cssText='position:absolute;right:10px;top:10px;font:bold 13px var(--f);text-shadow:2px 2px #000;color:#9bd2ff;pointer-events:none';hud.appendChild(effEl);
 const sunDir=new THREE.Vector3();let heldI=0,effT=0;
 const smooth=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);};
+const C_GROUND=new THREE.Color(0x647b50);
 function updateSky(dt){
  if(G.screen!=='pause')G.time=(G.time+dt/DAY_LEN)%1;
  const a=G.time*Math.PI*2,se=Math.sin(a);sunDir.set(Math.cos(a),se,.25).normalize();
  const d=smooth(-.14,.2,se),dusk=Math.max(0,1-Math.abs(se)/.28)*.55;
- SKYU.uSky.value=.14+.86*d;cityGlow+=((wasCity?1:0)-cityGlow)*Math.min(1,dt*1.2);if(.55*cityGlow>SKYU.uSky.value)SKYU.uSky.value=.55*cityGlow;
+ SKYU.uSky.value=.24+.76*d;cityGlow+=((wasCity?1:0)-cityGlow)*Math.min(1,dt*1.2);if(.55*cityGlow>SKYU.uSky.value)SKYU.uSky.value=.55*cityGlow;
  skyNow.copy(C_NIGHT).lerp(C_DAY,d);if(dusk>0)skyNow.lerp(C_SET,dusk);
  if(wetNow){const k=.25+.75*d;scene.fog.color.setRGB(.114*k,.29*k,.604*k);scene.background.copy(scene.fog.color);}
  else{scene.fog.color.copy(skyNow);scene.background.copy(skyNow);}
  const dist=camera.far*.55,cp=camera.position;
+ {const day=se>=0,b=S.bright/100,up=smooth(0,.22,Math.abs(se));
+  sunL.color.setHex(day?0xfff1d6:0x8fb2ff);if(day&&dusk>0)sunL.color.lerp(C_SET,Math.min(1,dusk*1.5));
+  sunL.intensity=(day?.65+b*.6:.55+b*.5)*up;
+  hemi.color.setHex(0x6f86c8).lerp(C_WHITE,d);hemi.groundColor.setHex(0x2a3048).lerp(C_GROUND,d);hemi.intensity=.42+b*.45;
+  const k=day?1:-1,x=Math.round(cp.x),y=Math.round(cp.y),z=Math.round(cp.z);
+  sunL.target.position.set(x,y,z);sunL.position.set(x+sunDir.x*k*90,y+Math.max(.18,sunDir.y*k)*90,z+sunDir.z*k*90);
+  const t=performance.now()/1000;FLICK.value=1+Math.sin(t*9)*.025+Math.sin(t*23)*.018;}
  sunM.position.copy(cp).addScaledVector(sunDir,dist);sunM.scale.setScalar(dist*.3);sunM.lookAt(cp);sunM.visible=!wetNow&&se>-.12;
  moonM.position.copy(cp).addScaledVector(sunDir,-dist);moonM.scale.setScalar(dist*.24);moonM.lookAt(cp);moonM.visible=!wetNow&&se<.12;
  stars.position.copy(cp);stars.scale.setScalar(dist);stars.rotation.z=a;stars.visible=!wetNow&&d<.75;
