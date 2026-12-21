@@ -129,6 +129,7 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
  </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>/* Yakuza + Subaru assets (embedded) */
@@ -4433,7 +4434,7 @@ const ATLAS={img:null,avg:{},onload:[]};
  const cv0=document.createElement('canvas');cv0.width=img.width;cv0.height=img.height;const cx0=cv0.getContext('2d');cx0.drawImage(img,0,0);drawTorchTile(cx0);
  const tex=new THREE.Texture(cv0);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
  ATLAS.img=cv0;for(const m of [VOXMAT,CHUNKMAT,WATERMAT,HELDMAT]){m.map=tex;m.needsUpdate=true;}
- try{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(cv0,0,0);
+ try{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(cv0,0,0);
   for(let t=0;t<40;t++){const d=x.getImageData((t%8)*32,((t/8)|0)*32,32,32).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}const n=d.length/4;ATLAS.avg[t]=[r/n|0,g/n|0,b/n|0];}}catch(e){}
  ATLAS.avg[35]=[150,112,58];ATLAS.onload.forEach(f=>f());};img.src=ATLAS_URI;})();
 const ITEMATLAS={img:null},ITEMMAT=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.5,side:THREE.DoubleSide}),ITEMHELD=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.5,side:THREE.DoubleSide,depthTest:true,fog:false});
@@ -4465,7 +4466,7 @@ const ITEM3D=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSid
 let ITEMPIX=null;const IGC=new Map();
 function itemVoxelGeometry(id,size,depth){
  if(ITEMS[id]&&ITEMS[id].food)return null;
- if(!ITEMPIX&&ITEMATLAS.img){const c=document.createElement('canvas');c.width=ITEMATLAS.img.width;c.height=ITEMATLAS.img.height;const x=c.getContext('2d');x.drawImage(ITEMATLAS.img,0,0);ITEMPIX=x.getImageData(0,0,c.width,c.height);}
+ if(!ITEMPIX&&ITEMATLAS.img){const c=document.createElement('canvas');c.width=ITEMATLAS.img.width;c.height=ITEMATLAS.img.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(ITEMATLAS.img,0,0);ITEMPIX=x.getImageData(0,0,c.width,c.height);}
  if(!ITEMPIX)return null;const ck=id+'_'+size;if(IGC.has(ck))return IGC.get(ck);
  const t=ITEMS[id].tile,bx=(t%8)*32,by=((t/8)|0)*32,Wd=ITEMPIX.width,d=ITEMPIX.data;
  const px=(x,y)=>{if(x<0||y<0||x>15||y>15)return null;const i=((by+y*2)*Wd+bx+x*2)*4;return d[i+3]>128?[d[i]/255,d[i+1]/255,d[i+2]/255]:null;};
@@ -4963,6 +4964,7 @@ function tipHTML(id){
  }
  return h;
 }
+let locked=false; // shared pointer-lock state; declared before document listeners
 (function(){
  const tip=document.getElementById('tip');let cur='';
  const find=e=>{const row=e.target.closest&&e.target.closest('.slot,.recipe');if(!row)return 0;const cv=row.querySelector('canvas');return cv&&cv._id||0;};
@@ -5298,7 +5300,7 @@ function applySettings(){
 const P={x:0,y:20,z:0,vx:0,vy:0,vz:0,h:STAND_H,yaw:0,pitch:0,onGround:false,sneak:false,sprint:false,flying:false,hitX:false,hitZ:false,eyeSm:EYE,bobPh:0,fallPeak:0,fovK:0};
 const G={mode:'creative',hp:20,air:10,food:20,screen:'title',playing:false,cam:0,dead:false,spawn:{x:0,z:3,yaw:0},name:'Steve',hurtT:0,regenT:0,drownT:0,wasInWater:false,optFrom:'title',target:null};
 const K={},mouse={l:false,r:false,lp:false,rp:false},mining={key:null,t:0,cd:0,pulse:0},placeCd={t:0};
-let locked=false,sprintToggle=false,lastSpace=0,lastW=0;
+let sprintToggle=false,lastSpace=0,lastW=0;
 const REACH=5;
 // inventory: survival uses `inv` (stacks, auto-collected), creative uses an infinite `creativeBar`
 const inv=Array(33).fill(null),creativeBar=[1,2,3,4,5,6,7,8,TORCH];let sel=0;
