@@ -4645,6 +4645,7 @@ function buildSkinArm(parent,side,texture){
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(w+e,.85+e,.2+e),mats);mesh.position.y=.37;mesh.frustumCulled=false;group.add(mesh);
  }
  group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(side==='right'?.36:-.36,-.74,.56).normalize());
+ group.rotateY(side==='right'?-.45:.45);
  return group;
 }
 function clearSkinArm(group){
@@ -4675,7 +4676,7 @@ function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.blo
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);HELD.item.scale.setScalar(1);
   if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(0,.16,-.02);HELD.item.rotation.set(-.15,-.3,.08);}
   else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
-   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(-.1,.095,.13);HELD.item.rotation.set(0,-.65,.6);HELD.item.scale.setScalar(.8);}}}
+   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,.055,0);HELD.item.rotation.set(0,-.65,.6);HELD.item.scale.setScalar(1.12);}}}
 const EAT={t:0,last:0};
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
 function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
@@ -4781,8 +4782,8 @@ function setAvatarHeld(av,id){
  const mesh=av.handItem;av.heldId=id;mesh.visible=false;
  if(mesh.geometry)mesh.geometry.dispose();
  if(id>0&&id<=NB){mesh.geometry=blockGeometry(id,.22);mesh.material=VOXMAT;mesh.visible=true;}
- else if(ITEMS[id]){const p=itemParts(id,.5,false);mesh.geometry=p.geo.clone();mesh.material=p.mat;mesh.visible=true;}
- if(ITEMS[id]&&!ITEMS[id].food){mesh.position.set(0,-.045,.12);mesh.rotation.set(0,-Math.PI/2,0);}else{mesh.position.set(0,-.045,.12);mesh.rotation.set(.04,0,.08);}
+ else if(ITEMS[id]){const tool=!ITEMS[id].food,p=itemParts(id,tool?.65:.4,false);mesh.geometry=p.geo.clone();if(tool)mesh.geometry.translate(.224,.224,0);mesh.material=p.mat;mesh.visible=true;}
+ if(ITEMS[id]&&!ITEMS[id].food){mesh.position.set(0,0,0);mesh.rotation.set(0,-Math.PI/2,0);mesh.rotateZ(-.2);}else{mesh.position.set(0,-.045,.12);mesh.rotation.set(.04,0,.08);}
 }
 function disposeAvatar(av){activeAvatars.delete(av);scene.remove(av.g);av.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});for(const d of av.skinDescriptors||[])disposeSkinMaterials(d.mesh.material);if(av.remoteTexture)av.remoteTexture.dispose();if(av.mixer)av.mixer.stopAllAction();}
 
@@ -5330,18 +5331,18 @@ const HELD2=(function(){
  pivot.position.set(-.48,-.24,-.34);pivot.visible=false;handScene.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0,own:false};
 })();
 function setHeld2(id){
- const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;{const tool=it&&!(ITEMS[id]&&ITEMS[id].food);R.item.scale.set(tool?-.8:1,tool?.8:1,tool?.8:1);}R.block.visible=!!id&&!it;R.item.visible=it;
+ const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;{const tool=it&&!(ITEMS[id]&&ITEMS[id].food);R.item.scale.set(tool?-1.12:1,tool?1.12:1,tool?1.12:1);}R.block.visible=!!id&&!it;R.item.visible=it;
  if(R.own){R.item.geometry.dispose();R.own=false;}
  if(id&&!it){R.block.geometry.dispose();R.block.geometry=blockGeometry(id,.3);}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
   if(food){const p=itemParts(id,.42,true);R.item.geometry=p.geo;R.item.material=p.mat;R.item.position.set(0,.16,-.02);R.item.rotation.set(-.15,.3,-.08);}
-  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(.1,.095,.13);R.item.rotation.set(0,.65,-.6);}}
+  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(0,.055,0);R.item.rotation.set(0,.65,-.6);}}
 }
 function setAvatarOff(av,id){ // what other players (and you in third person) see in the left hand
  if(!av||av.offId===id)return;const mesh=av.offItem;av.offId=id;mesh.visible=false;if(mesh.geometry)mesh.geometry.dispose();
  if(id>0&&id<=NB){mesh.geometry=blockGeometry(id,.22);mesh.material=VOXMAT;mesh.visible=true;}
- else if(ITEMS[id]){const p=itemParts(id,.5,false);mesh.geometry=p.geo.clone();mesh.material=p.mat;mesh.visible=true;}
- if(ITEMS[id]&&!ITEMS[id].food){mesh.position.set(0,-.045,.12);mesh.rotation.set(0,Math.PI/2,0);}else{mesh.position.set(0,-.045,.12);mesh.rotation.set(.04,0,-.08);}
+ else if(ITEMS[id]){const tool=!ITEMS[id].food,p=itemParts(id,tool?.65:.4,false);mesh.geometry=p.geo.clone();if(tool)mesh.geometry.translate(.224,.224,0);mesh.material=p.mat;mesh.visible=true;}
+ if(ITEMS[id]&&!ITEMS[id].food){mesh.position.set(0,0,0);mesh.rotation.set(0,-Math.PI/2,0);mesh.rotateZ(-.2);}else{mesh.position.set(0,-.045,.12);mesh.rotation.set(.04,0,-.08);}
 }
 refreshFirstPersonArms();
 // ---- skin selection screen ----
@@ -5975,9 +5976,9 @@ function updateCamera(dt){
  HELD.swing=Math.max(0,HELD.swing-dt*4.6);const sw=Math.sin(Math.min(1,HELD.swing)*Math.PI),mv=Math.min(1,sp/6),bob=Math.sin(performance.now()/110)*.012*mv*(P.onGround?1:0);
  const ea=EAT.t>0?Math.min(1,EAT.t/.25):0,eb=EAT.t>0?Math.sin(EAT.t*30)*.02*ea:0; // eating: raise the food towards the mouth and chew
  const hx=Math.min(.55,.28*camera.aspect);
- HELD.pivot.rotation.set(sw*.16+ea*.3,sw*.16,0);HELD.pivot.position.set(hx-ea*.2-sw*.09,-.26+bob-sw*.05+ea*.14+eb,-.7-sw*.14);
+ HELD.pivot.rotation.set(sw*.16+ea*.3,sw*.16,0);HELD.pivot.position.set(hx-ea*.2-sw*.09,-.285+bob-sw*.05+ea*.14+eb,-.7-sw*.14);
  {const oi=offId();setHeld2(oi);const R=HELD2;R.pivot.visible=G.cam===0&&G.playing&&G.screen!=='dead'&&!DRIVE.car;R.swing=Math.max(0,R.swing-dt*4.6);const swL=Math.sin(Math.min(1,R.swing)*Math.PI);
-  R.pivot.rotation.set(swL*.16,-swL*.16,0);R.pivot.position.set(-hx+swL*.09,-.26+bob-swL*.05,-.7-swL*.14);}
+  R.pivot.rotation.set(swL*.16,-swL*.16,0);R.pivot.position.set(-hx+swL*.09,-.285+bob-swL*.05,-.7-swL*.14);}
  // water look
  const wet=eyeInWater({x:camera.position.x,y:camera.position.y-0,z:camera.position.z},0);
  if(wet!==wetNow){wetNow=wet;wetEl.style.opacity=wet?1:0;WATERMAT.side=wet?THREE.DoubleSide:THREE.FrontSide;WATERMAT.needsUpdate=true;applyFog(wet);}
