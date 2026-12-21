@@ -4638,14 +4638,12 @@ function buildSkinArm(parent,side,texture){
   const map=cropSkinFace(texture,r);
   return map?new THREE.MeshBasicMaterial({map,transparent:!!overlay,alphaTest:overlay?.08:0,depthWrite:true,side:THREE.DoubleSide,fog:false}):fallback;
  });
- const base=new THREE.Mesh(new THREE.BoxGeometry(slim?.18:.22,.68,.22),makeMats(false));
- base.position.y=-.34;base.frustumCulled=false;base.renderOrder=100;group.add(base);
- if(texture){
-  const outer=new THREE.Mesh(new THREE.BoxGeometry(slim?.196:.236,.696,.236),makeMats(true));
-  outer.position.y=-.34;outer.frustumCulled=false;outer.renderOrder=101;group.add(outer);
+ const w=slim?.125:.165,shade=[.8,.65,1,.55,.92,.72];
+ for(const overlay of texture?[false,true]:[false]){
+  const e=overlay?.012:0,mats=makeMats(overlay).map((m,i)=>{const c=m.clone();c.userData.shade=shade[i];return c;});
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w+e,.7+e,.165+e),mats);mesh.position.y=.29;mesh.frustumCulled=false;group.add(mesh);
  }
- // Raise the arm into the visible lower-right viewport and angle it naturally toward the crosshair.
- group.position.set(0,0,0);group.rotation.set(-.12,0,-.16);
+ group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(side==='right'?.42:-.42,-.55,.72).normalize());
  return group;
 }
 function clearSkinArm(group){
@@ -4663,19 +4661,20 @@ function refreshFirstPersonArms(){
   owner[key]=buildSkinArm(owner.pivot,side,SKIN.texture);
  }
 }
+const handScene=new THREE.Scene(),handCam=new THREE.PerspectiveCamera(70,1,.01,10);
 const HELD=(function(){
  const flat=new THREE.MeshBasicMaterial({vertexColors:true,depthTest:false,fog:false,transparent:true});
  const pivot=new THREE.Group(),armRig=buildSkinArm(pivot,'right',SKIN.texture),block=new THREE.Mesh(new THREE.BufferGeometry(),HELDMAT);
- block.position.set(-.06,-.43,-.32);block.rotation.set(.12,-.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
+ block.position.set(-.02,.03,-.08);block.scale.setScalar(.65);block.rotation.set(.12,-.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
  const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;item.position.set(-.02,-.42,-.42);item.rotation.set(0,-.5,0);pivot.add(item);
- pivot.position.set(.48,-.24,-.34);camera.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0};
+ pivot.position.set(.48,-.24,-.34);handScene.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0};
 })();
 function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.block.visible=!!id&&!it;HELD.item.visible=it;if(id&&!it){HELD.block.geometry.dispose();HELD.block.geometry=blockGeometry(id,.3);}
  if(HELD.own){HELD.item.geometry.dispose();HELD.own=false;}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
-  if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(.02,-.42,-.48);HELD.item.rotation.set(-.15,-.3,.08);}
+  if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(0,.08,-.1);HELD.item.rotation.set(-.15,-.3,.08);}
   else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
-   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,-.38,-.48);HELD.item.rotation.set(-.6,-.4,.1);}}}
+   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(0,.02,-.06);HELD.item.rotation.set(-.6,-.4,.1);}}}
 const EAT={t:0,last:0};
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
 function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
@@ -5325,17 +5324,17 @@ function swapOff(){
 const HELD2=(function(){
  const flat=new THREE.MeshBasicMaterial({vertexColors:true,depthTest:false,fog:false,transparent:true});
  const pivot=new THREE.Group(),armRig=buildSkinArm(pivot,'left',SKIN.texture),block=new THREE.Mesh(new THREE.BufferGeometry(),HELDMAT);
- block.position.set(.1,.13,-.62);block.rotation.set(.12,.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
+ block.position.set(.02,.03,-.08);block.scale.setScalar(.65);block.rotation.set(.12,.7,0);block.frustumCulled=false;block.renderOrder=101;pivot.add(block);
  const item=new THREE.Mesh(new THREE.PlaneGeometry(.1,.1),ITEMHELD);item.frustumCulled=false;item.renderOrder=101;item.visible=false;pivot.add(item);
- pivot.position.set(-.48,-.24,-.34);pivot.visible=false;camera.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0,own:false};
+ pivot.position.set(-.48,-.24,-.34);pivot.visible=false;handScene.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0,own:false};
 })();
 function setHeld2(id){
  const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;R.block.visible=!!id&&!it;R.item.visible=it;
  if(R.own){R.item.geometry.dispose();R.own=false;}
  if(id&&!it){R.block.geometry.dispose();R.block.geometry=blockGeometry(id,.3);}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
-  if(food){const p=itemParts(id,.42,true);R.item.geometry=p.geo;R.item.material=p.mat;R.item.position.set(-.02,.1,-.56);R.item.rotation.set(-.15,.3,-.08);}
-  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(0,0,-.55);R.item.rotation.set(-.6,.4,.1);}}
+  if(food){const p=itemParts(id,.42,true);R.item.geometry=p.geo;R.item.material=p.mat;R.item.position.set(0,.08,-.1);R.item.rotation.set(-.15,.3,-.08);}
+  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(0,.02,-.06);R.item.rotation.set(-.6,.4,.1);}}
 }
 function setAvatarOff(av,id){ // what other players (and you in third person) see in the left hand
  if(!av||av.offId===id)return;const mesh=av.offItem;av.offId=id;mesh.visible=false;if(mesh.geometry)mesh.geometry.dispose();
@@ -5964,9 +5963,10 @@ function updateCamera(dt){
  // held item swing / bob
  HELD.swing=Math.max(0,HELD.swing-dt*4.6);const sw=Math.sin(Math.min(1,HELD.swing)*Math.PI),mv=Math.min(1,sp/6),bob=Math.sin(performance.now()/110)*.012*mv*(P.onGround?1:0);
  const ea=EAT.t>0?Math.min(1,EAT.t/.25):0,eb=EAT.t>0?Math.sin(EAT.t*30)*.02*ea:0; // eating: raise the food towards the mouth and chew
- HELD.pivot.rotation.set(.24-sw*.9+P.pitch*.08+ea*.55,.18-sw*.2-ea*.25,-sw*.2);HELD.pivot.position.set(.49-ea*.3,-.63+bob+sw*.025+ea*.3+eb,-.18-sw*.12+ea*.06);
- {const oi=offId();setHeld2(oi);const R=HELD2;R.pivot.visible=!!oi&&G.screen==='game'&&G.cam===0&&!DRIVE.car;R.swing=Math.max(0,R.swing-dt*4.6);const swL=Math.sin(Math.min(1,R.swing)*Math.PI);
-  R.pivot.rotation.set(.24-swL*.9+P.pitch*.08,-.18+swL*.2,swL*.2);R.pivot.position.set(-.49,-.63+bob+swL*.025,-.18-swL*.12);}
+ const hx=Math.min(.46,.32*camera.aspect);
+ HELD.pivot.rotation.set(-sw*.7+ea*.3,sw*.25,sw*.1);HELD.pivot.position.set(hx-ea*.2,-.33+bob+sw*.04+ea*.14+eb,-.7-sw*.12);
+ {const oi=offId();setHeld2(oi);const R=HELD2;R.pivot.visible=G.cam===0&&G.playing&&G.screen!=='dead'&&!DRIVE.car;R.swing=Math.max(0,R.swing-dt*4.6);const swL=Math.sin(Math.min(1,R.swing)*Math.PI);
+  R.pivot.rotation.set(-swL*.7,-swL*.25,-swL*.1);R.pivot.position.set(-hx,-.33+bob+swL*.04,-.7-swL*.12);}
  // water look
  const wet=eyeInWater({x:camera.position.x,y:camera.position.y-0,z:camera.position.z},0);
  if(wet!==wetNow){wetNow=wet;wetEl.style.opacity=wet?1:0;WATERMAT.side=wet?THREE.DoubleSide:THREE.FrontSide;WATERMAT.needsUpdate=true;applyFog(wet);}
@@ -6086,6 +6086,24 @@ function frame(now){
  WATER_CLOCK.value+=dt;
  if(G.playing)updateCamera(dt);updateParts(dt);updatePops(dt);updateSky(dt);
  renderer.render(scene,camera);
+ drawPlayerLight(dt);
+}
+// Player and hands follow the light where you stand: day/night, caves, torches, night vision.
+const HANDLIGHT={};
+function drawPlayerLight(dt){
+ if(!G.playing)return;
+ for(const av of activeAvatars){
+  const l=av.ls||(av.ls={});l.x=av.g.position.x;l.y=av.g.position.y;l.z=av.g.position.z;
+  let k=Math.max(smoothLight(l,dt),SKYU.uNV.value);if(av===me.av)k=Math.max(k,heldI*.95);
+  for(const d of av.skinDescriptors)for(const m of [].concat(d.mesh.material))m.color.setScalar(k);
+ }
+ HANDLIGHT.x=P.x;HANDLIGHT.y=P.y;HANDLIGHT.z=P.z;
+ const k=Math.max(smoothLight(HANDLIGHT,dt),SKYU.uNV.value,heldI*.95),warm=heldI;
+ handScene.traverse(o=>{if(!o.isMesh)return;
+  if(!Array.isArray(o.material)&&!o.material.userData.hand&&o.material!==HELDMAT&&o.material!==ITEMHELD&&o.material!==ITEM3DH&&o.material.map){o.material=o.material.clone();o.material.userData.hand=1;}
+  for(const m of [].concat(o.material)){const v=k*(m.userData.shade||1);m.color.setRGB(v,v*(1-.06*warm),v*(1-.16*warm));}});
+ if(handCam.aspect!==camera.aspect){handCam.aspect=camera.aspect;handCam.updateProjectionMatrix();}
+ renderer.autoClear=false;renderer.clearDepth();renderer.render(handScene,handCam);renderer.autoClear=true;
 }
 // idle title-screen camera
 applySettings();camera.position.set(0,14,0);camera.rotation.set(-.25,0,0);initWorkers();streamChunks(0,0,true);
