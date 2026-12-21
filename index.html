@@ -4639,12 +4639,12 @@ function buildSkinArm(parent,side,texture){
   const map=cropSkinFace(texture,r);
   return map?new THREE.MeshBasicMaterial({map,transparent:!!overlay,alphaTest:overlay?.08:0,depthWrite:true,side:THREE.DoubleSide,fog:false}):fallback;
  });
- const w=slim?.18:.23,shade=[.8,.65,1,.55,.92,.72];
+ const w=slim?.16:.2,shade=[.8,.65,1,.55,.92,.72];
  for(const overlay of texture?[false,true]:[false]){
   const e=overlay?.012:0,mats=makeMats(overlay).map((m,i)=>{const c=m.clone();c.userData.shade=shade[i];return c;});
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w+e,.85+e,.23+e),mats);mesh.position.y=.37;mesh.frustumCulled=false;group.add(mesh);
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w+e,.85+e,.2+e),mats);mesh.position.y=.37;mesh.frustumCulled=false;group.add(mesh);
  }
- group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(side==='right'?.4:-.4,-.68,.6).normalize());
+ group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(side==='right'?.36:-.36,-.74,.56).normalize());
  return group;
 }
 function clearSkinArm(group){
@@ -4675,7 +4675,7 @@ function setHeld(id){if(id===HELD.id)return;HELD.id=id;const it=id>=100;HELD.blo
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);HELD.item.scale.setScalar(1);
   if(food){const p=itemParts(id,.42,true);HELD.item.geometry=p.geo;HELD.item.material=p.mat;HELD.item.position.set(0,.16,-.02);HELD.item.rotation.set(-.15,-.3,.08);}
   else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);HELD.own=true; // origin = the grip, so the handle sits inside the fist
-   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(.02,.09,.02);HELD.item.rotation.set(0,-.65,.6);HELD.item.scale.setScalar(.92);}}}
+   HELD.item.geometry=g;HELD.item.material=p.mat;HELD.item.position.set(-.1,.095,.13);HELD.item.rotation.set(0,-.65,.6);HELD.item.scale.setScalar(.8);}}}
 const EAT={t:0,last:0};
 function heldItemId(){const it=G.mode==='creative'?creativeBar[sel]:(inv[sel]?inv[sel].id:0);return it>0&&(it<=NB||ITEMS[it])?it:0;}
 function itemDamage(id){const it=ITEMS[id];if(!it||!it.tool)return 1.5;const t=it.tier||1;return it.tool==='sword'?4.2+t*.65:it.tool==='axe'?3.1+t*.72:it.tool==='pick'?1.8+t*.48:1.4+t*.32;}
@@ -5330,12 +5330,12 @@ const HELD2=(function(){
  pivot.position.set(-.48,-.24,-.34);pivot.visible=false;handScene.add(pivot);return {pivot,armRig,block,item,id:-1,swing:0,own:false};
 })();
 function setHeld2(id){
- const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;{const tool=it&&!(ITEMS[id]&&ITEMS[id].food);R.item.scale.set(tool?-.92:1,tool?.92:1,tool?.92:1);}R.block.visible=!!id&&!it;R.item.visible=it;
+ const R=HELD2;if(id===R.id)return;R.id=id;const it=id>=100;{const tool=it&&!(ITEMS[id]&&ITEMS[id].food);R.item.scale.set(tool?-.8:1,tool?.8:1,tool?.8:1);}R.block.visible=!!id&&!it;R.item.visible=it;
  if(R.own){R.item.geometry.dispose();R.own=false;}
  if(id&&!it){R.block.geometry.dispose();R.block.geometry=blockGeometry(id,.3);}
  if(it){const food=!!(ITEMS[id]&&ITEMS[id].food);
   if(food){const p=itemParts(id,.42,true);R.item.geometry=p.geo;R.item.material=p.mat;R.item.position.set(0,.16,-.02);R.item.rotation.set(-.15,.3,-.08);}
-  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(-.02,.09,.02);R.item.rotation.set(0,.65,-.6);}}
+  else{const p=itemParts(id,.55,true),g=p.geo.clone();g.translate(.189,.189,0);R.own=true;R.item.geometry=g;R.item.material=p.mat;R.item.position.set(.1,.095,.13);R.item.rotation.set(0,.65,-.6);}}
 }
 function setAvatarOff(av,id){ // what other players (and you in third person) see in the left hand
  if(!av||av.offId===id)return;const mesh=av.offItem;av.offId=id;mesh.visible=false;if(mesh.geometry)mesh.geometry.dispose();
