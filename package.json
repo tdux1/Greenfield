@@ -1,17 +1,13 @@
 {
   "name": "greenfield-world",
-  "version": "5.11.0",
+  "version": "5.5.0",
   "private": true,
-  "description": "Greenfield village architecture and detailed furniture pass",
+  "description": "Greenfield multiplayer Minecraft-style world",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "check": "node --check server.js"
+    "start": "node server.js"
   },
   "dependencies": {
     "ws": "^8.18.0"
-  },
-  "engines": {
-    "node": ">=18"
   }
 }

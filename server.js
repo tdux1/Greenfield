@@ -6,12 +6,19 @@ const VERSION='5.4',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirnam
 const MAX_ID=63,MIN_Y=-200,MAX_Y=128,LIMIT=8000,MAX_EDITS=200000,DAY_LEN=600,REACH=10;
 const TORCH_MIN=32,TORCH_MAX=36,WATER=10; // ids that never trap a player
 
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.fbx':'application/octet-stream','.txt':'text/plain; charset=utf-8'};
 const server=http.createServer((req,res)=>{
- const p=(req.url||'/').split('?')[0];
- if(p==='/'||p==='/index.html'){fs.readFile(INDEX,(err,data)=>{if(err){res.writeHead(500);return res.end('index.html missing');}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});res.end(data);});return;}
- res.writeHead(404);res.end('Not found');
+ const pathname=decodeURIComponent((req.url||'/').split('?')[0]);
+ const relative=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');
+ const file=path.resolve(__dirname,relative);
+ if(file!==__dirname&&!file.startsWith(__dirname+path.sep)){res.writeHead(403);return res.end('Forbidden');}
+ fs.readFile(file,(err,data)=>{
+  if(err){res.writeHead(err.code==='ENOENT'?404:500,{'Cache-Control':'no-store'});return res.end(err.code==='ENOENT'?'Not found':'Unable to read file');}
+  res.writeHead(200,{'Content-Type':MIME[path.extname(file).toLowerCase()]||'application/octet-stream','Cache-Control':path.basename(file)==='index.html'?'no-cache':'public, max-age=86400'});
+  res.end(data);
+ });
 });
-const wss=new WebSocketServer({server,maxPayload:8*1024});
+const wss=new WebSocketServer({server,maxPayload:256*1024});
 const players=new Map(),edits=new Map();let nextId=1;
 
 // ---- world clock (0..1 of a day, shared by everybody) ----
@@ -28,7 +35,7 @@ for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{dirty=true;save();proc
 const send=(ws,d)=>{if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<4*1024*1024)ws.send(JSON.stringify(d));};
 const inWorld=()=>[...players.entries()].filter(([,p])=>p.inWorld);
 function broadcast(d,except){const s=JSON.stringify(d);for(const [ws,p] of players)if(p.inWorld&&ws!==except&&ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<512*1024)ws.send(s);}
-const pub=p=>({id:p.id,name:p.name,state:p.state});
+const pub=p=>({id:p.id,name:p.name,state:p.state,skin:p.skin||'alex',skinData:p.skinData||null});
 const num=(v,lim=1e5)=>Number.isFinite(Number(v))?Math.max(-lim,Math.min(lim,Number(v))):0;
 const presence=()=>broadcast({type:'presence',count:inWorld().length});
 const systemChat=message=>broadcast({type:'chat',name:'',message,at:Date.now()});
@@ -37,7 +44,7 @@ setInterval(()=>broadcast({type:'time',t:worldTime()}),30000); // keep clocks fr
 wss.on('connection',ws=>{
  const id=String(nextId++),a=Number(id)*2.3999632297,r=3+Math.min(6,Math.sqrt(Number(id))*.45);
  const spawn={x:Math.cos(a)*r,z:Math.sin(a)*r,yaw:a+Math.PI};
- const p={id,name:'Player'+id,state:{x:spawn.x,y:8,z:spawn.z,yaw:spawn.yaw,pitch:0,sneak:false,fly:false,held:0,using:false,mode:'survival'},inWorld:false,hp:20,lastAttack:0,tokens:40,tokAt:Date.now()};
+ const p={id,name:'Player'+id,state:{x:spawn.x,y:8,z:spawn.z,yaw:spawn.yaw,pitch:0,sneak:false,fly:false,held:0,using:false,mode:'survival'},skin:'alex',skinData:null,inWorld:false,hp:20,lastAttack:0,tokens:40,tokAt:Date.now()};
  players.set(ws,p);ws.isAlive=true;ws.on('pong',()=>{ws.isAlive=true;});
  send(ws,{type:'welcome',id,version:VERSION,spawn});
  ws.on('message',raw=>{
@@ -49,10 +56,16 @@ wss.on('connection',ws=>{
    send(ws,{type:'world',spawn,time:worldTime(),blockEdits:[...edits.values()],players:inWorld().filter(([s])=>s!==ws).map(([,q])=>pub(q))});
    broadcast({type:'player_join',player:pub(p)},ws);systemChat(p.name+' joined the game');presence();
   }
-  else if(m.type==='state'&&p.inWorld&&m.state&&typeof m.state==='object'){
+  else if(m.type==='player_skin'&&p.inWorld){
+    const skin=String(m.skin||'alex');if(!['alex','steve','custom'].includes(skin))return;
+    const data=typeof m.skinData==='string'&&m.skinData.startsWith('data:image/png;base64,')&&m.skinData.length<=180000?m.skinData:null;
+    if(skin==='custom'&&!data&&!p.skinData)return;p.skin=skin;if(data)p.skinData=data;
+    broadcast({type:'player_skin',id:p.id,skin:p.skin,skinData:p.skinData},ws);
+   }
+   else if(m.type==='state'&&p.inWorld&&m.state&&typeof m.state==='object'){
    if(now-(p.lastState||0)<30)return;p.lastState=now;const s=m.state;
    p.state={x:num(s.x,LIMIT+64),y:num(s.y,500),z:num(s.z,LIMIT+64),yaw:num(s.yaw),pitch:num(s.pitch,4),sneak:!!s.sneak,fly:!!s.fly,
-    held:Number.isInteger(s.held)&&s.held>=0&&s.held<100000?s.held:0,using:!!s.using,mode:s.mode==='creative'?'creative':'survival'};
+    held:Number.isInteger(s.held)&&s.held>=0&&s.held<100000?s.held:0,off:Number.isInteger(s.off)&&s.off>=0&&s.off<100000?s.off:0,using:!!s.using,mode:s.mode==='creative'?'creative':'survival'};
    broadcast({type:'player_state',player:pub(p)},ws);
   }
   else if(m.type==='player_attack'&&p.inWorld){
