@@ -44,6 +44,7 @@ button,input{font-family:var(--f)}
 #ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;overflow:auto;padding:12px}
 #ui.dirt{background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)),var(--dirt) 0 0/96px 96px;image-rendering:pixelated}
 #ui.dim{background:rgba(0,0,0,.55)}#ui.none{display:none}
+#sStudio{width:min(640px,100%)}#sStudio .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}#sStudio input,#sStudio textarea,#sStudio select{background:#222;color:#fff;border:2px solid #000;font:13px var(--f);padding:5px;min-width:0}#sStudio input[type=number]{width:54px}#sStudio textarea{width:100%;resize:vertical}#sStudio .btn.sm{display:inline-block;width:auto;margin:0;padding:6px 10px;font-size:13px}#stMarket{max-height:170px;overflow:auto;background:#0006;padding:4px}#stMarket .mk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid #fff3;font-size:12px}#stMarket .mk span{flex:1 1 180px}
 .scr{display:none;width:min(430px,100%);margin:auto}.scr.on{display:block}
 .logo{font:900 46px var(--f);letter-spacing:3px;text-align:center;margin:0 0 4px;color:#e8e8e8;text-shadow:3px 3px 0 #3a3a3a,6px 6px 0 #1a1a1a}
 .logo b{color:#6fbf44}
@@ -118,6 +119,7 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
   <div id="optBody"></div>
   <button class="btn go" id="bDone">Done</button>
  </div>
+ <div class="scr" id="sStudio"></div>
  <div class="scr" id="sInv">
   <h2 id="invTitle">Inventory</h2>
   <div id="invBody"></div>
@@ -3905,8 +3907,8 @@ addB('Birch Log',[24,23,24],1.6);addB('Dark Oak Log',[26,25,26],1.6);addB('Stone
 addB('Crafting Table',[9,33,9],1.8);addB('Furnace',[3,34,3],2.5);
 for(let i=0;i<5;i++)addB('Torch',[35,35,35],.05,{clear:true,light:14,torch:true});
 const NB0=BLOCKS.length-1;
-addB('Asphalt',[36,36,36],1.2);addB('Road Line',[37,36,36],1.2);addB('Road Line ',[38,36,36],1.2);addB('Concrete',[39,39,39],1.5);
-const NB=BLOCKS.length-1;
+addB('Asphalt',[36,36,36],1.2);addB('Road Line',[37,36,36],1.2);addB('Road Line ',[38,36,36],1.2);addB('Concrete',[39,39,39],1.5);addB('Structure Core',[20,30,30],3);
+const NB=BLOCKS.length-1,CORE=NB;
 // torch = 5 block ids: standing (TORCH) and 4 wall variants (leaning away from the wall at +x, -x, +z, -z)
 const TORCH=NB0-4,NOSOL=new Uint8Array(256),TV=new Int8Array(256).fill(-1);
 for(let i=0;i<5;i++){const id=TORCH+i;NOSOL[id]=1;TV[id]=i;BLOCKS[id].hide=i>0;BLOCKS[id].drop=TORCH;}
@@ -4555,7 +4557,7 @@ function flushSync(){if(!SYNCQ.length)return;const q=SYNCQ.slice();SYNCQ.length=
 function pickJob(){
  let best=null,bk=null,bs=1e18;
  const nowT=performance.now();
- for(const [k,j] of CH.pending){if(CH.inflight.has(k))continue;if(j.rebuild&&!j.edit){const cc=CH.map.get(k);if(cc&&nowT-cc.t<120)continue;}const dx=j.cx-CH.pcx,dz=j.cz-CH.pcz,s=dx*dx+dz*dz-(j.edit?1e4:0)-(j.rebuild&&!j.edit?0:0);if(s<bs){bs=s;best=j;bk=k;}}
+ for(const [k,j] of CH.pending){if(CH.inflight.has(k))continue;if(j.rebuild&&!j.edit){const cc=CH.map.get(k);if(cc&&nowT-cc.t<120)continue;}const dx=j.cx-CH.pcx,dz=j.cz-CH.pcz,s=dx*dx+dz*dz-(j.hot?1e7:j.edit?1e4:0)-(j.rebuild&&!j.edit?0:0);if(s<bs){bs=s;best=j;bk=k;}}
  if(best)CH.pending.delete(bk);return best;
 }
 function pumpChunks(){
@@ -4564,8 +4566,11 @@ function pumpChunks(){
  if(!CH.pending.size)return;
  if(POOL.length){
   flushSync();
-  for(const p of POOL)while(p.busy<2){
-   const j=pickJob();if(!j)break;const k=ckey(j.cx,j.cz),old=CH.map.get(k),lod=wantLod(j.cx,j.cz,old?old.lod:undefined);
+  // the block you just edited goes to the least busy worker, even past the normal limit
+  for(let guard=0;guard<16;guard++){
+   const p=POOL.reduce((a,b)=>b.busy<a.busy?b:a);if(p.busy>=3)break;
+   const j=pickJob();if(!j)break;if(!j.hot&&p.busy>=2){CH.pending.set(ckey(j.cx,j.cz),j);break;}
+   const k=ckey(j.cx,j.cz),old=CH.map.get(k),lod=wantLod(j.cx,j.cz,old?old.lod:undefined);
    CH.inflight.add(k);p.busy++;p.w.postMessage({t:'build',cx:j.cx,cz:j.cz,yS:renderFloor(),yC:renderCeiling(),lod,gen:CH.gen});
   }
  }else{ // main-thread fallback: one chunk per frame, within a small time budget
@@ -4580,7 +4585,7 @@ function rebuildAt(x,z){
  // near any light, an edit can change the lighting of every chunk within 13 blocks
  let r=LITDIRTY.delete(x+','+z)?13:1;
  if(r===1)for(const [k,id] of W.edits){if(!BLOCKS[id]||!BLOCKS[id].light)continue;const e=vdec(k);if(Math.abs(e[0]-x)<14&&Math.abs(e[2]-z)<14){r=13;break;}}
- for(let cx=Math.floor((x-r)/CSIZE);cx<=Math.floor((x+r)/CSIZE);cx++)for(let cz=Math.floor((z-r)/CSIZE);cz<=Math.floor((z+r)/CSIZE);cz++){const k=ckey(cx,cz);if(CH.map.has(k)||CH.inflight.has(k))CH.pending.set(k,{cx,cz,rebuild:true,edit:true});}
+ for(let cx=Math.floor((x-r)/CSIZE);cx<=Math.floor((x+r)/CSIZE);cx++)for(let cz=Math.floor((z-r)/CSIZE);cz<=Math.floor((z+r)/CSIZE);cz++){const k=ckey(cx,cz);if(CH.map.has(k)||CH.inflight.has(k))CH.pending.set(k,{cx,cz,rebuild:true,edit:true,hot:r===1||(cx===Math.floor(x/CSIZE)&&cz===Math.floor(z/CSIZE))});}
 }
 function streamChunks(px,pz,force){
  const cx=Math.floor(px/CSIZE),cz=Math.floor(pz/CSIZE);
@@ -5437,8 +5442,8 @@ function sfx(kind){
 const ui=$('ui'),hud=$('hud');
 function showScreen(name){
  G.screen=name;
- for(const id of ['sTitle','sPause','sOpt','sInv','sDead','sSkin'])$(id).classList.remove('on');
- const map={title:'sTitle',pause:'sPause',opt:'sOpt',inv:'sInv',dead:'sDead',skin:'sSkin'};
+ for(const id of ['sTitle','sPause','sOpt','sInv','sDead','sSkin','sStudio'])$(id).classList.remove('on');
+ const map={title:'sTitle',pause:'sPause',opt:'sOpt',inv:'sInv',dead:'sDead',skin:'sSkin',studio:'sStudio'};
  if(map[name])$(map[name]).classList.add('on');
  const showUi=!!map[name];ui.className=!showUi?'none':(name==='title'||(name==='opt'&&G.optFrom==='title')||name==='skin'&&skinReturn==='title')?'dirt':name==='dead'?'dim dead':'dim';
  hud.style.display=(G.playing&&name!=='title')?'block':'none';
@@ -5731,9 +5736,140 @@ function renderChat(){
 setInterval(renderChat,700);
 function openChat(prefill){if(!G.playing||G.screen!=='game')return;chatOpen=true;G.screen='chat';chatInput.style.display='block';chatInput.value=prefill||'';exitLock();setTimeout(()=>chatInput.focus(),0);renderChat();}
 function closeChat(){chatOpen=false;chatInput.style.display='none';chatInput.blur();chatInput.value='';renderChat();resume();}
+
+// ===================== STRUCTURE STUDIO =====================
+// A Structure Core marks a build area (it extends +X, +Z and up from the core). Right-click it in Creative.
+// A structure code is "GFS1." + base64 of [w,h,d, then (block id, run length) pairs].
+const ST={core:null,w:9,h:6,d:9,undo:[]};
+try{const z=JSON.parse(localStorage.getItem('gf_core_size')||'null');if(z&&z.length===3){ST.w=z[0];ST.h=z[1];ST.d=z[2];}}catch(e){}
+const coreBox=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0x44ddff,depthTest:false}));coreBox.visible=false;coreBox.renderOrder=5;scene.add(coreBox);
+function updateCoreBox(){
+ let c=null;
+ if(G.screen==='studio'&&ST.core)c=ST.core;
+ else if(G.screen==='game'&&G.target&&getVoxel(G.target.x,G.target.y,G.target.z)===CORE){c={x:G.target.x,y:G.target.y,z:G.target.z};ST.core=c;}
+ coreBox.visible=!!c;
+ if(c){coreBox.position.set(c.x+1+(ST.w-1)/2,c.y+ST.h/2,c.z+1+(ST.d-1)/2);coreBox.scale.set(ST.w+.02,ST.h+.02,ST.d+.02);}
+}
+const b64e=b=>{let t='';for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+function b64d(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const q=atob(t),b=new Uint8Array(q.length);for(let i=0;i<q.length;i++)b[i]=q.charCodeAt(i);return b;}
+function sEncode(w,h,d,cells){
+ const out=[w,h,d];let i=0;
+ while(i<cells.length){const v=cells[i];let n=1;while(i+n<cells.length&&cells[i+n]===v)n++;i+=n;out.push(v);let r=n;while(r>=128){out.push((r&127)|128);r>>=7;}out.push(r);}
+ return 'GFS1.'+b64e(Uint8Array.from(out));
+}
+function sDecode(code){
+ try{code=String(code).trim();if(!/^GFS1\.[A-Za-z0-9_-]+$/.test(code)||code.length>150000)return null;
+  const b=b64d(code.slice(5)),w=b[0],h=b[1],d=b[2];if(!w||!h||!d||w>64||h>64||d>64)return null;
+  const n=w*h*d,cells=new Uint8Array(n);let p=3,i=0;
+  while(p<b.length&&i<n){const v=b[p++];if(v>NB||v===CORE||v===WATER)return null;let r=0,sh=0,c;do{c=b[p++];if(c===undefined)return null;r|=(c&127)<<sh;sh+=7;}while(c&128&&sh<28);if(r<1||i+r>n)return null;cells.fill(v,i,i+r);i+=r;}
+  if(i!==n)return null;let blocks=0;for(const v of cells)if(v)blocks++;if(!blocks||blocks>30000)return null;
+  return {w,h,d,cells,blocks};
+ }catch(e){return null;}
+}
+const boxOrigin=()=>[ST.core.x+1,ST.core.y,ST.core.z+1];
+function sCapture(){
+ const [ox,oy,oz]=boxOrigin(),{w,h,d}=ST,cells=new Uint8Array(w*h*d);let x0=1e9,y0=1e9,z0=1e9,x1=-1,y1=-1,z1=-1;
+ for(let y=0;y<h;y++)for(let z=0;z<d;z++)for(let x=0;x<w;x++){let v=getVoxel(ox+x,oy+y,oz+z);if(v===CORE||v===WATER||v>NB)v=0;cells[(y*d+z)*w+x]=v;
+  if(v){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}}
+ if(x1<0)return null;
+ const nw=x1-x0+1,nh=y1-y0+1,nd=z1-z0+1,out=new Uint8Array(nw*nh*nd);
+ for(let y=0;y<nh;y++)for(let z=0;z<nd;z++)for(let x=0;x<nw;x++)out[(y*nd+z)*nw+x]=cells[((y+y0)*d+z+z0)*w+x+x0];
+ return {w:nw,h:nh,d:nd,cells:out};
+}
+const TDIR=[null,[1,0],[-1,0],[0,1],[0,-1]]; // wall-torch variants: direction of the wall they lean on
+function sPlan(st,ox,oy,oz,rot,withAir){
+ const list=[],{w,h,d}=st;
+ for(let y=0;y<h;y++)for(let z=0;z<d;z++)for(let x=0;x<w;x++){
+  let v=st.cells[(y*d+z)*w+x];if(!v&&!withAir)continue;
+  let px=x,pz=z,cw=w,cd=d;
+  for(let r=0;r<rot;r++){const nx=cd-1-pz;pz=px;px=nx;const t=cw;cw=cd;cd=t;}
+  if(v>TORCH&&v<=TORCH+4){let dr=TDIR[v-TORCH];for(let r=0;r<rot;r++)dr=[-dr[1],dr[0]];v=TORCH+TDIR.findIndex(a=>a&&a[0]===dr[0]&&a[1]===dr[1]);}
+  list.push([ox+px,oy+y,oz+pz,v]);
+ }
+ return list;
+}
+function rebuildBox(x0,z0,x1,z1){
+ const a=Math.floor((x0-14)/CSIZE),b=Math.floor((x1+14)/CSIZE),c=Math.floor((z0-14)/CSIZE),d=Math.floor((z1+14)/CSIZE);
+ for(let cx=a;cx<=b;cx++)for(let cz=c;cz<=d;cz++){const k=ckey(cx,cz);if(CH.map.has(k)||CH.inflight.has(k))CH.pending.set(k,{cx,cz,rebuild:true,edit:true});}
+}
+function sApply(list,label,noUndo){
+ if(G.mode!=='creative'){toast('Structure tools need Creative mode');return false;}
+ const undo=[],ok=[];let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;
+ for(const e of list){const [x,y,z,id]=e;if(!inBounds(x,y,z))continue;
+  if(!noUndo){let pv=getVoxel(x,y,z);if(pv===WATER)pv=0;undo.push([x,y,z,pv]);}
+  setEdit(x,y,z,id,false);ok.push(x,y,z,id);if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;}
+ if(!ok.length){toast('Nothing to place');return false;}
+ if(!noUndo){ST.undo.push(undo);if(ST.undo.length>5)ST.undo.shift();}
+ rebuildBox(x0,z0,x1,z1);
+ if(net.ready&&net.inWorld)for(let i=0;i<ok.length;i+=24000)net.send({type:'structure',blocks:ok.slice(i,i+24000)});
+ toast(label+': '+ok.length/4+' blocks');return true;
+}
+function applyRemoteStructure(b){
+ if(!Array.isArray(b)||b.length%4||b.length>32000)return;
+ let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;
+ for(let i=0;i<b.length;i+=4){const x=b[i],y=b[i+1],z=b[i+2],id=b[i+3];if(!Number.isInteger(x)||!Number.isInteger(y)||!Number.isInteger(z)||!Number.isInteger(id)||id<0||id>NB||id===WATER||!inBounds(x,y,z))continue;
+  setEdit(x,y,z,id,false);if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;}
+ if(x1>=x0)rebuildBox(x0,z0,x1,z1);
+}
+function buildAtFeet(code){
+ if(G.mode!=='creative'){addChat('','Use /build in Creative mode',true);return;}
+ const st=sDecode(code);if(!st){addChat('','Invalid structure code',true);return;}
+ const t=targetBlock(),d=lookDir();let x,y,z;
+ if(t){x=t.x+t.nx;y=t.y+t.ny;z=t.z+t.nz;}else{x=Math.round(P.x+d[0]*4);y=Math.floor(P.y);z=Math.round(P.z+d[2]*4);}
+ if(sApply(sPlan(st,x-(st.w>>1),y,z-(st.d>>1),0,false),'Built'))addChat('','Structure placed ('+st.blocks+' blocks). Use the Core to undo.',true);
+}
+const heldBlock=()=>{const it=slotItem(sel);return it&&it.id>0&&it.id<=NB&&it.id!==CORE&&it.id!==WATER?it.id:8;};
+function boxCells(fn){const [ox,oy,oz]=boxOrigin(),{w,h,d}=ST,l=[];for(let y=0;y<h;y++)for(let z=0;z<d;z++)for(let x=0;x<w;x++){const id=fn(x,y,z,w,h,d);if(id!==null)l.push([ox+x,oy+y,oz+z,id]);}return l;}
+const MK_TOKEN=(()=>{let t=null;try{t=localStorage.getItem('gf_market_token');}catch(e){}if(!t){t=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('gf_market_token',t);}catch(e){}}return t;})();
+function openStudio(t){
+ if(G.mode!=='creative'){toast('Structure Core works in Creative mode');return;}
+ ST.core={x:t.x,y:t.y,z:t.z};showScreen('studio');exitLock();renderStudio();loadMarket();
+}
+function renderStudio(){
+ const el=$('sStudio');
+ el.innerHTML='<h2>Structure Studio</h2><div class="panel"><div class="lbl">Build area next to the core (width × height × depth)</div>'+
+ '<div class="row"><input id="stW" type="number" min="1" max="64"> × <input id="stH" type="number" min="1" max="64"> × <input id="stD" type="number" min="1" max="64"><button class="btn sm" id="stSize">Set size</button></div>'+
+ '<div class="row"><button class="btn sm" id="stRoom">Room (held block)</button><button class="btn sm" id="stFill">Fill</button><button class="btn sm" id="stClear">Clear</button><button class="btn sm" id="stUndo">Undo</button></div>'+
+ '<div class="lbl">Structure code (also works in chat: /build CODE)</div><textarea id="stCode" rows="3" placeholder="GFS1...."></textarea>'+
+ '<div class="row"><button class="btn sm" id="stExport">Export area</button><button class="btn sm" id="stCopy">Copy</button><select id="stRot"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select><label><input type="checkbox" id="stAir"> replace air</label><button class="btn sm go" id="stImport">Place at core</button></div>'+
+ '<div class="lbl">Marketplace (codes are open: anyone can copy them)</div>'+
+ '<div class="row"><input id="stName" placeholder="Build name" maxlength="32"><input id="stAuthor" placeholder="Author" maxlength="16"><button class="btn sm" id="stPublish">Publish</button></div><div id="stMarket">Loading…</div>'+
+ '<button class="btn go" id="stClose">Close</button></div>';
+ $('stW').value=ST.w;$('stH').value=ST.h;$('stD').value=ST.d;$('stAuthor').value=G.name||'';
+ const on=(id,f)=>{$(id).onclick=f;};
+ on('stClose',()=>resume());
+ on('stSize',()=>{const c=v=>Math.max(1,Math.min(64,parseInt(v)||1));ST.w=c($('stW').value);ST.h=c($('stH').value);ST.d=c($('stD').value);try{localStorage.setItem('gf_core_size',JSON.stringify([ST.w,ST.h,ST.d]));}catch(e){}toast('Build area '+ST.w+'×'+ST.h+'×'+ST.d);});
+ on('stRoom',()=>{const id=heldBlock();if(ST.w<3||ST.h<3||ST.d<3){toast('Room needs at least 3×3×3');return;}
+  sApply(boxCells((x,y,z,w,h,d)=>{if(x===(w>>1)&&z===0&&y>=1&&y<=2)return 0;return(x===0||x===w-1||z===0||z===d-1||y===0||y===h-1)?id:0;}),'Room');});
+ on('stFill',()=>{const id=heldBlock();sApply(boxCells(()=>id),'Fill');});
+ on('stClear',()=>{sApply(boxCells(()=>0),'Clear');});
+ on('stUndo',()=>{const u=ST.undo.pop();if(!u){toast('Nothing to undo');return;}sApply(u,'Undo',true);});
+ on('stExport',()=>{const st=sCapture();if(!st){toast('The build area is empty');return;}const c=sEncode(st.w,st.h,st.d,st.cells);$('stCode').value=c;try{navigator.clipboard.writeText(c);}catch(e){}toast('Code exported ('+c.length+' chars)');});
+ on('stCopy',()=>{const c=$('stCode');c.select();try{navigator.clipboard.writeText(c.value);toast('Copied');}catch(e){document.execCommand('copy');}});
+ on('stImport',()=>{const st=sDecode($('stCode').value);if(!st){toast('Invalid or unsafe code');return;}const [ox,oy,oz]=boxOrigin();sApply(sPlan(st,ox,oy,oz,+$('stRot').value,$('stAir').checked),'Placed');});
+ on('stPublish',async()=>{const st=sDecode($('stCode').value);if(!st){toast('Export or paste a valid code first');return;}
+  const name=$('stName').value.trim();if(name.length<3){toast('Give your build a name');return;}
+  try{const r=await fetch('/api/market',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,author:$('stAuthor').value,code:$('stCode').value.trim(),w:st.w,h:st.h,d:st.d,blocks:st.blocks,token:MK_TOKEN})});const j=await r.json();toast(j.ok?'Published!':(j.error||'Could not publish'));if(j.ok)loadMarket();}catch(e){toast('Marketplace offline');}});
+}
+async function loadMarket(){
+ const box=$('stMarket');if(!box)return;
+ try{
+  const list=await (await fetch('/api/market',{headers:{'x-token':MK_TOKEN}})).json();box.textContent='';
+  if(!list.length){box.textContent='No builds yet. Publish the first one!';return;}
+  const getCode=async m=>(await (await fetch('/api/market/'+m.id)).json()).code;
+  for(const m of list){
+   const row=document.createElement('div');row.className='mk';const info=document.createElement('span');info.textContent=m.name+' · '+m.author+' · '+m.w+'×'+m.h+'×'+m.d+' · '+m.blocks+' blocks';row.appendChild(info);
+   const btn=(label,f)=>{const b=document.createElement('button');b.className='btn sm';b.textContent=label;b.onclick=f;row.appendChild(b);};
+   btn('Place',async()=>{try{const st=sDecode(await getCode(m));if(!st){toast('Bad code');return;}const [ox,oy,oz]=boxOrigin();sApply(sPlan(st,ox,oy,oz,+$('stRot').value,$('stAir').checked),m.name);}catch(e){toast('Download failed');}});
+   btn('Code',async()=>{try{const c=await getCode(m);$('stCode').value=c;try{navigator.clipboard.writeText(c);}catch(e){}toast('Code loaded');}catch(e){toast('Download failed');}});
+   if(m.mine)btn('Delete',async()=>{try{await fetch('/api/market/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m.id,token:MK_TOKEN})});loadMarket();}catch(e){}});
+   box.appendChild(row);
+  }
+ }catch(e){box.textContent='Marketplace offline';}
+}
 function submitChat(){
  const text=chatInput.value.trim();
- if(text){if(text[0]==='/')runCommand(text);else if(net.ready&&net.inWorld)net.send({type:'chat',message:text});else addChat(G.name,text);}
+ if(text){if(/^\/build\s/i.test(text))buildAtFeet(text.slice(7));else if(text[0]==='/')runCommand(text);else if(net.ready&&net.inWorld)net.send({type:'chat',message:text});else addChat(G.name,text);}
  closeChat();
 }
 function setMode(m){
@@ -5925,6 +6061,7 @@ function interact(dt){
  }else{mining.key=null;mining.t=0;mineEl.style.display='none';}
  if(mouse.rp){const hi=heldItemId();if(hi>=100&&!(ITEMS[hi]&&ITEMS[hi].food))HELD.swing=Math.max(HELD.swing,.7);}
  if(mouse.r&&t){const bid=getVoxel(t.x,t.y,t.z);
+  if(mouse.rp&&!P.sneak&&bid===CORE){mouse.r=mouse.rp=mouse.lp=false;openStudio(t);return;}
   if(mouse.rp&&!P.sneak&&(bid===31||(G.mode==='survival'&&bid===30))){mouse.r=false;mouse.rp=false;mouse.lp=false;openInventory(bid===30?'table':'furnace');return;}
   if(mouse.rp||placeCd.t<=0){doPlace(t);placeCd.t=.2;}}
  mouse.lp=mouse.rp=false;
@@ -6052,6 +6189,7 @@ function handleNet(m){
   case 'player_leave':{const r=net.remotes.get(m.id);if(r){disposeAvatar(r.av);net.remotes.delete(m.id);}break;}
   case 'player_hurt':receivePlayerHit(m);break;
   case 'player_respawn':if(String(m.id)===String(net.id)){G.hp=20;G.dead=false;lastHearts='';}break;
+  case 'structure':applyRemoteStructure(m.blocks);break;
   case 'block_edit':if(Number.isInteger(m.x)&&Number.isInteger(m.y)&&Number.isInteger(m.z)&&Number.isInteger(m.id)&&m.id>=0&&m.id<=NB&&inBounds(m.x,m.y,m.z)){if(m.id===WATER)addWaterNet(m.x,m.y,m.z,FULL);else{setEdit(m.x,m.y,m.z,m.id,true);rebuildAt(m.x,m.z);}}break;
   case 'water_add':if(Number.isInteger(m.x)&&Number.isInteger(m.y)&&Number.isInteger(m.z)&&Number.isInteger(m.v)&&m.v>0&&m.v<=FULL&&inBounds(m.x,m.y,m.z))addWaterNet(m.x,m.y,m.z,m.v);break;
   case 'chat':addChat(m.name,m.message,!m.name);break;
@@ -6137,6 +6275,7 @@ function frame(now){
 // Player and hands follow the light where you stand: day/night, caves, torches, night vision.
 const HANDLIGHT={};
 function drawPlayerLight(dt){
+ updateCoreBox();
  if(!G.playing)return;
  for(const av of activeAvatars){
   const l=av.ls||(av.ls={});l.x=av.g.position.x;l.y=av.g.position.y;l.z=av.g.position.z;
@@ -6181,6 +6320,7 @@ chatInput.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')
 addEventListener('keydown',e=>{
  if(e.target&&e.target.tagName==='INPUT')return;
  K[e.code]=true;if(!G.playing)return;
+ if(G.screen==='studio'){if(e.code==='Escape'){e.preventDefault();resume();}return;}
  if(G.screen==='inv'){if(e.code==='KeyE'||e.code==='Escape'){e.preventDefault();closeInventory();}return;}
  if(G.screen!=='game')return;
  const now=performance.now();

@@ -6,9 +6,39 @@ const VERSION='5.6.1',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirn
 const MAX_ID=63,MIN_Y=-200,MAX_Y=128,LIMIT=8000,MAX_EDITS=200000,DAY_LEN=600,REACH=10;
 const TORCH_MIN=32,TORCH_MAX=36,WATER=10; // ids that never trap a player
 
+// ---- marketplace: creators publish structure codes (open text, anyone can copy them) ----
+const crypto=require('crypto'),MARKET=path.join(__dirname,'market.json');
+let market=[];try{market=JSON.parse(fs.readFileSync(MARKET,'utf8'));}catch{}
+const saveMarket=()=>{try{fs.writeFileSync(MARKET+'.tmp',JSON.stringify(market));fs.renameSync(MARKET+'.tmp',MARKET);}catch(e){console.error('market save failed',e.message);}};
+const hashTok=t=>crypto.createHash('sha256').update(String(t||'')).digest('hex');
+const clean=(v,n)=>String(v||'').replace(/[<>\u0000-\u001f\u007f]/g,'').trim().slice(0,n);
+const postLog=new Map(),jsonOut=(res,code,o)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(o));};
+function readJson(req,res,cb){let n=0;const parts=[];req.on('data',c=>{n+=c.length;if(n>250000){jsonOut(res,413,{error:'Too large'});req.destroy();return;}parts.push(c);});
+ req.on('end',()=>{let j;try{j=JSON.parse(Buffer.concat(parts).toString());}catch{return jsonOut(res,400,{error:'Bad request'});}cb(j||{});});}
+function api(req,res,pathname){
+ const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim(),me=hashTok(req.headers['x-token']);
+ if(req.method==='GET'&&pathname==='/api/market')return jsonOut(res,200,market.slice(-300).reverse().map(({code,owner,...m})=>({...m,mine:owner===me})));
+ const one=pathname.match(/^\/api\/market\/([a-z0-9]+)$/);
+ if(req.method==='GET'&&one){const e=market.find(x=>x.id===one[1]);return e?jsonOut(res,200,{code:e.code}):jsonOut(res,404,{error:'Not found'});}
+ if(req.method==='POST'&&pathname==='/api/market')return readJson(req,res,j=>{
+  const now=Date.now(),log=(postLog.get(ip)||[]).filter(t=>now-t<600000);if(log.length>=3)return jsonOut(res,429,{error:'Slow down: 3 uploads per 10 minutes'});
+  const name=clean(j.name,32),author=clean(j.author,16)||'Anonymous',code=String(j.code||'');
+  if(name.length<3)return jsonOut(res,400,{error:'Name too short'});
+  if(!/^GFS1\.[A-Za-z0-9_-]+$/.test(code)||code.length>150000)return jsonOut(res,400,{error:'Invalid structure code'});
+  if(typeof j.token!=='string'||j.token.length<16)return jsonOut(res,400,{error:'Missing token'});
+  const dim=v=>Number.isInteger(v)&&v>=1&&v<=64,blocks=j.blocks;
+  if(!dim(j.w)||!dim(j.h)||!dim(j.d)||!Number.isInteger(blocks)||blocks<1||blocks>30000)return jsonOut(res,400,{error:'Bad size'});
+  if(market.some(x=>x.code===code))return jsonOut(res,409,{error:'This build is already published'});
+  const id=crypto.randomBytes(5).toString('hex');log.push(now);postLog.set(ip,log);
+  market.push({id,name,author,w:j.w,h:j.h,d:j.d,blocks,at:now,owner:hashTok(j.token),code});if(market.length>500)market.shift();saveMarket();jsonOut(res,200,{ok:true,id});});
+ if(req.method==='POST'&&pathname==='/api/market/delete')return readJson(req,res,j=>{
+  const i=market.findIndex(x=>x.id===String(j.id)&&x.owner===hashTok(j.token));if(i<0)return jsonOut(res,404,{error:'Not yours or not found'});market.splice(i,1);saveMarket();jsonOut(res,200,{ok:true});});
+ jsonOut(res,404,{error:'Not found'});
+}
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.fbx':'application/octet-stream'};
 const server=http.createServer((req,res)=>{
  let pathname;try{pathname=decodeURIComponent((req.url||'/').split('?')[0]);}catch{res.writeHead(400);return res.end('Bad request');}
+ if(pathname.startsWith('/api/'))return api(req,res,pathname);
  if(pathname==='/'||pathname==='/index.html')pathname='/index.html';
  const file=path.resolve(__dirname,'.'+pathname);
  if(file!==path.resolve(__dirname,'index.html')&&!file.startsWith(path.resolve(__dirname)+path.sep)){res.writeHead(403);return res.end('Forbidden');}
@@ -100,6 +130,17 @@ wss.on('connection',ws=>{
    p.tokens=Math.min(40,p.tokens+(now-p.tokAt)/1000*40);p.tokAt=now;if(p.tokens<1)return;p.tokens--;
    const s=p.state,dx=x-s.x,dy=y+.5-(s.y+1.62),dz=z-s.z;if(dx*dx+dy*dy+dz*dz>REACH*REACH+25)return;
    broadcast({type:'water_add',x,y,z,v},ws);
+  }
+  else if(m.type==='structure'&&p.inWorld){ // creative-only bulk placement from the Structure Core / /build
+   const b=m.blocks;if(!Array.isArray(b)||b.length%4||b.length>4*6000||p.state.mode!=='creative')return;
+   p.sTok=Math.min(8,(p.sTok===undefined?8:p.sTok)+(now-(p.sAt||now))/1000*.5);p.sAt=now;if(p.sTok<1)return;p.sTok--;
+   const out=[];
+   for(let i=0;i<b.length;i+=4){const x=b[i],y=b[i+1],z=b[i+2],bid=b[i+3];
+    if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||!Number.isSafeInteger(z)||!Number.isInteger(bid)||bid<0||bid>MAX_ID||bid===WATER)continue;
+    if(Math.abs(x)>LIMIT||Math.abs(z)>LIMIT||y<MIN_Y||y>=MAX_Y||Math.abs(x-p.state.x)>100||Math.abs(z-p.state.z)>100)continue;
+    edits.set(x+','+y+','+z,{x,y,z,id:bid});out.push(x,y,z,bid);}
+   if(!out.length)return;dirty=true;while(edits.size>MAX_EDITS)edits.delete(edits.keys().next().value);
+   broadcast({type:'structure',blocks:out},ws);
   }
   else if(m.type==='block_edit'&&p.inWorld){
    const x=Number(m.x),y=Number(m.y),z=Number(m.z),bid=Number(m.id);
