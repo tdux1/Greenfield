@@ -4057,8 +4057,39 @@ function stoneOrOre(x,y,z,h){
  if(y>=h-4)return 3;const o=vhash(x*31+y*977+5,z*17-y*613);if(o>.0352)return 3;
  if(o<.0012)return y<0?16:3;if(o<.0022)return y<h-6?17:3;if(o<.0042)return y<1?15:3;if(o<.0082)return y<2?14:3;if(o<.0112)return y<3?13:3;if(o<.0212)return 12;return 11;
 }
+// ---- built-in structures: the villager watch tower (a creator build, 9x10x9) is generated in the wild ----
+const TOWER_CODE='GFS1.CQoJFwoICBcBCAgXAQgIFwEICBcBCAgXAQgIFwEICBcKCAcXAQAGHwIIARcBAAcIAQAICAEXAQAHCAEABhcCCAEXAQAFCAMACAgBFwEIBxcCCAISAwgCFwEABh8CCAEXAQAHCAEACAgBFwEABRcCCAEABggDFwEABwgBAAgIARcBCAcXAggCEgMIAhcBAAYIARMBCAEXAQAHCAEABhcCCAEXAQAFCAMACAgBFwEABwgBAAgIARcBCAcXAggCEgMIAhcBAAYIARMBCAEXAQAFFwIIAQAGCAMXAQAHCAEACAgBFwEABwgBAAgIARcBCAcXAggCEgMIAhcBAAEIAhcBCAIXAggBFwEAAhcBAAIIAwADFwEABAgBFwEAAhcBAAQIAQADFwEABAgBFwEAAhcBAAQIAQADFwEABAgBFwEIBxcCCAcXASEBCAgXAQgFAAIIASEBCAUAAggBFwEIBQACCAEhAQgFAAIIARcBCAUAAggBIQEIBQABIQEIARcBCAcXCwgFAAIXAggBAAYXAggBAAYXAggBAAYXAggBAAYXAggBAAYXAggHFwsYBxcBGAEABxgCAAcYAgAHGAIABxgCAAcYAgAHGAIABxgBFwEYBxcBGAEAARgBAAEYAQABGAEAARgBAAkYAQAHGAEACRgBAAcYAQAJGAEABxgBAAkYAQABGAEAARgBAAEYAQABGAE';
+const TOWER=(()=>{
+ const b=Uint8Array.from(atob(TOWER_CODE.slice(5).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),w=b[0],h=b[1],d=b[2],cells=new Uint8Array(w*h*d);
+ let p=3,i=0;while(p<b.length&&i<cells.length){const v=b[p++];let r=0,sh=0,c;do{c=b[p++];r|=(c&127)<<sh;sh+=7;}while(c&128);cells.fill(v,i,i+r);i+=r;}
+ const TD=[null,[1,0],[-1,0],[0,1],[0,-1]],out=[];
+ for(let rot=0;rot<4;rot++){ // four quarter-turns so towers do not all face the same way
+  const nw=rot%2?d:w,nd=rot%2?w:d,c=new Uint8Array(nw*h*nd);
+  for(let y=0;y<h;y++)for(let z=0;z<d;z++)for(let x=0;x<w;x++){let v=cells[(y*d+z)*w+x];if(!v)continue;let px=x,pz=z,cw=w,cd=d;
+   for(let r=0;r<rot;r++){const t=cd-1-pz;pz=px;px=t;const q=cw;cw=cd;cd=q;}
+   if(v>TORCH&&v<=TORCH+4){let dr=TD[v-TORCH];for(let r=0;r<rot;r++)dr=[-dr[1],dr[0]];v=TORCH+TD.findIndex(a=>a&&a[0]===dr[0]&&a[1]===dr[1]);}
+   c[(y*nd+pz)*nw+px]=v;}
+  out.push({w:nw,h,d:nd,cells:c});}
+ return out;
+})();
+const TCELL=192,TCACHE=new Map(),TLAST={x:1e9,z:1e9,t:null};
+function thash(a,b,s){let h=(Math.imul(a,374761393)+Math.imul(b,668265263)+Math.imul(s,1274126177))|0;h=Math.imul(h^(h>>>13),1274126177);return(((h^(h>>>16))>>>0)/4294967296);}
+function towerIn(cx,cz){ // at most one tower per 192x192 region, only on flat dry land away from spawn and cities
+ const k=cx*100003+cz;let t=TCACHE.get(k);if(t!==undefined)return t;t=null;
+ if(thash(cx,cz,1)<.4){
+  const T=TOWER[Math.floor(thash(cx,cz,2)*4)],x0=cx*TCELL+24+Math.floor(thash(cx,cz,3)*(TCELL-48-T.w)),z0=cz*TCELL+24+Math.floor(thash(cx,cz,4)*(TCELL-48-T.d));
+  let ok=Math.hypot(x0+T.w/2,z0+T.d/2)>70,lo=1e9,hi=-1e9;
+  for(const dx of [-2,T.w>>1,T.w+1])for(const dz of [-2,T.d>>1,T.d+1]){if(!ok)break;const x=x0+dx,z=z0+dz;if(cityOf(x,z)||isCityCol(x,z)){ok=false;break;}const h=colH(x,z);if(h<lo)lo=h;if(h>hi)hi=h;}
+  if(ok&&lo>SEA+2&&hi-lo<=4)t={x0,z0,x1:x0+T.w,z1:z0+T.d,y0:hi,T};
+ }
+ if(TCACHE.size>4000)TCACHE.clear();TCACHE.set(k,t);return t;
+}
+function towerAt(x,z){const cx=Math.floor(x/TCELL),cz=Math.floor(z/TCELL);if(cx!==TLAST.x||cz!==TLAST.z){TLAST.x=cx;TLAST.z=cz;TLAST.t=towerIn(cx,cz);}const t=TLAST.t;return t&&x>=t.x0&&x<t.x1&&z>=t.z0&&z<t.z1?t:null;}
+function towerNear(x0,z0,x1,z1){for(let cx=Math.floor(x0/TCELL);cx<=Math.floor(x1/TCELL);cx++)for(let cz=Math.floor(z0/TCELL);cz<=Math.floor(z1/TCELL);cz++){const t=towerIn(cx,cz);if(t&&t.x1>x0&&t.x0<x1&&t.z1>z0&&t.z0<z1)return true;}return false;}
 function baseVoxel(x,y,z){
  const h=colH(x,z);
+ const tw=towerAt(x,z);
+ if(tw){const T=tw.T,ty=y-tw.y0;if(ty>=0&&ty<T.h)return T.cells[(ty*T.d+(z-tw.z0))*T.w+(x-tw.x0)];if(ty>=T.h&&ty<T.h+12)return 0;if(ty<0&&y>=h)return 7;}
  if(isCityCol(x,z)){const cc=cityCol(x,z);if(y>=h-1)return y>=cc.top&&y>h-1?0:cityVoxel(cc,x,y,z);if(y>=h-4)return 3;if(y>=h-14)return stoneOrOre(x,y,z,h);}
  if(y<h){if(carved(x,y,z,h))return 0;const beach=h<=SEA+1;if(y===h-1)return beach?4:1;if(y>=h-4)return beach?4:2;return stoneOrOre(x,y,z,h);}
  if(y<=SEA)return WATER;
@@ -4248,6 +4279,7 @@ function packMesh(a){
 function lightNear(cx,cz){
  const x0=cx*CSIZE-14,z0=cz*CSIZE-14,x1=x0+CSIZE+28,z1=z0+CSIZE+28;
  for(const [k,id] of W.edits){if(!BLOCKS[id]||!BLOCKS[id].light)continue;const e=vdec(k);if(e[0]>=x0&&e[0]<x1&&e[2]>=z0&&e[2]<z1)return true;}
+ if(towerNear(x0,z0,x1,z1))return true;
  for(let x=x0;x<=x1;x+=11)for(let z=z0;z<=z1;z+=11){const h=colRaw(x,z);if(h!==Math.floor(h))return true;}
  return false;
 }
