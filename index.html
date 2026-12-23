@@ -17,10 +17,19 @@ button,input{font-family:var(--f)}
 #mine{position:absolute;left:50%;top:calc(50% + 22px);width:60px;height:6px;margin-left:-30px;background:rgba(0,0,0,.6);border:1px solid #000;display:none}
 #mine i{display:block;height:100%;width:0;background:#fff}
 #stats{position:absolute;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:362px;margin-left:-181px;display:flex;justify-content:space-between;align-items:flex-end;height:22px}
-#hearts,#air{display:flex;gap:1px}
-#air{flex-direction:row-reverse}
-.heart{width:18px;height:18px;font-size:19px;line-height:18px;text-align:center;color:#3a0b0b;text-shadow:1px 1px #000}
-.heart.f{color:#e1262b}.heart.h{background:linear-gradient(90deg,#e1262b 50%,#3a0b0b 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#hearts,#food{display:flex;gap:1px}
+#food{flex-direction:row-reverse}
+#air{position:absolute;right:0;bottom:24px;display:flex;flex-direction:row-reverse}
+.heart,.drum{width:17px;height:17px;image-rendering:pixelated;background:center/contain no-repeat}
+.heart{background-image:var(--h0)}.heart.f{background-image:var(--h1)}.heart.h{background-image:var(--h2)}
+.drum{background-image:var(--d0)}.drum.f{background-image:var(--d1)}.drum.h{background-image:var(--d2)}
+#food.hungry .drum.f{background-image:var(--g1)}#food.hungry .drum.h{background-image:var(--g2)}
+#food.hungry{animation:hshake .5s linear infinite}
+#hearts.low{animation:hshake .9s linear infinite}
+@keyframes hshake{0%,100%{transform:translate(0,0)}25%{transform:translate(1px,-1px)}50%{transform:translate(-1px,0)}75%{transform:translate(0,1px)}}
+#hungry{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(transparent 42%,rgba(95,140,25,.55));transition:opacity .8s}
+body.hungry #hungry{opacity:1;animation:hpulse 2.4s ease-in-out infinite}
+@keyframes hpulse{0%,100%{opacity:.45}50%{opacity:1}}
 .bub{width:14px;height:14px;margin:2px 1px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#8fd3ff 60%,#3b7fb8);border:1px solid #1d4f7a}
 #hotbar{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;padding:3px;background:rgba(0,0,0,.5);border:3px solid #1b1b1b;pointer-events:auto}
 .slot:hover{border-color:#fff}#invTip{position:fixed;z-index:30;pointer-events:none;display:none;background:#100010ee;border:2px solid #3a1a5a;color:#fff;padding:3px 8px;font:12px var(--f);white-space:nowrap}
@@ -79,7 +88,7 @@ h2{margin:0 0 14px;text-align:center;font-size:20px;text-shadow:2px 2px #3f3f3f}
 .skin-layout{display:grid;grid-template-columns:1fr 1.2fr;gap:14px;align-items:center;margin:14px 0}.skin-preview{background:rgba(0,0,0,.35);border:2px solid #222;padding:14px;text-align:center;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center}.skin-player{width:104px;height:132px;display:grid;place-items:center;background:linear-gradient(135deg,#555,#222);border:2px solid #111;overflow:hidden}.skin-player img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}.skin-caption{font-size:12px;margin-top:8px}.skin-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}.skin-choice{background:#333;border:2px solid #111;color:#fff;padding:6px;font:12px var(--f);cursor:pointer;display:flex;align-items:center;gap:7px}.skin-choice.selected{border-color:#fff;background:#526b45}.skin-choice img{width:38px;height:38px;object-fit:contain;image-rendering:pixelated;background:#777}.skin-upload{grid-column:1/-1;margin:0}.skin-help{grid-column:1/-1;color:#ccc;font-size:10px;text-align:center;line-height:1.4}.skin-choice span{font-weight:bold}@media(max-width:430px){.skin-layout{grid-template-columns:1fr}.skin-preview{min-height:130px}.skin-player{height:100px}}
 </style></head><body>
 <canvas id="gl"></canvas>
-<div id="wet"></div><div id="hurt"></div>
+<div id="wet"></div><div id="hurt"></div><div id="hungry"></div>
 <div id="hud">
  <div id="cross"></div><div id="mine"><i></i></div>
  <div id="stats"><div id="hearts"></div><div id="air"></div><div id="food"></div></div>
@@ -5515,7 +5524,7 @@ function applySettings(){
 const P={x:0,y:20,z:0,vx:0,vy:0,vz:0,h:STAND_H,yaw:0,pitch:0,onGround:false,sneak:false,sprint:false,flying:false,hitX:false,hitZ:false,eyeSm:EYE,bobPh:0,fallPeak:0,fovK:0};
 const G={mode:'creative',hp:20,air:10,food:20,screen:'title',playing:false,cam:0,dead:false,spawn:{x:0,z:3,yaw:0},name:'Steve',hurtT:0,regenT:0,drownT:0,wasInWater:false,optFrom:'title',target:null};
 const K={},mouse={l:false,r:false,lp:false,rp:false},mining={key:null,t:0,cd:0,pulse:0},placeCd={t:0};
-let locked=false,sprintToggle=false,lastSpace=0,lastW=0;
+let locked=false,sprintToggle=false,lastSpace=0,lastW=0,hungerMsgT=0;
 const REACH=5;
 // inventory: survival uses `inv` (stacks, auto-collected), creative uses an infinite `creativeBar`
 const inv=Array(33).fill(null),creativeBar=[1,2,3,4,5,6,7,8,TORCH];let sel=0;
@@ -5645,15 +5654,34 @@ function drawOffSlot(){
 }
 ATLAS.onload.push(refreshHotbar);
 function select(i,quiet){sel=((i%9)+9)%9;refreshHotbar();const it=slotItem(sel);if(!quiet){$('hotbarName').textContent=it?nameOf(it.id):'';hbNameT=1.6;}}
-let lastHearts='',lastAir='',lastFood=-1;
+let lastHearts='',lastAir='';
+// pixel-art HUD icons, drawn once into data URIs
+(function(){
+ const draw=(rows,pal,half)=>{const c=document.createElement('canvas');c.width=c.height=9;const g=c.getContext('2d');
+  rows.forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch==='.')return;let col=pal[ch];if(half&&x>=5&&pal[ch+'e'])col=pal[ch+'e'];g.fillStyle=col;g.fillRect(x,y,1,1);}));return 'url('+c.toDataURL()+')';};
+ const HEART=['..##.##..','.#rr#rr#.','#rRrrrrr#','#rRrrrrr#','#rrrrrrr#','.#rrrrr#.','..#rrr#..','...#r#...','....#....'];
+ const DRUM=['...####..','..#mmmm#.','.#mMmmmm#','.#mMmmmm#','.#mmmmmm#','..#mmmm#.','.#b#mm#..','#bb#.##..','.##......'];
+ const hp={'#':'#2a0707',r:'#e1262b',re:'#4a1111',R:'#ff8f8f',Re:'#4a1111'},hpE={'#':'#2a0707',r:'#4a1111',R:'#4a1111'};
+ const dr={'#':'#2b160a',m:'#c7773a',me:'#4a3322',M:'#f0a45c',Me:'#4a3322',b:'#f1e6c8',be:'#8a8270'},drE={'#':'#2b160a',m:'#4a3322',M:'#4a3322',b:'#8a8270'};
+ const gr={'#':'#1d2a0a',m:'#6f8a3a',me:'#3a4422',M:'#9bb25a',Me:'#3a4422',b:'#cfd8a8',be:'#7a8060'};
+ const st=document.documentElement.style;
+ st.setProperty('--h0',draw(HEART,hpE));st.setProperty('--h1',draw(HEART,hp));st.setProperty('--h2',draw(HEART,hp,true));
+ st.setProperty('--d0',draw(DRUM,drE));st.setProperty('--d1',draw(DRUM,dr));st.setProperty('--d2',draw(DRUM,dr,true));
+ st.setProperty('--g1',draw(DRUM,gr));st.setProperty('--g2',draw(DRUM,gr,true));
+})();
+const HUNGRY_BELOW=6; // fewer than 3 drumsticks
 function drawStats(){
- const surv=G.mode==='survival';$('stats').style.display=surv?'flex':'none';if(!surv)return;
+ const surv=G.mode==='survival';$('stats').style.display=surv?'flex':'none';
+ const hungry=surv&&G.playing&&!G.dead&&G.food<HUNGRY_BELOW;document.body.classList.toggle('hungry',hungry);
+ if(!surv)return;
  const hp=Math.max(0,Math.ceil(G.hp)),key=hp+'';
- if(key!==lastHearts){lastHearts=key;let h='';for(let i=0;i<10;i++){const v=hp-i*2;h+=`<div class="heart ${v>=2?'f':v===1?'h':''}">&#9829;</div>`;}$('hearts').innerHTML=h;}
+ if(key!==lastHearts){lastHearts=key;let h='';for(let i=0;i<10;i++){const v=hp-i*2;h+=`<div class="heart ${v>=2?'f':v===1?'h':''}"></div>`;}$('hearts').innerHTML=h;$('hearts').classList.toggle('low',hp>0&&hp<=6);}
  const b=G.air<10?Math.ceil(Math.max(0,G.air)):0,ak=b+'';
  if(ak!==lastAir){lastAir=ak;let h='';for(let i=0;i<b;i++)h+='<div class="bub"></div>';$('air').innerHTML=h;}
- const food=Math.max(0,Math.ceil(G.food));if(food!==lastFood){lastFood=food;$('food').textContent='Food '+food+'/20';$('food').style.cssText='font:12px monospace;color:#f4d58a;text-shadow:1px 1px #000;margin-left:8px;white-space:nowrap';}
+ const food=Math.max(0,Math.ceil(G.food)),fk=food+(hungry?'h':'');
+ if(fk!==lastFoodKey){lastFoodKey=fk;let h='';for(let i=0;i<10;i++){const v=food-i*2;h+=`<div class="drum ${v>=2?'f':v===1?'h':''}"></div>`;}$('food').innerHTML=h;$('food').classList.toggle('hungry',hungry);$('food').title='Hunger '+food+'/20';}
 }
+let lastFoodKey='';
 // ----- creative picker, crafting (hand + crafting table), furnace -----
 const LOGS=[5,22,23],PLANKS=[8,29];
 // ---- crafting: shaped recipes (placement matters, mirrored allowed) and shapeless lists ----
@@ -6190,7 +6218,9 @@ function step(dt){
  if(shift&&!P.flying)P.sneak=true;else if(P.sneak&&!boxHits(P.x,P.y,P.z,STAND_H))P.sneak=false;
  P.h=P.sneak?SNEAK_H:STAND_H;
  if(fz<=0)sprintToggle=false;
- P.sprint=inp&&(down('ShiftLeft')||down('ShiftRight')||down('ControlLeft')||down('ControlRight')||sprintToggle)&&fz>0&&!P.sneak;
+ const tooHungry=G.mode==='survival'&&G.food<HUNGRY_BELOW,wantRun=inp&&(down('ShiftLeft')||down('ShiftRight')||down('ControlLeft')||down('ControlRight')||sprintToggle)&&fz>0&&!P.sneak;
+ if(tooHungry&&wantRun){sprintToggle=false;if(performance.now()>hungerMsgT){hungerMsgT=performance.now()+4000;toast('You are too hungry to run. Eat something!');}}
+ P.sprint=wantRun&&!tooHungry;
  const inW=bodyInWater(P),headW=eyeInWater(P,EYE);
  const speed=P.flying?(P.sprint?19:10.5):inW?(P.sprint?4.4:3.1):P.sneak?1.35:P.sprint?5.7:4.3;
  const sn=Math.sin(P.yaw),cs=Math.cos(P.yaw);
