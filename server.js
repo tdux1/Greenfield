@@ -59,6 +59,12 @@ function save(){if(!dirty)return;dirty=false;try{fs.writeFileSync(SAVE+'.tmp',JS
 setInterval(save,10000);
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{dirty=true;save();process.exit(0);});
 
+// everybody in the world asleep -> skip to morning and wake them
+function checkSleep(){
+ const l=inWorld();if(!l.length||!l.every(([,q])=>q.state.sleep))return;
+ clockBase=1000/24000;clockAt=Date.now();dirty=true;for(const [,q] of l)q.state.sleep=false;
+ broadcast({type:'time',t:clockBase});broadcast({type:'wake'});systemChat('Everyone slept. Good morning!');
+}
 const send=(ws,d)=>{if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<4*1024*1024)ws.send(JSON.stringify(d));};
 const inWorld=()=>[...players.entries()].filter(([,p])=>p.inWorld);
 function broadcast(d,except){const s=JSON.stringify(d);for(const [ws,p] of players)if(p.inWorld&&ws!==except&&ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<512*1024)ws.send(s);}
@@ -93,9 +99,10 @@ wss.on('connection',ws=>{
    broadcast({type:'player_skin',id:p.id,skin:p.skin,skinData:p.skinData},ws);
   }
   else if(m.type==='state'&&p.inWorld&&m.state&&typeof m.state==='object'){
-   if(now-(p.lastState||0)<30)return;p.lastState=now;const s=m.state;
+   if(now-(p.lastState||0)<30)return;p.lastState=now;const s=m.state,wasSleep=!!p.state.sleep;
    p.state={x:num(s.x,LIMIT+64),y:num(s.y,500),z:num(s.z,LIMIT+64),yaw:num(s.yaw),pitch:num(s.pitch,4),sneak:!!s.sneak,fly:!!s.fly,
-    held:Number.isInteger(s.held)&&s.held>=0&&s.held<100000?s.held:0,off:Number.isInteger(s.off)&&s.off>=0&&s.off<100000?s.off:0,using:!!s.using,mode:s.mode==='creative'?'creative':'survival'};
+    held:Number.isInteger(s.held)&&s.held>=0&&s.held<100000?s.held:0,off:Number.isInteger(s.off)&&s.off>=0&&s.off<100000?s.off:0,using:!!s.using,sleep:!!s.sleep,mode:s.mode==='creative'?'creative':'survival'};
+   if(p.state.sleep!==wasSleep){const l=inWorld();if(p.state.sleep)systemChat(p.name+' is sleeping ('+l.filter(([,q])=>q.state.sleep).length+'/'+l.length+')');checkSleep();}
    broadcast({type:'player_state',player:pub(p)},ws);
   }
   else if(m.type==='player_attack'&&p.inWorld){
@@ -157,7 +164,7 @@ wss.on('connection',ws=>{
    broadcast({type:'block_edit',x,y,z,id:bid},ws);
   }
  });
- ws.on('close',()=>{players.delete(ws);if(p.inWorld){broadcast({type:'player_leave',id:p.id});systemChat(p.name+' left the game');presence();}});
+ ws.on('close',()=>{players.delete(ws);if(p.inWorld){broadcast({type:'player_leave',id:p.id});systemChat(p.name+' left the game');presence();checkSleep();}});
  ws.on('error',()=>{});
 });
 setInterval(()=>{for(const ws of wss.clients){if(!ws.isAlive){ws.terminate();continue;}ws.isAlive=false;try{ws.ping();}catch{}}},30000);

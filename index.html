@@ -4589,8 +4589,8 @@ self.onmessage=e=>{const m=e.data;
 }
 // ===================== BED (blocky model, 1x2 blocks) =====================
 // Two block ids per bed (foot + head) for each of 4 directions. The model is a 16x11x32 voxel grid built once and drawn as one mesh per bed.
-const BED={n:[16,11,32],pal:'e1e3e7cecdcdbdbcbdaeacada3968da37b5f8b72588e5c3f745a3c7e49325b4739514b44514942504b44504a44504a43504a4250473d4f494284392a7339267b2e2389241975261b64382c533821582814402b0e8d1f138c1d128a1d12881e13891c12861b12871913821c13831913801612741a13721211'.match(/.{6}/g).map(h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16)/255)),cells:null};
-BED.cells=(()=>{const b=Uint8Array.from(atob('EAsgCwIUAQAKEgEJAQsBGAElARQBAAoQARoBDAEVASUBCAEACg0BCgENAQoBFwIACgUBBwENASUBJAEADBkCAPACGAIXAQAKBwEWARsBIwEdAQoBAAobARUBGgEmAR0BHwEAChkCHAEKAQgBJgEACgsBCQEcAQwBEgEZAQAKCwEWAQsBDgEAASMBAAoPAQABEAEOAQABGAEACg4BAAEQAQsBJAEgAQAKAwEHAQwBHQIADAoBCAEA8AIZAQcBCQEACgMBFAEaAR8BAAEIAQAKGAEAAQsBIQEAAQoBAAogAQABFwEnAR0BJwEAChYBAAEXARoCGQEAChkBGAELAQ4BAAEiAQAKDwEAARABDAEAASUBAAoPAQABEAELASQBIgEACgQBBwEMASABHQEADAoBCQEA8AIZAQcBDAEACgUBCQEFAR8BAAEIAQAKCAEAAQYBHwEAARQBAAoLAQABBgEnARwBKAEACgkBBQEHARoDGQEHARkCGgEZAQsBCQEVARkCGAELAQ0BAAELAQwCEAIMARABEgEWARABAAENAQABEAEoAQABCwEOAQ8CEAEPAQwBEAEMARABDgEPAQABEAEaASYBGQEOAQ8BDgEQAwwEBwEMARABGAEmARMBEAMRARkBBwERARABEQEMARMBCwIWARkBDgEIAhsBJgEUAQ4BDwEMARABEQESARUBEQEWAggDGwIVAgcBEAEFAQQBBQEaAQ0BGQEIAQYCFAEnARsBGAEFAQQFCQERARUBHwEXAQYBHQEjARwBGwEEARwDBwEJARwBEQEJAQgBHQEJARcBGgIGARwBGgEJARkBCQEcAhEBFgEXAQsBBgEUAQoBFgEIARQBBgQIAQYBDAELAScBDAEYASUBJwEhASgBJgEoAiMBJgEoAR4BDQELARkBDgEYASYBIwEiAQwBGQEdARgBJwEdAw0BGQEUAQ8BJgIfAR0BFQEXARsCHwEdAw0BCQEnAQsBGAEeASYDHQEIASIBHgIdAhABCwEAARgBKAEmAigCJQEYASUBJgElASYCCwEZASgFJgIoASQBJgEoBBkBBwEnASABJwMgAQABIAMjASQBJgEoARcBCwEmASABJAEgBSEBIAEiAR0BIAEnARcBBwEmARgBDwEZASAEIQEgAyQBKAEXAQUBGAEMAR0BKAEmAScBJgEnASEBJgEnASQBJgEoARcBBgELAQkBKAEGARgBBgEoARQBCAEKARYBCgIWARQBBQEJAQoBDgEMAQkBGgEIAhwBCgEAARQBAAEZARQBCgEJAQ4BDAIOARoBBQEaAQsBHAEJAScBHAIWAQoBBwEMARwBCQEBAQMBBQIAAQMBBQEhAQUBCAEWAQYCCQEcAgUBAwECAQQBAgEDAQYBIQEDARcBFgEYAQgBCgEcARUBAwECAQUBBwECAgYBIQEFAQgBFAEbARoBGAEaAQUBAwEFAQYBAgQhAQYBJAEUASABCgEnARgBGwEDAQIGIQEFAQoBCAEfAQABCgEdASgBAwICAgMCAgEDAgABFAEAAggBCgEWAQQBAwECAQMBBAEDAgQBBQEAARQBGAEVAQoBCAEHAgYBBwEFAgYBBAEFAQkBHAEUAQoBCAQKAgYCCAMVAgoBCwEMAQAOEAEZAQAOEAEYAQAOEAEZAQAOEAEMAQAOEAEMAQAOEAIADhACAA4QAgAOEAIADhABDwEADhABDAEADhABDAEADhABDwEADhABDwEADhABDgEADhkBDgEADiUBDgEADiUBGAEADiUCAA4lASEBAA4lASEBAA4lAR8BAA4lAR8BAA4lAR8BAA4lAR8BAA4iAR4BAA4iAR4BAA4lAR8BAA4lAR8BAA4lARgBCAEJAQoBCQEZAQgBGgIbAQgBBgEkARwCGAEkAScDGAIkARYBBQMJARsCGAEZAQ8BAA4QAQ8BAA4QAQ8BAA4QAQ4BAA4QAgAOEAIADhABAA8QAQwBAA4QAQwBAA4QAgAOEAEPAQAOEAEADxACAA4QAQ4BAA4QAQwBAA4QAQ8BAA4ZAQwBAA4lAQ4BAA4iARgBAA4iASUBAA4iAgAOIgEhAQAOIgEfAQAOIgEhAQAOIgEADyIBHgEADiIBHgEADiIBHwEADiIBHgEADiIBHwEADiIBJgEIARQBCAEWAgYBFQEYARUBCAEXAR0BGgEAARgBFAEXAxYBIAEiARQBBQEEAgYBFgEbARgBGQEOAQAOEAEOAQAOEAEPAQAOEAEPAQAOEAIADgwBEAEADgwBEAEADhABDwEADhABDgEADhABGgEADhABGQEADhACAA4QAgAOEAIADhACAA4QAQ8BAA4VAQwBAA4lAQwBAA4iAQ0BAA4iASUBAA4fAQAPHwEhAQAOHwEhAQAOHwIADh8CAA4hAR8BAA4fAR4BAA4fAR4BAA4fAQAPIQEfAQAOIQEkAR0BJAEnAQABHQEoAiIBKAEfAR0BGwEAARUBFgIdARcCIAIXAQgBBAEDAQQBBgEiARsBIgELAQ4BAA4QAQwBAA4QAQ4BAA4QAQ8BAA4QAQ4BAA4QAQwBAA4LARABAA4QAQwBAA4LAQAPEgEaAQAOEAEbAQAOEAEZAQAOEAEOAQAOEAIADhABDgEADhABDgEADhUBDwEADiUBEAEADiIBGQEADiEBJQEADiEBIgEADh8BIQEADh8BIQEADh8CAA4fAR4BAA4fAQAPHgIADh4CAA4fAgAOIQEfAQAOIQEdBiYCHQIfASQBHAMWARcCFgEgAyQBBgEDAQQBBwEnARUBGAILAQ4BAA4QAQwBAA4QAQ8BAA4QAQwBAA4QAQ8BAA4QAgAOEAEMAQAOCwEQAQAOGwEPAQAOGgENAQAOEAELAQAOEAEVAQAOEAEOAQAOEAEADxABAA8NAQ8BAA4ZAQ8BAA4lARABAA4iASUBAA4iAQAPIQEiAQAOHwEhAQAOHwEgAQAOHwIADh8BHgEADh8BHgEADh8BHgEADh4BHQEADiABHgEADh8BHgEADh8BHQojAScBHAMWAQcCCgEJAQcBBQIHAQgBFQEYAScBGAIVARkBAgEEAQIBAwEEBAMCBwESARkCEgEZAQMBBgEHAQwCDgEPAggCCgEQAwsCFQEdARYBDAEOAg8BDQEXASQBGAENARABCwEWARkBEAESAQ0BGAEVAQ0BCwEKARsDCwEZARUCGQESAQwCFQEUARsBCQEIARwBGwEKAiYBFQIJARkBBgEJARgBIAEnAQcBCAEcARsBFAEKARYBGAEoARkBBwEWARQBIAEfASYBBgEHARoBHAIaAQgBGwIZAQQBFAEkASEBIAEoAQgCGgEcBhkBBAEIASABJwEiASYBBgEHAQkBCgIJAQcDCwEEAQgBJQEWASUBCgEFAQYBBQUUAScBGQEFARcBIwEWAQgCBAEDAQQFJgEgARkBBQEHASYBCgEIAgUBAQEDAQQDBQEmASABGQEEAhYBFQEZAQoBAgEBAgIBAwEEAQUBJgEgARkBBAIkARsBGAEVAQIBAQQDAQYBJgEgARkBBAInARYBBAEDAQEDBAEFAgcBKAIYAQYBCAEUARgBAQUIASMBJgEfASEBKAEnARUBCgEUAQoBAQMCAQMBBgEjAh0CKAElARgBGwEKAQgBAQICAQQCBwEmASMBHQIoASUBHAIVARgBAgEDAQQDCAElASMBHQEjASgBJgEcAxoBBQEEAgUBBAEKASYBJwEoAScCJAEbARwCGQEGAQgEBgMIAxQBJwEcAhUBBgEJARwJGAEbARwCGQEGAQoBHAIZARsBHAUYARsBHAEnARgBAAgbARoBFQEWAQYBAQEXARYBAAgbAQEBAgEYAQIBAQEDAQYBAAgGAQECCAEFAQECBwEACAUBAQIUAQUBAQIDAQAIBQEBAggBBQEBAQIBBQEACAYBAgEBAQgBBQEBAQMBBQEACAYBAwEBAQgCBQIWAR8BHQEhAR8BIgElASYBJwEHAQQCCAEA8wIVAQsBJgEYARkCGAEVARkBJAEABhABDQEYAQ0BEAEPAhIBGQEYAQAGDgEQAhkBDwEOAgsBFwEYAQAGEAMZARABDgIJARQBFgEABhABDAEPAw4CDAELARgBAAYQAQ8BDgEPAg4CDAIYAQAGDgEPARADDwEOAQwBDQEiAQAGEAYPAQ4BDwEYAQAGCwESBQ0BEgENARgBAAM='),c=>c.charCodeAt(0)),n=b[0]*b[1]*b[2],c=new Uint8Array(n);let p=3,i=0;while(p<b.length&&i<n){const v=b[p++];let r=0,sh=0,q;do{q=b[p++];r|=(q&127)<<sh;sh+=7;}while(q&128);c.fill(v,i,i+r);i+=r;}return c;})();
+const BED={n:[16,11,32],pal:'d7d3d2a178586455495a534b8f3224613820961d14'.match(/.{6}/g).map(h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16)/255)),cells:null};
+BED.cells=(()=>{const b=Uint8Array.from(atob('EAsgAwEFAgAKBAMFAwAKBAMHAwAKBAMHAwAKBAMHAgAMAgIA8AIHAgIBAAoCAQYCBwICAQAKAgEGAgcDAAoGAwcDAAoGAwMBBQIACgQEAAEFAQAKBAEAAQQBBwEAAQcBAAoEAQABBAEHAwAKBAMHAgAMBAECAQDwAgcBAgIACgICBgEHAQABAgEACgIBAAEGAQcBAAEHAQAKBgEAAQYBBwMACgYBAAEGBAAKBAQAAQYBAAoEAQABBAEHAQABBwEACgQBAAEEAQcDAAoEAwcCAAwEAgDwAgcCAgEACgEBAgIHAQABAgEACgEBAAECAQcBAAECAQAKAQEAAQIBBwICAQAKAQEFAgQBBgICAgQEAgMEBQABBgECAQQIAAEEAQABBAIAAQcBBAsAAQQBBwMEDQcDBA0HAgIDBAwCBAYCBQIEAgEDBAMCBAYFAQQEBAIDBgUBBAQEAgQGBAIEBAQFAQIBBQECAQcDAgUEBAUCBwoEBAUBBwsEBAUBBwsEBAcMBAMAAQcOBAIHDgQBBwYAAQc4AgMEAQcMAgIEAwIGAAECAQABBQICAgQEAQECBwcCAgMEAgEEAAEBAQICBwMCAwYCAQcCAQcEAgEGAwEIAgEHBAIBBgEBCQIDBwICAgEKAgIHAQABAgIBCgABAgEAAgIEAQgAAQUBBwECBgEHBQIEAgIDBAMCBAUBBAQADgQCAA4EAgAOBAEHAQAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBwEEAQAOBwEEAQAOBwIADgcCAA4HAQIBAA4HAQIBAA4HAQIBAA4HAQIBAA4HAQIBAA4HAgAOBwIADgcCAA4HAgAOBwIADgUBBwICBQEHBQIEAgcBAgEFAwIBAQMCAgYBBAMADgQCAA4EAgAOBAIADgQCAA4EAgAOBAEADwQCAA4EAgAOBAIADgQCAA4EAQAPBAIADgQCAA4EAgAOBAIADgQCAA4HAQQBAA4HAQQBAA4HAgAOBwIADgcCAA4HAgAOBwIADgcBAA8HAgAOBwIADgcCAA4HAgAOBwIADgUBBwICBAcFAgEGAgABBQEEAgUDBwICAQEDAgIGAQQDAA4EAgAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBwEEAQAOBwEEAQAOBwIADgcBAA8HAgAOBwIADgcCAA4HAgAOBwIADgcCAA4HAgAOBwEADwcCAA4HBQABBwcGAQABBQIEAQUDBwMBBQIBBgEEAwAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBAIADgQBAA8EAgAOBAEBAQAOBAIADgQCAA4EAgAOBAIADgQCAA4EAgAOBwEEAQAOBwEEAQAOBwIADgcCAA4HAgAOBwIADgcCAA4HAgAOBwEADwcCAA4HAgAOBwIADgcCAA4HDQYCBQIBAgUBAQkFAwMBAQEADgMBBAEADgMBBAEADgQCAA4EAgAOBAIADgMBBAEADgYBBAEADgYBAQEADgYBAQEADgQBAQEADgQBAQEADgQBAQEADgQBAA8EAQAPBAIADgcBBAEADgcBBAEADgcBBgEADgcBAA8HAQYBAA4HAQYBAA4HAQYBAA4HAQYBAA4HAQEBAA4HAQEBAA4HAQEBAA4BAgAOAQIADgEBBwEADgEBBwwBEAUCAwIBCwQBBQIDAgQBAQIEBAECAgEEAwMDBAcCAgYBBAMDAwQDBQEEAgICBgIFBAMBBAMFAwIDBgIFBQMBBAIFAgcBAgMGAwUDAwIEAgUBBwMCAgYIBAIHBAIDBgcBAgcEAgIBBAYEAQIHAwICAQYCAQQCAQMHAQICAQcHAQQCAQIFAgIBAQgHAQQCAQIFAwEIBwEEAgECBQMBCAcCBAEBAgUCAQgHBAEBBQMBBwcFBAEFAwEGBwYEAQUCAQcHBgYDAQcHBgYEAQUCAgcFBgQCAgEBAgYHAwYEAgMGBwcCBgQCAwYIBQEGAwQBAAgGAwcBAQIEAgAIBQEBAgcBAQMEAQAIBQEBBgQBAAgBBwQBAAgBCAAIAQgACAEEBwIBAgcFBAIBBQDzAgYBAgMGBgAGBAIFAQQDBgQABgQIBQIABgQIBQIABgQIAQIABgQIAQIABgEBBAcBAgAGAQIEBgECAAYBAgMCBAQBAgAD'),c=>c.charCodeAt(0)),n=b[0]*b[1]*b[2],c=new Uint8Array(n);let p=3,i=0;while(p<b.length&&i<n){const v=b[p++];let r=0,sh=0,q;do{q=b[p++];r|=(q&127)<<sh;sh+=7;}while(q&128);c.fill(v,i,i+r);i+=r;}return c;})();
 const BDX=[1,-1,0,0],BDZ=[0,0,1,-1],isBedId=id=>id>=BEDF&&id<BEDF+8;
 const BEDMAT=new THREE.MeshLambertMaterial({vertexColors:true}),BEDHELD=new THREE.MeshBasicMaterial({vertexColors:true,fog:false}),BEDS=new Map();
 let _bedGeo=null;
@@ -4631,7 +4631,7 @@ function drawBedIcon(ctx){
 }
 // sleeping: at night, right-click a bed. It also sets your respawn point.
 let BEDSP=null;try{BEDSP=JSON.parse(localStorage.getItem('gf_bed')||'null');}catch(e){}
-const SL={t:-1,done:false};
+const SL={t:-1,k:0,fx:0,fy:0,fz:0,ex:0,ey:0,ez:0};
 function bedSpawn(){
  if(!BEDSP)return null;const id=getVoxel(BEDSP.x,BEDSP.y,BEDSP.z);
  if(!(id>=BEDF&&id<BEDF+4)){BEDSP=null;try{localStorage.removeItem('gf_bed');}catch(e){}toast('Your bed was missing');return null;}
@@ -4641,14 +4641,21 @@ function trySleep(t){
  const id=getVoxel(t.x,t.y,t.z),q=bedPartner(id,t.x,t.y,t.z);if(!q)return;
  const foot=id<BEDH?[t.x,t.z]:q;BEDSP={x:foot[0],y:t.y,z:foot[1]};try{localStorage.setItem('gf_bed',JSON.stringify(BEDSP));}catch(e){}
  if(Math.sin(G.time*Math.PI*2)>=.1){toast('Spawn point set. You can only sleep at night');return;}
- SL.t=0;SL.done=false;G.screen='sleep';
- if(!$('sleepFade')){const f=document.createElement('div');f.id='sleepFade';f.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9';document.body.appendChild(f);}
+ SL.t=0;SL.k=id<BEDH?id-BEDF:id-BEDH;SL.fx=foot[0];SL.fy=t.y;SL.fz=foot[1];G.screen='sleep';P.sneak=false;P.flying=false;
+ if(!$('sleepFade')){const f=document.createElement('div');f.id='sleepFade';f.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9;transition:opacity .8s';document.body.appendChild(f);}
+ toast(net.inWorld?'Sleeping… everyone must sleep to skip the night (move to get up)':'Sleeping…');
 }
+function leaveBed(){
+ if(SL.t<0)return;SL.t=-1;const f=$('sleepFade');if(f)f.style.opacity=0;if(G.screen==='sleep')G.screen='game';
+ P.x=SL.fx-BDX[SL.k];P.z=SL.fz-BDZ[SL.k];P.y=surfaceY(P.x,P.z)+.01;P.vx=P.vy=P.vz=0;P.pitch=0;
+}
+function wakeUp(){if(!net.inWorld)G.time=1000/24000;leaveBed();toast('Good morning!');}
 function updateSleep(dt){
- if(SL.t<0)return;SL.t+=dt;const f=$('sleepFade');
- f.style.opacity=SL.t<1.5?SL.t/1.5:SL.t<2.6?1:Math.max(0,1-(SL.t-2.6)/1.2);
- if(SL.t>=1.5&&!SL.done){SL.done=true;G.time=1000/24000;if(net.ready&&net.inWorld)net.send({type:'time_set',t:G.time});toast('Good morning! Spawn point set');}
- if(SL.t>=3.8){SL.t=-1;f.style.opacity=0;if(G.screen==='sleep')G.screen='game';}
+ if(SL.t<0)return;SL.t+=dt;const q=SL.k,dx=BDX[q],dz=BDZ[q];
+ P.x=SL.fx-.3*dx;P.z=SL.fz-.3*dz;P.y=SL.fy+.82;P.vx=P.vy=P.vz=0;P.yaw=Math.atan2(dx,dz);P.pitch=1.2;
+ SL.ex=SL.fx+.9*dx;SL.ez=SL.fz+.9*dz;SL.ey=SL.fy+1.0;
+ $('sleepFade').style.opacity=Math.min(.85,SL.t/2.5);
+ if(!net.inWorld&&SL.t>3.5)wakeUp(); // single player: nobody else to wait for
 }
 W.onEdit=(x,y,z,id)=>{if(POOL.length)SYNCQ.push(0,x,y,z,id);bedSync(x,y,z,id);};
 W.onFlow=(x,y,z,l)=>{if(POOL.length)SYNCQ.push(1,x,y,z,l);};
@@ -4846,7 +4853,7 @@ refreshSkinTexture();
 
 // Clean Minecraft-style player: 32px tall = 1.8 blocks, faces +Z inside the rig.
 function makeAvatar(name,skinKey=SKIN.key){
- const px=1.8/32,g=new THREE.Group(),rig=new THREE.Group();g.add(rig);rig.rotation.y=Math.PI;
+ const px=1.8/32,g=new THREE.Group(),rig=new THREE.Group(),tilt=new THREE.Group();g.add(tilt);tilt.add(rig);rig.rotation.y=Math.PI;
  const skinDescriptors=[];
  const group=(parent,x,y,z=0)=>{const o=new THREE.Group();o.position.set(x*px,y*px,z*px);parent.add(o);return o;};
  // Face order is +x,-x,top,bottom,front,back. Facing +Z, the player's own left side is +x.
@@ -4880,6 +4887,8 @@ function makeAvatar(name,skinKey=SKIN.key){
  const av={g,tag,handItem,offItem,heldId:0,offId:0,skinDescriptors,slim:skinKey==='alex',rig,phase:0,move:0,time:0,swing:0,
   update(dt,speed,pitch,sneak,using){
    dt=Math.min(dt,.05);speed=Math.max(0,speed||0);this.time+=dt;
+   tilt.rotation.x+=((this.sleeping?-Math.PI/2:0)-tilt.rotation.x)*Math.min(1,dt*10);
+   if(this.sleeping){legs.right.rotation.x=legs.left.rotation.x=0;arms.right.rotation.set(0,0,-.05);arms.left.rotation.set(0,0,.05);head.rotation.x=0;upper.rotation.x=0;legs.right.position.z=legs.left.position.z=0;tag.position.y=1.0;return;}tag.position.y=2.15;
    this.move+=(Math.min(1,speed/4.3)-this.move)*Math.min(1,dt*10);
    this.phase+=dt*speed*2.2;
    this.swing=using?this.swing+dt*14:0;
@@ -6151,7 +6160,7 @@ function step(dt){
  }
 }
 // ===================== BLOCK INTERACTION =====================
-function eyePos(){return [P.x,P.y+P.eyeSm,P.z];}
+function eyePos(){if(SL.t>=0)return [SL.ex,SL.ey,SL.ez];return [P.x,P.y+P.eyeSm,P.z];}
 function lookDir(){const cp=Math.cos(P.pitch);return [-Math.sin(P.yaw)*cp,Math.sin(P.pitch),-Math.cos(P.yaw)*cp];}
 function targetBlock(){const e=eyePos(),d=lookDir();return castVoxel(e[0],e[1],e[2],d[0],d[1],d[2],G.mode==='creative'?6:REACH,heldItemId()===WATER);}
 function blockHitsPlayer(x,y,z){return P.x+.35>x-.5&&P.x-.35<x+.5&&P.z+.35>z-.5&&P.z-.35<z+.5&&P.y+P.h+.05>y&&P.y-.05<y+1;}
@@ -6318,7 +6327,7 @@ function updateCamera(dt){
   camera.rotation.set(G.cam===1?P.pitch:-P.pitch,G.cam===1?P.yaw:P.yaw+Math.PI,0);
  }
  HELD.pivot.visible=G.cam===0&&G.playing&&G.screen!=='dead';
- if(me.av){me.av.g.visible=G.cam!==0;me.av.g.position.set(P.x,P.y,P.z);me.av.g.rotation.y=P.yaw;setAvatarHeld(me.av,heldItemId());setAvatarOff(me.av,offId());me.av.update(dt,sp,P.pitch,P.sneak,mouse.l||mouse.r);me.av.tag.visible=false;}
+ if(me.av){me.av.g.visible=G.cam!==0;me.av.g.position.set(P.x,P.y,P.z);me.av.g.rotation.y=P.yaw;setAvatarHeld(me.av,heldItemId());setAvatarOff(me.av,offId());me.av.sleeping=SL.t>=0;me.av.update(dt,sp,P.pitch,P.sneak,mouse.l||mouse.r);me.av.tag.visible=false;}
  // held item swing / bob
  HELD.swing=Math.max(0,HELD.swing-dt*4.6);const sw=Math.sin(Math.min(1,HELD.swing)*Math.PI),mv=Math.min(1,sp/6),bob=Math.sin(performance.now()/110)*.012*mv*(P.onGround?1:0);
  const ea=EAT.t>0?Math.min(1,EAT.t/.25):0,eb=EAT.t>0?Math.sin(EAT.t*30)*.02*ea:0; // eating: raise the food towards the mouth and chew
@@ -6346,7 +6355,7 @@ function clearRemotes(){for(const r of net.remotes.values())disposeAvatar(r.av);
 function upsertRemote(p){
  if(!p||!p.id||p.id===net.id)return;let r=net.remotes.get(p.id);const s=p.state||{};
  if(!r){const av=makeAvatar(p.name||'Player',p.skin||'alex');scene.add(av.g);r={av,x:s.x||0,y:s.y||0,z:s.z||0,yaw:s.yaw||0,pitch:0,tx:s.x||0,ty:s.y||0,tz:s.z||0,tyaw:s.yaw||0,tp:0,sneak:false,held:0,using:false,name:p.name};net.remotes.set(p.id,r);}
- r.tx=s.x||0;r.ty=s.y||0;r.tz=s.z||0;r.tyaw=s.yaw||0;r.tp=s.pitch||0;r.sneak=!!s.sneak;r.using=!!s.using;if(p.skin&&r.skin!==p.skin){r.skin=p.skin;r.skinData=p.skinData||null;applyRemoteSkin(r);}
+ r.tx=s.x||0;r.ty=s.y||0;r.tz=s.z||0;r.tyaw=s.yaw||0;r.tp=s.pitch||0;r.sneak=!!s.sneak;r.using=!!s.using;r.av.sleeping=!!s.sleep;if(p.skin&&r.skin!==p.skin){r.skin=p.skin;r.skinData=p.skinData||null;applyRemoteSkin(r);}
  const held=Number.isInteger(s.held)?s.held:0;if(held!==r.held){r.held=held;setAvatarHeld(r.av,held);}
   {const off=Number.isInteger(s.off)?s.off:0;if(off!==r.off){r.off=off;setAvatarOff(r.av,off);}}
 }
@@ -6361,6 +6370,7 @@ function handleNet(m){
    if(net.onWorld){const f=net.onWorld;net.onWorld=null;f();}break;}
   case 'player_join':upsertRemote(m.player);break;
   case 'player_state':upsertRemote(m.player);break;
+  case 'wake':if(SL.t>=0)wakeUp();break;
   case 'player_skin':{const r=net.remotes.get(String(m.id));if(r){r.skin=m.skin;r.skinData=m.skinData||null;applyRemoteSkin(r);}break;}
   case 'player_leave':{const r=net.remotes.get(m.id);if(r){disposeAvatar(r.av);net.remotes.delete(m.id);}break;}
   case 'player_hurt':receivePlayerHit(m);break;
@@ -6436,7 +6446,7 @@ function frame(now){
   updateRemotes(dt);updateVillagers(dt);updateCows(dt);updateEnemies(dt);updateDrops(dt);tickFurnace(dt);
   waterT+=dt*WSPEED;if(waterT>=.08){const n=Math.min(4,Math.floor(waterT/.08));waterT-=n*.08;if(waterT>.08)waterT=0;const wbud=dt>.022?1.5:3.5,tb=performance.now(),ch=[];for(let p=0;p<n&&W.active.size;p++){const left=wbud-(performance.now()-tb);if(left<.4)break;for(const c of tickWater(6000,left))ch.push(c);}if(ch.length)rebuildCells(ch);}
   dryT+=dt;if(dryT>=1.5){dryT=0;const c2=dryTick();if(c2.length)rebuildCells(c2);}
-  if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying,held:heldItemId(),off:offId(),using:mouse.l||mouse.r,mode:G.mode}});}
+  if(net.inWorld&&now-sendT>50){sendT=now;net.send({type:'state',state:{x:+P.x.toFixed(3),y:+P.y.toFixed(3),z:+P.z.toFixed(3),yaw:+P.yaw.toFixed(3),pitch:+P.pitch.toFixed(3),sneak:P.sneak,fly:P.flying,held:heldItemId(),off:offId(),using:mouse.l||mouse.r,mode:G.mode,sleep:SL.t>=0}});}
   if(hbNameT>0){hbNameT=Math.max(0,hbNameT-dt);hbNameEl.style.opacity=Math.min(1,hbNameT*2);}
   if(G.hurtT>0){G.hurtT=Math.max(0,G.hurtT-dt*2.2);hurtEl.style.opacity=G.hurtT;}
   drawStats();
@@ -6496,6 +6506,7 @@ chatInput.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')
 addEventListener('keydown',e=>{
  if(e.target&&e.target.tagName==='INPUT')return;
  K[e.code]=true;if(!G.playing)return;
+ if(G.screen==='sleep'){if(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','Escape'].includes(e.code)){e.preventDefault();leaveBed();}return;}
  if(G.screen==='studio'){if(e.code==='Escape'){e.preventDefault();resume();}return;}
  if(G.screen==='inv'){if(e.code==='KeyE'||e.code==='Escape'){e.preventDefault();closeInventory();}return;}
  if(G.screen!=='game')return;
