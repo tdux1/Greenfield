@@ -2,12 +2,12 @@
 // The terrain is generated identically on every client; the server relays players, chat, block edits and the world clock.
 const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer,WebSocket}=require('ws');
-const VERSION='5.6.1',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),SAVE=path.join(__dirname,'world.json');
+const VERSION='5.6.1',PORT=Number(process.env.PORT)||8000,INDEX=path.join(__dirname,'index.html'),DATA=process.env.DATA_DIR||__dirname,SAVE=path.join(DATA,'world.json');
 const MAX_ID=63,MIN_Y=-200,MAX_Y=128,LIMIT=8000,MAX_EDITS=200000,DAY_LEN=600,REACH=10;
 const TORCH_MIN=32,TORCH_MAX=36,WATER=10; // ids that never trap a player
 
 // ---- marketplace: creators publish structure codes (open text, anyone can copy them) ----
-const crypto=require('crypto'),MARKET=path.join(__dirname,'market.json');
+const crypto=require('crypto'),MARKET=path.join(DATA,'market.json');try{fs.mkdirSync(DATA,{recursive:true});}catch{}
 let market=[];try{market=JSON.parse(fs.readFileSync(MARKET,'utf8'));}catch{}
 const saveMarket=()=>{try{fs.writeFileSync(MARKET+'.tmp',JSON.stringify(market));fs.renameSync(MARKET+'.tmp',MARKET);}catch(e){console.error('market save failed',e.message);}};
 const hashTok=t=>crypto.createHash('sha256').update(String(t||'')).digest('hex');
@@ -17,11 +17,11 @@ function readJson(req,res,cb){let n=0;const parts=[];req.on('data',c=>{n+=c.leng
  req.on('end',()=>{let j;try{j=JSON.parse(Buffer.concat(parts).toString());}catch{return jsonOut(res,400,{error:'Bad request'});}cb(j||{});});}
 function api(req,res,pathname){
  const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim(),me=hashTok(req.headers['x-token']);
- if(req.method==='GET'&&pathname==='/api/market')return jsonOut(res,200,market.slice(-300).reverse().map(({code,owner,...m})=>({...m,mine:owner===me})));
+ if(req.method==='GET'&&pathname==='/api/market')return jsonOut(res,200,market.slice(-300).reverse().map(({code,owner,...m})=>({...m,hx:crypto.createHash('sha1').update(code).digest('hex').slice(0,12),mine:owner===me})));
  const one=pathname.match(/^\/api\/market\/([a-z0-9]+)$/);
  if(req.method==='GET'&&one){const e=market.find(x=>x.id===one[1]);return e?jsonOut(res,200,{code:e.code}):jsonOut(res,404,{error:'Not found'});}
  if(req.method==='POST'&&pathname==='/api/market')return readJson(req,res,j=>{
-  const now=Date.now(),log=(postLog.get(ip)||[]).filter(t=>now-t<600000);if(log.length>=3)return jsonOut(res,429,{error:'Slow down: 3 uploads per 10 minutes'});
+  const now=Date.now(),log=(postLog.get(ip)||[]).filter(t=>now-t<600000);if(log.length>=12)return jsonOut(res,429,{error:'Slow down: 12 uploads per 10 minutes'});
   const name=clean(j.name,32),author=clean(j.author,16)||'Anonymous',code=String(j.code||'');
   if(name.length<3)return jsonOut(res,400,{error:'Name too short'});
   if(!/^GFS1\.[A-Za-z0-9_-]+$/.test(code)||code.length>150000)return jsonOut(res,400,{error:'Invalid structure code'});
